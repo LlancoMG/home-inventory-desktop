@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>HomeInventory.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
+    <ProjectReference Include="..\HomeInventory.Domain\HomeInventory.Domain.csproj" />
+  </ItemGroup>
+</Project>

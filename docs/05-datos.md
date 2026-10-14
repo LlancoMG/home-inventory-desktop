@@ -1,0 +1,123 @@
+# 05 · Capa de datos
+
+*Proyecto Inventario del Hogar · Documento 05 de 15 · v0.1 · 13 de octubre de 2026*
+
+## 1. Propósito
+
+Describe cómo se guardan los datos: motor, cifrado, modelo, búsqueda, fotos, migraciones y respaldo. Proyecto: `HomeInventory.Infrastructure`.
+
+## 2. Motor y cifrado
+
+- **SQLite** con **SQLCipher** (cifrado AES-256 de todo el archivo) usando EF Core. Paquetes orientativos: `Microsoft.EntityFrameworkCore.Sqlite.Core` y `SQLitePCLRaw.bundle_e_sqlcipher` (verificar versiones y licencias al instalar).
+- Modo WAL activado para buenas lecturas concurrentes (API y escritorio en el mismo proceso).
+- **Spike obligatorio (tarea T-1.08):** confirmar que la versión de SQLCipher elegida incluye FTS5. Si no, alternativa: tabla de búsqueda propia con texto normalizado e índices.
+- **Una sola instancia propietaria de la base:** la app de escritorio. El móvil nunca toca el archivo.
+
+## 3. Ubicación de los datos
+
+```text
+%LOCALAPPDATA%\HomeInventory\
+  data\inventory.db        base cifrada
+  data\photos\{guid}.bin   fotos cifradas
+  data\thumbs\{guid}.bin   miniaturas cifradas
+  backups\                 copias
+  logs\                    registros
+```
+
+La ruta se configura por variable o ajuste para poder cambiarla (por ejemplo, a otro disco).
+
+## 4. Gestión de la clave
+
+1. En el primer arranque se genera una clave aleatoria de 256 bits.
+2. Se guarda protegida con **DPAPI de Windows** (`ProtectedData`, ámbito usuario actual).
+3. Se ofrece **exportar una clave de recuperación** (texto) para guardar fuera de la PC.
+4. Aviso en pantalla: si se pierde la clave y la copia, los datos no se pueden recuperar.
+5. Las fotos se cifran con **AES-256-GCM**, con una clave derivada de la clave maestra.
+
+## 5. Modelo de datos
+
+```mermaid
+erDiagram
+  HOUSEHOLD ||--o{ SPACE : tiene
+  HOUSEHOLD ||--o{ USER_ACCOUNT : tiene
+  SPACE ||--o{ SPACE : contiene
+  SPACE ||--o{ STOCK_LOT : guarda
+  CATEGORY ||--o{ ITEM : clasifica
+  CATEGORY ||--o{ CATEGORY_FIELD : define
+  ITEM ||--o{ STOCK_LOT : posee
+  ITEM ||--o{ ATTACHMENT : tiene
+  STOCK_LOT ||--o{ STOCK_MOVEMENT : registra
+  ITEM ||--o{ LOAN : prestado
+  CONTACT ||--o{ LOAN : recibe
+  USER_ACCOUNT ||--o{ NOTIFICATION : recibe
+```
+
+Las columnas siguen las entidades del documento 03. Tablas en `snake_case` plural (`stock_lots`, `stock_movements`).
+
+## 6. Convenciones de tablas
+
+- Clave primaria `id` (Guid v7, guardado como texto o blob); sin autoincrementales.
+- Todas las tablas de negocio llevan `household_id`, `created_at_utc`, `updated_at_utc`, `version`, `deleted_at_utc`.
+- **Filtros globales de EF Core:** excluyen eliminados lógicos y limitan al hogar del usuario actual.
+- **Concurrencia:** `Version` como token de concurrencia; un `UPDATE` con versión vieja falla y se informa como conflicto.
+- Fechas en UTC; el vencimiento de un lote es una fecha sin hora.
+- `ExtraData` del artículo en una columna JSON.
+- Cantidades como `decimal` (en SQLite se guardan como texto o entero escalado; definir en T-1.07 y probar los redondeos).
+
+## 7. Índices sugeridos
+
+| Tabla | Índice | Para qué |
+|---|---|---|
+| `spaces` | `(household_id, parent_id)` | Árbol de espacios |
+| `stock_lots` | `(space_id)`, `(item_id)`, `(expiry_date)` | Contenido de un espacio, lotes de un artículo, avisos de vencimiento |
+| `items` | `(household_id, category_id)`, `(barcode)` | Filtros y búsqueda por código |
+| `stock_movements` | `(item_id, occurred_at_utc)` | Historial |
+| `notifications` | `(user_id, read_at_utc)`, `(dedupe_key)` | Bandeja y deduplicación |
+| `loans` | `(status, expected_return_date)` | Préstamos vencidos |
+
+## 8. Búsqueda de texto completo (FTS5)
+
+- Tabla virtual `items_search` (contenido: nombre, descripción, marca, etiquetas, notas, nombre de la categoría y de la ubicación) con tokenizador `unicode61 remove_diacritics 2` para ignorar tildes y mayúsculas.
+- Se mantiene sincronizada con disparadores (`TRIGGER`) o con una actualización desde la capa de aplicación al guardar.
+- Búsqueda por prefijo (`pan*`) para resultados mientras se escribe y ordenación por relevancia (`bm25`).
+- Se crea con SQL manual dentro de una migración; EF Core no la gestiona.
+- Los resultados incluyen la ruta de ubicación (Casa › Cocina › Alacena › Estante 2).
+
+## 9. Fotos
+
+- Se guardan en el sistema de archivos (no dentro de la base) para no inflarla.
+- Al subir: se redimensiona (máximo 1600 px de lado mayor) y se genera una miniatura de 256 px con SkiaSharp; ambas se cifran.
+- Una foto principal por artículo o espacio y las adicionales que se quieran.
+- Descarga siempre a través de la aplicación (descifrando en memoria).
+
+## 10. Migraciones
+
+- Migraciones de EF Core, incrementales y versionadas. Nunca se edita una migración ya aplicada.
+- Antes de aplicar una migración al arrancar se **hace una copia de la base**.
+- Los datos semilla (categorías y campos del sistema) son idempotentes.
+
+## 11. Respaldo
+
+- Base: API de respaldo en línea de SQLite (`BackupDatabase` de Microsoft.Data.Sqlite) hacia una carpeta elegida por el usuario; el archivo resultante queda cifrado.
+- Fotos: copia incremental de la carpeta (ya cifradas).
+- Respaldo manual desde el MVP; automático y con restauración probada en la fase de seguridad (F11).
+
+## 12. Camino hacia PostgreSQL / nube
+
+| Aspecto | SQLite hoy | PostgreSQL mañana |
+|---|---|---|
+| Proveedor EF Core | Sqlite | Npgsql |
+| Búsqueda | FTS5 | `tsvector` y `pg_trgm` |
+| JSON | texto JSON | `jsonb` |
+| Cifrado | SQLCipher | Cifrado de disco, TLS y gestor de secretos |
+| Fotos | carpeta local | Almacenamiento de objetos (MinIO, S3, Blob) |
+
+Se mantiene el mismo modelo de dominio y las mismas migraciones lógicas; solo cambia Infrastructure.
+
+## 13. Datos de prueba y rendimiento
+
+Un generador de datos crea 1.000, 10.000 y 50.000 artículos con espacios y lotes realistas para medir búsquedas y plano (documento 11).
+
+## 14. Documentos relacionados
+
+03 Dominio · 06 API · 10 Seguridad · 11 Calidad

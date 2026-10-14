@@ -1,0 +1,136 @@
+# 03 · Capa de dominio
+
+*Proyecto Inventario del Hogar · Documento 03 de 15 · v0.1 · 13 de octubre de 2026*
+
+## 1. Propósito
+
+El dominio contiene el **núcleo del negocio**: entidades, reglas e invariantes. No conoce bases de datos, pantallas ni red. Proyecto: `HomeInventory.Domain`. Todo lo que aquí se escribe debe poder probarse con pruebas unitarias puras.
+
+## 2. Glosario español ↔ inglés
+
+La documentación usa español; el código usa los nombres ingleses.
+
+| Español | Código |
+|---|---|
+| Hogar | `Household` |
+| Cuenta de usuario | `UserAccount` |
+| Espacio (casa, habitación, mueble, estante, caja) | `Space` (`Home`, `Room`, `Furniture`, `Shelf`, `Box`) |
+| Categoría y campo de categoría | `Category`, `CategoryField` |
+| Artículo | `Item` |
+| Lote de stock | `StockLot` |
+| Movimiento de stock | `StockMovement` |
+| Contacto y préstamo | `Contact`, `Loan` |
+| Foto o adjunto | `Attachment` |
+| Notificación | `Notification` |
+
+## 3. Entidad base
+
+Toda entidad de negocio hereda de `Entity` y tiene: `Id` (Guid v7), `HouseholdId`, `CreatedAtUtc`, `UpdatedAtUtc`, `CreatedByUserId`, `UpdatedByUserId`, `Version` (número que sube con cada cambio, para detectar conflictos) y `DeletedAtUtc` (eliminación lógica).
+
+La base `Entity` y el puerto `IClock` ya están implementados. Las entidades incrementan `Version` mediante `MarkUpdated`; la hora del sistema se encapsula en `SystemClock` para que los casos de uso puedan sustituirla en pruebas.
+
+## 4. Entidades
+
+### Space (espacio)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `ParentId` | Guid? | Nulo solo en `Home` |
+| `Type` | `SpaceType` | Home, Room, Furniture, Shelf, Box |
+| `Name`, `Description` | texto | Nombre obligatorio |
+| `PositionX/Y/Z` | decimal (cm) | **Relativa al padre** |
+| `Width`, `Height`, `Depth` | decimal (cm) | Mayores que cero |
+| `RotationYDegrees` | decimal | 0 a 359,99 |
+| `Color` | texto (hex) | Para plano 2D y 3D |
+| `SortOrder` | entero | Orden en listados |
+
+Las coordenadas son locales al padre: si se mueve una habitación, todo lo que contiene se mueve con ella sin modificar a los hijos. Un servicio de diseño (`SpaceLayoutService`) calcula las coordenadas absolutas cuando se necesitan para dibujar.
+
+### Category y CategoryField
+
+`Category`: `Name`, `Icon`, `Color`, `IsSystem`, `ExpiryAlertDays` (opcional).
+`CategoryField`: `Key`, `Label`, `DataType` (Text, Number, Date, Boolean, Choice), `IsRequired`, `Options`, `SortOrder`.
+
+Categorías del sistema: Comida, Ropa, Objetos importantes, Herramientas, Documentos, Electrónica, Otros. Campos sugeridos:
+
+- **Comida:** marca, código de barras, vence (se registra en el lote).
+- **Ropa:** talla, temporada, color, material.
+- **Objetos importantes:** valor estimado, número de serie, garantía hasta, frecuencia de uso.
+
+### Item (artículo)
+
+`CategoryId`, `Name`, `Description`, `Barcode`, `Brand`, `Unit` (`UnitOfMeasure`: unidad, kg, g, litro, ml, paquete), `MinimumStock`, `ExpiryAlertDaysOverride`, `PurchasePrice`, `PurchaseDate`, `WarrantyUntil`, `SerialNumber`, `Tags`, `Notes`, `ExtraData` (valores de los campos de la categoría, almacenados como JSON), `PrimaryAttachmentId`.
+
+Un artículo **no tiene ubicación propia**: la ubicación y la cantidad viven en sus lotes. Al crear un artículo se crea siempre su primer lote.
+
+### StockLot (lote)
+
+`ItemId`, `SpaceId`, `Quantity` (decimal, ≥ 0), `ExpiryDate` (opcional), `ReceivedAt`, `Notes`, `Status` (Active, Depleted).
+
+### StockMovement (movimiento, inmutable)
+
+`ItemId`, `LotId`, `Type` (In, Out, Transfer, Adjustment, Loan, LoanReturn), `Quantity`, `FromSpaceId`, `ToSpaceId`, `Reason`, `OccurredAtUtc`, `UserId`, `DeviceId` (opcional, para sincronización futura).
+
+### Contact y Loan
+
+`Contact`: `Name`, `Phone`, `Notes`.
+`Loan`: `ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAt`, `ExpectedReturnDate`, `ReturnedAt`, `Status` (Open, Returned, Overdue), `Notes`.
+
+### Attachment (foto)
+
+`OwnerType` (Item, Space), `OwnerId`, `StoragePath` (archivo cifrado), `ThumbnailPath`, `ContentType`, `SizeBytes`, `IsPrimary`.
+
+### Notification
+
+`UserId` (nulo = todo el hogar), `Type`, `Severity` (Info, Warning, Critical), `Title`, `Message`, `EntityType`, `EntityId`, `DedupeKey`, `CreatedAtUtc`, `ReadAtUtc`, `SnoozedUntilUtc`, `DismissedAtUtc`. Detalle en el documento 09.
+
+### Ajustes
+
+`AlertSettings` por hogar: días de aviso de vencimiento (14), de garantía (14) y de préstamo. `UserPreferences` por cuenta: tema (oscuro por defecto), idioma.
+
+### Estado implementado del bloque inicial
+
+La base actual incluye `Category`, `CategoryField` e `Item` con validaciones de hogar, nombre, stock mínimo, cantidad inicial y propietario. Los campos de tipo `Choice` normalizan sus opciones y rechazan claves duplicadas dentro de una categoría. La creación de un artículo devuelve también su primer `StockLot`, asociado al mismo `ItemId`, como exige el alta inicial del artículo.
+
+El bloque de stock implementado añade `ReceivedAt` y `Notes` a `StockLot`, traslado parcial mediante `StockTransfer`, fusión de lotes compatibles y `StockMovement` inmutable. La fusión exige el mismo hogar, artículo, espacio y vencimiento; los movimientos validan cantidades positivas y los espacios requeridos por cada tipo.
+
+También están implementados `Dimensions`, `Position3D` y `Quantity` como objetos de valor inmutables con validación. `Space.UpdateLayout` aplica cambios de posición, dimensiones, rotación y color, y `SpaceLayoutService` transforma las coordenadas locales en posiciones absolutas acumulando la jerarquía y rechazando padres inexistentes.
+
+La jerarquía de `Space` valida los padres permitidos y rechaza tanto el propio espacio como cualquiera de sus descendientes durante un movimiento.
+
+## 5. Reglas de negocio
+
+| ID | Regla |
+|---|---|
+| RN-01 | Jerarquía permitida: `Home` es raíz; `Room` va en `Home`; `Furniture` en `Room`; `Shelf` en `Furniture`; `Box` en `Room`, `Furniture` o `Shelf` |
+| RN-02 | Al mover un espacio no puede quedar dentro de sí mismo ni de un descendiente; el nuevo padre debe cumplir RN-01 |
+| RN-03 | La cantidad de un lote nunca es negativa; con cantidad 0 el lote pasa a `Depleted` |
+| RN-04 | Stock disponible de un artículo = suma de lotes activos |
+| RN-05 | Stock propio = disponible + cantidad en préstamo abierto |
+| RN-06 | Stock bajo cuando el stock propio es menor o igual al stock mínimo (solo si hay mínimo definido) |
+| RN-07 | Vence pronto cuando `ExpiryDate - hoy` es menor o igual a los días de aviso. Prioridad de configuración: artículo, categoría, hogar (14 por defecto). Vencido cuando `ExpiryDate < hoy` |
+| RN-08 | Un traslado parcial divide el lote; si en el destino ya hay un lote del mismo artículo y vencimiento, se fusionan |
+| RN-09 | Los movimientos no se editan ni se borran: un error se corrige con un movimiento de ajuste |
+| RN-10 | No se elimina un espacio con contenido: primero se mueve el contenido o se confirma la eliminación en cascada |
+| RN-11 | Un préstamo descuenta del lote (movimiento `Loan`) y la devolución repone en el espacio elegido (movimiento `LoanReturn`) |
+| RN-12 | Los lotes solo pueden estar en espacios de tipo `Room`, `Furniture`, `Shelf` o `Box` |
+| RN-13 | Cada modificación incrementa `Version`; una escritura con versión antigua se rechaza como conflicto |
+| RN-14 | Máximo de 5 cuentas por hogar (límite configurable) |
+
+## 6. Objetos de valor
+
+`Dimensions` (ancho, alto, profundidad), `Position3D` (x, y, z), `Quantity` (valor y unidad), `ExpiryPolicy` (resolución de días de aviso). Son inmutables y se validan al crearse.
+
+## 7. Eventos de dominio
+
+`StockChanged`, `LotExpiryApproaching`, `ItemMoved`, `SpaceMoved`, `LoanCreated`, `LoanReturned`. Los consume la capa de aplicación para generar notificaciones y autoría.
+
+## 8. Pruebas esperadas
+
+Por cada regla RN-xx, al menos una prueba que la verifique y otra que verifique el caso inválido. Ver documento 11.
+
+La validación ejecutada el 14/10/2026 contiene 37 pruebas unitarias del dominio y alcanza un 84,07 % de cobertura de líneas. La cobertura todavía corresponde solo a las entidades implementadas; se ampliará al completar persistencia.
+
+## 9. Documentos relacionados
+
+01 Requisitos · 04 Aplicación · 05 Datos · 09 Notificaciones

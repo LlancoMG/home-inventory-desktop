@@ -1,0 +1,94 @@
+# 04 · Capa de aplicación
+
+*Proyecto Inventario del Hogar · Documento 04 de 15 · v0.1 · 13 de octubre de 2026*
+
+## 1. Propósito
+
+La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan tanto el escritorio (llamada directa) como la API (para el móvil). Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
+
+## 2. Patrón de caso de uso
+
+Cada caso de uso es una clase con un comando (o consulta), un validador y un manejador:
+
+```csharp
+public sealed record TransferLotCommand(Guid LotId, Guid DestinationSpaceId, decimal Quantity);
+
+public sealed class TransferLotHandler
+{
+    private readonly IAppDbContext _db_context;
+    private readonly ICurrentUser _current_user;
+    private readonly IClock _clock;
+
+    public async Task<Result> HandleAsync(TransferLotCommand command, CancellationToken cancellation_token)
+    {
+        var source_lot = await _db_context.StockLots
+            .FirstOrDefaultAsync(lot => lot.Id == command.LotId, cancellation_token);
+        if (source_lot is null) return Result.Failure(StockErrors.LotNotFound);
+
+        var transfer_result = source_lot.TransferTo(command.DestinationSpaceId, command.Quantity, _clock.UtcNow);
+        if (transfer_result.IsFailure) return transfer_result;
+
+        await _db_context.SaveChangesAsync(cancellation_token);
+        return Result.Success();
+    }
+}
+```
+
+La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orquesta.
+
+## 3. Piezas comunes
+
+| Pieza | Descripción |
+|---|---|
+| `Result` y `Result<T>` | Resultado con éxito o error tipado. Evita excepciones para casos esperados |
+| `Error` | Código estable (`Stock.LotNotFound`), mensaje en español y tipo (validación, no encontrado, conflicto, no autorizado) |
+| Validadores | FluentValidation, uno por comando |
+| `IAppDbContext` | Puerto de acceso a datos que expone los conjuntos de entidades. Lo implementa Infrastructure. Se usa EF Core directamente tras esta interfaz (sin patrón repositorio) para mantenerlo simple |
+| `ICurrentUser` | Usuario y hogar actuales |
+| `IClock` | Hora actual (permite pruebas deterministas) |
+| `IFileStorage` | Guardado de fotos cifradas |
+| `IBarcodeLookup` | Consulta de códigos de barras (Open Food Facts) |
+| Paginación | `PagedResult<T>` con `Page`, `PageSize`, `TotalCount` |
+
+## 4. Catálogo de casos de uso
+
+### Espacios
+`CU-01` CreateSpace · `CU-02` UpdateSpace · `CU-03` MoveSpace (valida RN-01 y RN-02) · `CU-04` DeleteSpace · `CU-05` GetSpaceTree · `CU-06` GetSpaceContents · `CU-07` GetSpaceLayout (coordenadas para el plano)
+
+### Categorías
+`CU-10` CreateCategory · `CU-11` UpdateCategory · `CU-12` DefineCategoryField · `CU-13` ListCategories
+
+### Artículos
+`CU-20` CreateItem (con primer lote) · `CU-21` UpdateItem · `CU-22` DeleteItem · `CU-23` GetItemDetail (datos y ruta de ubicación) · `CU-24` AttachPhoto · `CU-25` LookupBarcode
+
+### Stock
+`CU-30` AddStock · `CU-31` RemoveStock · `CU-32` AdjustStock · `CU-33` TransferLot · `CU-34` MoveItem (traslado completo) · `CU-35` GetMovementHistory
+
+### Búsqueda
+`CU-40` SearchItems (texto, filtros por categoría, espacio y estado; devuelve coincidencias con su ubicación)
+
+### Préstamos
+`CU-50` CreateContact · `CU-51` LendItem · `CU-52` ReturnLoan · `CU-53` ListLoans
+
+### Notificaciones
+`CU-60` EvaluateAlerts · `CU-61` ListNotifications · `CU-62` MarkAsRead · `CU-63` SnoozeNotification · `CU-64` DismissNotification · `CU-65` UpdateAlertSettings
+
+### Cuentas
+`CU-70` Register · `CU-71` Login · `CU-72` RefreshToken · `CU-73` ChangePassword · `CU-74` ListHouseholdMembers · `CU-75` UpdatePreferences
+
+## 5. Reglas de la capa
+
+- Un caso de uso = una operación del usuario. Las transacciones se cierran con un único `SaveChangesAsync`.
+- Siempre se valida la entrada antes de ejecutar y se verifica que los datos pertenezcan al hogar del usuario actual.
+- Los errores se devuelven como `Result`; no se lanzan excepciones por reglas de negocio.
+- Las consultas de lectura usan proyecciones a DTO (`AsNoTracking`) para ser rápidas.
+- Los DTO son `record` inmutables, separados de las entidades. El mapeo se escribe a mano (sin AutoMapper, que pasó a licencia comercial); si crece mucho se evalúa Mapperly (generador de código gratuito).
+- Los eventos de dominio se procesan al guardar para generar notificaciones y autoría.
+
+## 6. Pruebas
+
+Pruebas unitarias de cada manejador con base de datos SQLite en memoria (real, no simulada) y reloj falso. Cobertura mínima 80 % (documento 11).
+
+## 7. Documentos relacionados
+
+02 Arquitectura · 03 Dominio · 05 Datos · 06 API
