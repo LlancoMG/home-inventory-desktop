@@ -21,6 +21,7 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 - **Base cifrada** con SQLCipher (AES-256) y clave aleatoria protegida con DPAPI.
 - **Fotos cifradas** con AES-256-GCM.
 - **Clave de recuperación** exportable, con aviso claro de qué pasa si se pierde.
+- `MasterKeyManager` genera 32 bytes aleatorios, los protege con DPAPI en el ámbito del usuario actual y permite exportar/importar una clave de recuperación Base64. La clave protegida se guarda en `master.key.dpapi`; nunca se registra ni se incluye en el repositorio.
 - **Cuentas:** ASP.NET Core Identity (hash con PBKDF2 y sal), política de contraseña mínima, bloqueo temporal tras intentos fallidos.
 - **Sesiones:** JWT de 15 minutos y token de refresco rotativo; tokens del móvil en `SecureStorage`.
 - **Aislamiento por hogar:** filtro global de EF Core y comprobación en cada caso de uso.

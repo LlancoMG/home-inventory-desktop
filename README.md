@@ -18,6 +18,7 @@ Base inicial del cliente de escritorio para el inventario doméstico local-first
 - Migración inicial EF Core y seeder idempotente de categorías del sistema.
 - Búsqueda FTS5 indexada por hogar, con ranking y tolerancia a tildes.
 - Base Application con resultados tipados, errores, usuario actual y puerto de datos.
+- Gestor de clave maestra Windows con DPAPI y recuperación exportable.
 
 La preparación inicial todavía requiere completar Visual Studio Community con las cargas de escritorio y MAUI, Android SDK, Git/repositorios, ejercicios de aprendizaje, CI y hooks locales. Esas tareas permanecen sin marcar en `docs/13-planificacion.md` porque no hay evidencia ejecutable de que estén completas.
 
@@ -37,6 +38,6 @@ dotnet test --collect:"XPlat Code Coverage"
 dotnet format --verify-no-changes
 ```
 
-La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 48 pruebas correctas y 85,06 % de cobertura de líneas, excluyendo migraciones generadas.
+La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 51 pruebas correctas y 84,76 % de cobertura de líneas, excluyendo migraciones generadas.
 
 La arquitectura sigue los documentos de `docs/02-arquitectura.md`, `docs/03-dominio.md` y `docs/04-aplicacion.md`.
