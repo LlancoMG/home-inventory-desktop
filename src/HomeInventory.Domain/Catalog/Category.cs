@@ -89,4 +89,29 @@ public sealed class Category : Entity
         MarkUpdated(DateTimeOffset.UtcNow);
         return result;
     }
+
+    public DomainResult<Category> Update(
+        string name,
+        string icon,
+        string color,
+        int? expiry_alert_days,
+        DateTimeOffset occurred_at_utc)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return DomainResult<Category>.Failure("Category.NameRequired", "El nombre de la categoría es obligatorio.");
+        }
+
+        if (expiry_alert_days is < 0)
+        {
+            return DomainResult<Category>.Failure("Category.InvalidExpiryAlert", "Los días de aviso no pueden ser negativos.");
+        }
+
+        Name = name.Trim();
+        Icon = string.IsNullOrWhiteSpace(icon) ? "box" : icon.Trim();
+        Color = string.IsNullOrWhiteSpace(color) ? "#4F8CFF" : color.Trim();
+        ExpiryAlertDays = expiry_alert_days;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<Category>.Success(this);
+    }
 }

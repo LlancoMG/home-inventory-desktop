@@ -6,7 +6,7 @@
 
 La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan tanto el escritorio (llamada directa) como la API (para el móvil). Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
 
-### Estado implementado de T-2.01 y T-2.02
+### Estado implementado de T-2.01 a T-2.03
 
 La base incluye `Result` y `Result<T>` para éxitos y errores esperados, `Error` con código, mensaje y tipo, `ICurrentUser`/`CurrentUser`, `IClock` y `IAppDbContext`. El puerto de datos expone los conjuntos de entidades y `SaveChangesAsync`; Infrastructure lo implementa mediante `AppDbContext`.
 
@@ -18,6 +18,12 @@ En `T-2.02` se completaron los casos de uso de espacios `CU-01` a `CU-07` en `Ho
 - **`CU-05` GetSpaceTree:** genera el árbol jerárquico ordenado por `SortOrder` y `Name`, soportando filtro por subárbol.
 - **`CU-06` GetSpaceContents:** proyecta en DTO inmutables la información del espacio, hijos directos y lotes con datos del artículo.
 - **`CU-07` GetSpaceLayout:** calcula posiciones absolutas acumuladas para el plano 2D/3D a través de `SpaceLayoutService`.
+
+En `T-2.03` se completaron los casos de uso de categorías `CU-10` a `CU-13` en `HomeInventory.Application.Categories`:
+- **`CU-10` CreateCategory:** crea categorías no de sistema con nombre único por hogar, icono, color y días de aviso de vencimiento.
+- **`CU-11` UpdateCategory:** actualiza propiedades visuales y de alerta comprobando colisiones de nombre con otras categorías y avanzando versión.
+- **`CU-12` DefineCategoryField:** añade campos dinámicos a una categoría con clave única, normalización de opciones para tipo `Choice` y ordenación.
+- **`CU-13` ListCategories:** lista categorías ordenadas por nombre, con proyección opcional de sus campos dinámicos asociados.
 
 ## 2. Patrón de caso de uso
 

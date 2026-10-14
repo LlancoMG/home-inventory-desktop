@@ -92,7 +92,7 @@ Un artículo **no tiene ubicación propia**: la ubicación y la cantidad viven e
 
 ### Estado implementado del bloque inicial
 
-La base actual incluye `Category`, `CategoryField` e `Item` con validaciones de hogar, nombre, stock mínimo, cantidad inicial y propietario. Los campos de tipo `Choice` normalizan sus opciones y rechazan claves duplicadas dentro de una categoría. La creación de un artículo devuelve también su primer `StockLot`, asociado al mismo `ItemId`, como exige el alta inicial del artículo.
+La base actual incluye `Category`, `CategoryField` e `Item` con validaciones de hogar, nombre, stock mínimo, cantidad inicial y propietario. Los campos de tipo `Choice` normalizan sus opciones y rechazan claves duplicadas dentro de una categoría. `Category.Update` permite actualizar nombre, icono, color y días de aviso respetando la versión de concurrencia. La creación de un artículo devuelve también su primer `StockLot`, asociado al mismo `ItemId`, como exige el alta inicial del artículo.
 
 El bloque de stock implementado añade `ReceivedAt` y `Notes` a `StockLot`, traslado parcial mediante `StockTransfer`, fusión de lotes compatibles y `StockMovement` inmutable. La fusión exige el mismo hogar, artículo, espacio y vencimiento; los movimientos validan cantidades positivas y los espacios requeridos por cada tipo.
 

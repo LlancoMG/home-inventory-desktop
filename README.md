@@ -20,6 +20,7 @@ Base inicial del cliente de escritorio para el inventario doméstico local-first
 - Base Application con resultados tipados, errores, usuario actual y puerto de datos.
 - Gestor de clave maestra Windows con DPAPI y recuperación exportable.
 - Casos de uso de espacios CU-01 a CU-07 (crear, actualizar, mover, eliminar con cascada opcional, árbol jerárquico, contenido y layout 2D/3D).
+- Casos de uso de categorías CU-10 a CU-13 (crear, actualizar, definir campos dinámicos y listar con campos).
 
 La preparación inicial todavía requiere completar Visual Studio Community con las cargas de escritorio y MAUI, Android SDK, Git/repositorios, ejercicios de aprendizaje, CI y hooks locales. Esas tareas permanecen sin marcar en `docs/13-planificacion.md` porque no hay evidencia ejecutable de que estén completas.
 
@@ -39,6 +40,6 @@ dotnet test --collect:"XPlat Code Coverage"
 dotnet format --verify-no-changes
 ```
 
-La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 76 pruebas correctas y 86,91 % de cobertura de líneas, excluyendo migraciones generadas.
+La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 97 pruebas correctas y 88,33 % de cobertura de líneas, excluyendo migraciones generadas.
 
 La arquitectura sigue los documentos de `docs/02-arquitectura.md`, `docs/03-dominio.md` y `docs/04-aplicacion.md`.
