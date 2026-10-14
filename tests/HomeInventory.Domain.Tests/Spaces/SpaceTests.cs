@@ -85,4 +85,30 @@ public sealed class SpaceTests
         Assert.Equal(home_id, space.ParentId);
         Assert.Equal(original_version, space.Version);
     }
+
+    [Fact]
+    public void UpdateDetails_ValidData_UpdatesPropertiesAndIncrementsVersion()
+    {
+        var space = Space.Create(household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var original_version = space.Version;
+
+        var result = space.UpdateDetails("Nueva Casa", "Descripción", 2, DateTimeOffset.UtcNow);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Nueva Casa", space.Name);
+        Assert.Equal("Descripción", space.Description);
+        Assert.Equal(2, space.SortOrder);
+        Assert.Equal(original_version + 1, space.Version);
+    }
+
+    [Fact]
+    public void UpdateDetails_EmptyName_ReturnsFailure()
+    {
+        var space = Space.Create(household_id, SpaceType.Home, "Casa", null, null).Value!;
+
+        var result = space.UpdateDetails("   ", "Desc", 1, DateTimeOffset.UtcNow);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.NameRequired", result.Error!.Code);
+    }
 }

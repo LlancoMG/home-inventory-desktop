@@ -98,7 +98,7 @@ El bloque de stock implementado añade `ReceivedAt` y `Notes` a `StockLot`, tras
 
 También están implementados `Dimensions`, `Position3D` y `Quantity` como objetos de valor inmutables con validación. `Space.UpdateLayout` aplica cambios de posición, dimensiones, rotación y color, y `SpaceLayoutService` transforma las coordenadas locales en posiciones absolutas acumulando la jerarquía y rechazando padres inexistentes.
 
-La jerarquía de `Space` valida los padres permitidos y rechaza tanto el propio espacio como cualquiera de sus descendientes durante un movimiento.
+La jerarquía de `Space` valida los padres permitidos y rechaza tanto el propio espacio como cualquiera de sus descendientes durante un movimiento. `Space.UpdateDetails` permite actualizar nombre, descripción y orden manteniendo la versión de concurrencia.
 
 ## 5. Reglas de negocio
 

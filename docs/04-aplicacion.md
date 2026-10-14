@@ -6,9 +6,18 @@
 
 La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan tanto el escritorio (llamada directa) como la API (para el móvil). Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
 
-### Estado implementado de T-2.01
+### Estado implementado de T-2.01 y T-2.02
 
 La base incluye `Result` y `Result<T>` para éxitos y errores esperados, `Error` con código, mensaje y tipo, `ICurrentUser`/`CurrentUser`, `IClock` y `IAppDbContext`. El puerto de datos expone los conjuntos de entidades y `SaveChangesAsync`; Infrastructure lo implementa mediante `AppDbContext`.
+
+En `T-2.02` se completaron los casos de uso de espacios `CU-01` a `CU-07` en `HomeInventory.Application.Spaces`:
+- **`CU-01` CreateSpace:** valida el tipo de padre permitido (RN-01), aislamiento por hogar y asignación de diseño inicial.
+- **`CU-02` UpdateSpace:** actualiza detalles (nombre, descripción, orden) y parámetros 3D/2D con verificación de invariantes.
+- **`CU-03` MoveSpace:** aplica RN-01 y RN-02 impidiendo auto-contención y movimiento hacia descendientes.
+- **`CU-04` DeleteSpace:** respeta RN-10 rechazando espacios con subespacios o lotes activos a menos que se indique `Cascade = true`, realizando borrado lógico coordinado.
+- **`CU-05` GetSpaceTree:** genera el árbol jerárquico ordenado por `SortOrder` y `Name`, soportando filtro por subárbol.
+- **`CU-06` GetSpaceContents:** proyecta en DTO inmutables la información del espacio, hijos directos y lotes con datos del artículo.
+- **`CU-07` GetSpaceLayout:** calcula posiciones absolutas acumuladas para el plano 2D/3D a través de `SpaceLayoutService`.
 
 ## 2. Patrón de caso de uso
 

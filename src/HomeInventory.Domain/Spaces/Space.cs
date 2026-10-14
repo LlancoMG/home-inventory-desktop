@@ -52,7 +52,14 @@ public sealed class Space : Entity
 
     public Dimensions Dimensions => new(Width, Height, Depth);
 
-    public static DomainResult<Space> Create(Guid household_id, SpaceType type, string name, SpaceType? parent_type, Guid? parent_id)
+    public static DomainResult<Space> Create(
+        Guid household_id,
+        SpaceType type,
+        string name,
+        SpaceType? parent_type,
+        Guid? parent_id,
+        string? description = null,
+        int sort_order = 0)
     {
         if (household_id == Guid.Empty)
         {
@@ -69,7 +76,31 @@ public sealed class Space : Entity
             return DomainResult<Space>.Failure("Space.InvalidParent", "La jerarquía del espacio no es válida.");
         }
 
-        return DomainResult<Space>.Success(new Space(household_id, type, name.Trim(), parent_id));
+        var space = new Space(household_id, type, name.Trim(), parent_id)
+        {
+            Description = description?.Trim() ?? string.Empty,
+            SortOrder = sort_order
+        };
+
+        return DomainResult<Space>.Success(space);
+    }
+
+    public DomainResult<Space> UpdateDetails(
+        string name,
+        string? description,
+        int sort_order,
+        DateTimeOffset occurred_at_utc)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return DomainResult<Space>.Failure("Space.NameRequired", "El nombre del espacio es obligatorio.");
+        }
+
+        Name = name.Trim();
+        Description = description?.Trim() ?? string.Empty;
+        SortOrder = sort_order;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<Space>.Success(this);
     }
 
     public static bool CanContain(SpaceType? parent_type, SpaceType child_type) =>
@@ -94,11 +125,6 @@ public sealed class Space : Entity
         IReadOnlySet<Guid> descendant_ids,
         DateTimeOffset occurred_at_utc)
     {
-        if (!CanContain(new_parent_type, Type))
-        {
-            return DomainResult<Space>.Failure("Space.InvalidParent", "El nuevo padre no permite este tipo de espacio.");
-        }
-
         if (new_parent_id == Id)
         {
             return DomainResult<Space>.Failure("Space.CannotContainItself", "Un espacio no puede contenerse a sí mismo.");
@@ -107,6 +133,11 @@ public sealed class Space : Entity
         if (new_parent_id is Guid parent_id && descendant_ids.Contains(parent_id))
         {
             return DomainResult<Space>.Failure("Space.CannotContainDescendant", "Un espacio no puede moverse dentro de uno de sus descendientes.");
+        }
+
+        if (!CanContain(new_parent_type, Type))
+        {
+            return DomainResult<Space>.Failure("Space.InvalidParent", "El nuevo padre no permite este tipo de espacio.");
         }
 
         ParentId = new_parent_id;
