@@ -70,6 +70,22 @@ public sealed class AppDbContextTests
         Assert.Single(context.Spaces.IgnoreQueryFilters().ToList());
     }
 
+    [Fact]
+    public async Task Seed_AddsSystemCategoriesIdempotently()
+    {
+        using var connection = CreateConnection();
+        var household_id = Guid.NewGuid();
+        using var context = CreateContext(connection, household_id);
+        context.Database.EnsureCreated();
+        var seeder = new SystemCategorySeeder();
+
+        await seeder.SeedAsync(context, CancellationToken.None);
+        await seeder.SeedAsync(context, CancellationToken.None);
+
+        Assert.Equal(7, context.Categories.Count());
+        Assert.Equal(10, context.CategoryFields.Count());
+    }
+
     private static Category CreateCategory(Guid household_id, string name) =>
         Category.Create(household_id, name, "box", "#44AA66", true, 14).Value!;
 

@@ -70,6 +70,8 @@ Las columnas siguen las entidades del documento 03. Tablas en `snake_case` plura
 
 Las versiones de EF Core y SQLite se gestionan en `Directory.Packages.props`. La dependencia nativa `SQLitePCLRaw.lib.e_sqlite3` queda fijada en `2.1.14`, posterior a la versión marcada como vulnerable por NuGet.
 
+La migración `InitialCreate` se generó en `Persistence/Migrations/` y se aplicó correctamente a una base temporal mediante `dotnet-ef`. `SystemCategorySeeder` crea de forma idempotente las siete categorías del sistema y sus diez campos iniciales por hogar. Las migraciones generadas se excluyen de la cobertura mediante `coverlet.runsettings`.
+
 ## 7. Índices sugeridos
 
 | Tabla | Índice | Para qué |

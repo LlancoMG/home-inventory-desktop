@@ -78,7 +78,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-1.06** `SpaceLayoutService`: coordenadas locales a absolutas, con pruebas · 4 h · M · Claude (2026-10-14)
 - [x] **T-1.07** `AppDbContext`, configuraciones de EF Core, SQLite, filtros globales (eliminados y hogar) y concurrencia por `Version` · 6 h · M · Claude (2026-10-14)
 - [x] **T-1.08** Spike: SQLCipher con EF Core y comprobar que FTS5 funciona; decidir alternativa si no · 4 h · M · Claude (2026-10-14)
-- [ ] **T-1.09** Migración inicial y datos semilla (categorías y campos del sistema) · 3 h · M · Claude
+- [x] **T-1.09** Migración inicial y datos semilla (categorías y campos del sistema) · 3 h · M · Claude (2026-10-14)
 - [ ] **T-1.10** Gestor de clave de la base: generación, DPAPI y exportación de clave de recuperación · 4 h · M · Claude
 - [ ] **T-1.11** Búsqueda FTS5: tabla virtual, sincronización y consulta con ranking · 5 h · M · Claude
 
