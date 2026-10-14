@@ -58,7 +58,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 ### F0 · Preparación y aprendizaje (39 h)
 
 - [ ] **T-0.01** Instalar entorno: Visual Studio Community (versión vigente) con cargas .NET de escritorio y MAUI, SDK de .NET 10, Android SDK, Git · 2 h · M · Simple
-- [ ] **T-0.02** Crear los dos repositorios privados, `.gitignore`, rama `main` y README inicial · 1 h · M · Simple
+- [x] **T-0.02** Crear los dos repositorios privados, `.gitignore`, rama `main` y README inicial · 1 h · M · Simple (2026-10-14)
 - [ ] **T-0.03** Aprender C# básico (tipos, colecciones, LINQ, async/await, nulos) con Microsoft Learn; Claude como tutor · 12 h · M · Claude
 - [ ] **T-0.04** Aprender Git y GitHub: ramas, Pull Requests, commits convencionales · 3 h · M · Claude
 - [ ] **T-0.05** Mini-aplicación de práctica WPF con MVVM (lista de tareas) · 8 h · M · Claude
