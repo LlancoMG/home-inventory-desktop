@@ -64,6 +64,12 @@ Las columnas siguen las entidades del documento 03. Tablas en `snake_case` plura
 - `ExtraData` del artículo en una columna JSON.
 - Cantidades como `decimal` (en SQLite se guardan como texto o entero escalado; definir en T-1.07 y probar los redondeos).
 
+### Estado implementado de T-1.07
+
+`HomeInventory.Infrastructure.Persistence.AppDbContext` configura las entidades actuales (`spaces`, `categories`, `category_fields`, `items`, `stock_lots` y `stock_movements`) con índices iniciales, conversiones de cantidades decimales a texto y campos JSON para datos dinámicos. Todas las consultas aplican `HouseholdId` y excluyen `DeletedAtUtc`; `Version` se configura como token de concurrencia optimista. La integración se prueba con SQLite en memoria.
+
+Las versiones de EF Core y SQLite se gestionan en `Directory.Packages.props`. La dependencia nativa `SQLitePCLRaw.lib.e_sqlite3` queda fijada en `2.1.14`, posterior a la versión marcada como vulnerable por NuGet.
+
 ## 7. Índices sugeridos
 
 | Tabla | Índice | Para qué |

@@ -5,6 +5,12 @@ namespace HomeInventory.Domain.Spaces;
 
 public sealed class Space : Entity
 {
+    private Space() : base()
+    {
+        Name = string.Empty;
+        Color = string.Empty;
+    }
+
     private Space(Guid household_id, SpaceType type, string name, Guid? parent_id) : base(household_id)
     {
         Type = type;
@@ -18,7 +24,7 @@ public sealed class Space : Entity
 
     public Guid? ParentId { get; private set; }
 
-    public SpaceType Type { get; }
+    public SpaceType Type { get; private set; }
 
     public string Name { get; private set; }
 

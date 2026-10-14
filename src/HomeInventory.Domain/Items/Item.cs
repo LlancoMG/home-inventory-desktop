@@ -7,6 +7,13 @@ public sealed record ItemCreation(Item Item, StockLot FirstLot);
 
 public sealed class Item : Entity
 {
+    private Item() : base()
+    {
+        Name = string.Empty;
+        Description = string.Empty;
+        ExtraData = new Dictionary<string, string>();
+    }
+
     private Item(
         Guid household_id,
         Guid category_id,
@@ -28,19 +35,19 @@ public sealed class Item : Entity
         ExtraData = extra_data;
     }
 
-    public Guid CategoryId { get; }
+    public Guid CategoryId { get; private set; }
 
     public string Name { get; private set; }
 
     public string Description { get; private set; }
 
-    public string? Barcode { get; }
+    public string? Barcode { get; private set; }
 
-    public string? Brand { get; }
+    public string? Brand { get; private set; }
 
-    public UnitOfMeasure Unit { get; }
+    public UnitOfMeasure Unit { get; private set; }
 
-    public decimal MinimumStock { get; }
+    public decimal MinimumStock { get; private set; }
 
     public int? ExpiryAlertDaysOverride { get; private set; }
 
@@ -56,7 +63,7 @@ public sealed class Item : Entity
 
     public string Notes { get; private set; } = string.Empty;
 
-    public IReadOnlyDictionary<string, string> ExtraData { get; }
+    public IReadOnlyDictionary<string, string> ExtraData { get; private set; }
 
     public Guid? PrimaryAttachmentId { get; private set; }
 

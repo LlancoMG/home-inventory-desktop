@@ -2,6 +2,10 @@
 
 public abstract class Entity
 {
+    protected Entity()
+    {
+    }
+
     protected Entity(Guid household_id)
     {
         Id = Guid.CreateVersion7();
@@ -10,25 +14,31 @@ public abstract class Entity
         UpdatedAtUtc = CreatedAtUtc;
     }
 
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
 
-    public Guid HouseholdId { get; }
+    public Guid HouseholdId { get; private set; }
 
-    public DateTimeOffset CreatedAtUtc { get; }
+    public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    public DateTimeOffset UpdatedAtUtc { get; protected set; }
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
 
-    public Guid? CreatedByUserId { get; protected set; }
+    public Guid? CreatedByUserId { get; private set; }
 
-    public Guid? UpdatedByUserId { get; protected set; }
+    public Guid? UpdatedByUserId { get; private set; }
 
-    public long Version { get; protected set; } = 1;
+    public long Version { get; private set; } = 1;
 
-    public DateTimeOffset? DeletedAtUtc { get; protected set; }
+    public DateTimeOffset? DeletedAtUtc { get; private set; }
 
     protected void MarkUpdated(DateTimeOffset occurred_at_utc)
     {
         UpdatedAtUtc = occurred_at_utc;
         Version++;
+    }
+
+    public void Delete(DateTimeOffset deleted_at_utc)
+    {
+        DeletedAtUtc = deleted_at_utc;
+        MarkUpdated(deleted_at_utc);
     }
 }

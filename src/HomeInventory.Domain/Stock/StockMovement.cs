@@ -14,6 +14,10 @@ public enum StockMovementType
 
 public sealed class StockMovement : Entity
 {
+    private StockMovement() : base()
+    {
+    }
+
     private StockMovement(
         Guid household_id,
         Guid item_id,
@@ -39,25 +43,25 @@ public sealed class StockMovement : Entity
         DeviceId = device_id;
     }
 
-    public Guid ItemId { get; }
+    public Guid ItemId { get; private set; }
 
-    public Guid LotId { get; }
+    public Guid LotId { get; private set; }
 
-    public StockMovementType Type { get; }
+    public StockMovementType Type { get; private set; }
 
-    public decimal Quantity { get; }
+    public decimal Quantity { get; private set; }
 
-    public Guid? FromSpaceId { get; }
+    public Guid? FromSpaceId { get; private set; }
 
-    public Guid? ToSpaceId { get; }
+    public Guid? ToSpaceId { get; private set; }
 
-    public string? Reason { get; }
+    public string? Reason { get; private set; }
 
-    public DateTimeOffset OccurredAtUtc { get; }
+    public DateTimeOffset OccurredAtUtc { get; private set; }
 
-    public Guid UserId { get; }
+    public Guid UserId { get; private set; }
 
-    public string? DeviceId { get; }
+    public string? DeviceId { get; private set; }
 
     public static DomainResult<StockMovement> Create(
         Guid household_id,

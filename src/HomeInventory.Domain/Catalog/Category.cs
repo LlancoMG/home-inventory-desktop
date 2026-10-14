@@ -6,6 +6,13 @@ public sealed class Category : Entity
 {
     private readonly List<CategoryField> _fields = [];
 
+    private Category() : base()
+    {
+        Name = string.Empty;
+        Icon = string.Empty;
+        Color = string.Empty;
+    }
+
     private Category(Guid household_id, string name, string icon, string color, bool is_system, int? expiry_alert_days) : base(household_id)
     {
         Name = name;
@@ -21,9 +28,9 @@ public sealed class Category : Entity
 
     public string Color { get; private set; }
 
-    public bool IsSystem { get; }
+    public bool IsSystem { get; private set; }
 
-    public int? ExpiryAlertDays { get; }
+    public int? ExpiryAlertDays { get; private set; }
 
     public IReadOnlyList<CategoryField> Fields => _fields;
 

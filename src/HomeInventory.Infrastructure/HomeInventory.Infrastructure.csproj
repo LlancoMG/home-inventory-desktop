@@ -3,6 +3,10 @@
     <RootNamespace>HomeInventory.Infrastructure</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
     <ProjectReference Include="..\HomeInventory.Domain\HomeInventory.Domain.csproj" />
   </ItemGroup>

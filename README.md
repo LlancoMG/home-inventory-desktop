@@ -13,6 +13,7 @@ Base inicial del cliente de escritorio para el inventario doméstico local-first
 - Categorías con campos dinámicos y artículos con creación obligatoria del primer lote.
 - Traslados parciales, fusión de lotes compatibles y movimientos de stock inmutables.
 - Objetos de valor para dimensiones, posiciones y cantidades, con layout espacial absoluto.
+- Persistencia inicial con EF Core y SQLite, filtros por hogar, eliminación lógica y concurrencia optimista.
 
 La preparación inicial todavía requiere completar Visual Studio Community con las cargas de escritorio y MAUI, Android SDK, Git/repositorios, ejercicios de aprendizaje, CI y hooks locales. Esas tareas permanecen sin marcar en `docs/13-planificacion.md` porque no hay evidencia ejecutable de que estén completas.
 
@@ -32,6 +33,6 @@ dotnet test --collect:"XPlat Code Coverage"
 dotnet format --verify-no-changes
 ```
 
-La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 37 pruebas correctas y 84,07 % de cobertura de líneas del dominio.
+La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 40 pruebas correctas y 82,50 % de cobertura de líneas del dominio.
 
 La arquitectura sigue los documentos de `docs/02-arquitectura.md`, `docs/03-dominio.md` y `docs/04-aplicacion.md`.

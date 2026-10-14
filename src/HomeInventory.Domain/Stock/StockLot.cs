@@ -12,6 +12,10 @@ public sealed record StockTransfer(StockLot SourceLot, StockLot DestinationLot);
 
 public sealed class StockLot : Entity
 {
+    private StockLot() : base()
+    {
+    }
+
     private StockLot(Guid household_id, Guid item_id, Guid space_id, decimal quantity, DateOnly? expiry_date, DateTimeOffset received_at_utc, string? notes) : base(household_id)
     {
         ItemId = item_id;
@@ -23,17 +27,17 @@ public sealed class StockLot : Entity
         Status = quantity == 0 ? StockLotStatus.Depleted : StockLotStatus.Active;
     }
 
-    public Guid ItemId { get; }
+    public Guid ItemId { get; private set; }
 
     public Guid SpaceId { get; private set; }
 
     public decimal Quantity { get; private set; }
 
-    public DateOnly? ExpiryDate { get; }
+    public DateOnly? ExpiryDate { get; private set; }
 
-    public DateTimeOffset ReceivedAt { get; }
+    public DateTimeOffset ReceivedAt { get; private set; }
 
-    public string? Notes { get; }
+    public string? Notes { get; private set; }
 
     public StockLotStatus Status { get; private set; }
 

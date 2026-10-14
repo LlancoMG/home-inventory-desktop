@@ -4,6 +4,10 @@ namespace HomeInventory.Domain.Catalog;
 
 public sealed class CategoryField : Entity
 {
+    private CategoryField() : base()
+    {
+    }
+
     private CategoryField(
         Guid household_id,
         Guid category_id,
@@ -23,19 +27,19 @@ public sealed class CategoryField : Entity
         SortOrder = sort_order;
     }
 
-    public Guid CategoryId { get; }
+    public Guid CategoryId { get; private set; }
 
-    public string Key { get; }
+    public string Key { get; private set; } = string.Empty;
 
-    public string Label { get; }
+    public string Label { get; private set; } = string.Empty;
 
-    public CategoryFieldDataType DataType { get; }
+    public CategoryFieldDataType DataType { get; private set; }
 
-    public bool IsRequired { get; }
+    public bool IsRequired { get; private set; }
 
-    public IReadOnlyList<string> Options { get; }
+    public IReadOnlyList<string> Options { get; private set; } = [];
 
-    public int SortOrder { get; }
+    public int SortOrder { get; private set; }
 
     public static DomainResult<CategoryField> Create(
         Guid household_id,

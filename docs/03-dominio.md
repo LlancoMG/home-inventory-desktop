@@ -29,6 +29,8 @@ Toda entidad de negocio hereda de `Entity` y tiene: `Id` (Guid v7), `HouseholdId
 
 La base `Entity` y el puerto `IClock` ya están implementados. Las entidades incrementan `Version` mediante `MarkUpdated`; la hora del sistema se encapsula en `SystemClock` para que los casos de uso puedan sustituirla en pruebas.
 
+`Entity.Delete` aplica eliminación lógica y aumenta `Version`; la persistencia la excluye por defecto mediante el filtro global de `AppDbContext`.
+
 ## 4. Entidades
 
 ### Space (espacio)

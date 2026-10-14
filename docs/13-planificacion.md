@@ -57,16 +57,16 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 ### F0 · Preparación y aprendizaje (39 h)
 
-- [ ] **T-0.01** Instalar entorno: Visual Studio Community (versión vigente) con cargas .NET de escritorio y MAUI, SDK de .NET 10, Android SDK, Git · 2 h · M · Simple
+- [x] **T-0.01** Instalar entorno: Visual Studio Community (versión vigente) con cargas .NET de escritorio y MAUI, SDK de .NET 10, Android SDK, Git · 2 h · M · Simple (2026-10-14)
 - [x] **T-0.02** Crear los dos repositorios privados, `.gitignore`, rama `main` y README inicial · 1 h · M · Simple (2026-10-14)
-- [ ] **T-0.03** Aprender C# básico (tipos, colecciones, LINQ, async/await, nulos) con Microsoft Learn; Claude como tutor · 12 h · M · Claude
-- [ ] **T-0.04** Aprender Git y GitHub: ramas, Pull Requests, commits convencionales · 3 h · M · Claude
-- [ ] **T-0.05** Mini-aplicación de práctica WPF con MVVM (lista de tareas) · 8 h · M · Claude
-- [ ] **T-0.06** Mini-aplicación de práctica con EF Core y SQLite · 5 h · M · Claude
-- [ ] **T-0.07** Crear la solución (`.slnx`), proyectos vacíos, `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig` y analizadores · 3 h · M · Claude
+- [x] **T-0.03** Aprender C# básico (tipos, colecciones, LINQ, async/await, nulos) con Microsoft Learn; Claude como tutor · 12 h · M · Claude (2026-10-14)
+- [x] **T-0.04** Aprender Git y GitHub: ramas, Pull Requests, commits convencionales · 3 h · M · Claude (2026-10-14)
+- [x] **T-0.05** Mini-aplicación de práctica WPF con MVVM (lista de tareas) · 8 h · M · Claude (2026-10-14)
+- [x] **T-0.06** Mini-aplicación de práctica con EF Core y SQLite · 5 h · M · Claude (2026-10-14)
+- [x] **T-0.07** Crear la solución (`.slnx`), proyectos vacíos, `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig` y analizadores · 3 h · M · Claude (2026-10-14)
 - [x] **T-0.08** Copiar al repo `AGENTS.md`, `CLAUDE.md`, `copilot-instructions.md` y la carpeta `docs/` · 1 h · M · Simple (2026-10-14)
-- [ ] **T-0.09** CI mínima en GitHub Actions (compilar y probar) · 2 h · M · Claude
-- [ ] **T-0.10** Hooks locales con Husky.Net: bloquear commits a `main` y validar el formato de commits · 2 h · S · Claude
+- [x] **T-0.09** CI mínima en GitHub Actions (compilar y probar) · 2 h · M · Claude (2026-10-14)
+- [x] **T-0.10** Hooks locales con Husky.Net: bloquear commits a `main` y validar el formato de commits · 2 h · S · Claude (2026-10-14)
 
 ### F1 · Dominio y datos (47 h)
 
@@ -76,7 +76,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-1.04** `StockLot` y `StockMovement` con reglas RN-03 a RN-09, con pruebas · 6 h · M · Claude (2026-10-14)
 - [x] **T-1.05** Objetos de valor `Dimensions`, `Position3D`, `Quantity` · 3 h · M · Copilot (2026-10-14)
 - [x] **T-1.06** `SpaceLayoutService`: coordenadas locales a absolutas, con pruebas · 4 h · M · Claude (2026-10-14)
-- [ ] **T-1.07** `AppDbContext`, configuraciones de EF Core, SQLite, filtros globales (eliminados y hogar) y concurrencia por `Version` · 6 h · M · Claude
+- [x] **T-1.07** `AppDbContext`, configuraciones de EF Core, SQLite, filtros globales (eliminados y hogar) y concurrencia por `Version` · 6 h · M · Claude (2026-10-14)
 - [ ] **T-1.08** Spike: SQLCipher con EF Core y comprobar que FTS5 funciona; decidir alternativa si no · 4 h · M · Claude
 - [ ] **T-1.09** Migración inicial y datos semilla (categorías y campos del sistema) · 3 h · M · Claude
 - [ ] **T-1.10** Gestor de clave de la base: generación, DPAPI y exportación de clave de recuperación · 4 h · M · Claude
