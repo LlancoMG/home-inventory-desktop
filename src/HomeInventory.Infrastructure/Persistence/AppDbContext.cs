@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using HomeInventory.Application.Common;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Items;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace HomeInventory.Infrastructure.Persistence;
 
-public sealed class AppDbContext : DbContext
+public sealed class AppDbContext : DbContext, IAppDbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options, Guid household_id) : base(options)
     {

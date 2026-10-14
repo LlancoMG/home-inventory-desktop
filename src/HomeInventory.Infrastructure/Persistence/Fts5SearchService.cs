@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using HomeInventory.Domain.Items;
 using Microsoft.EntityFrameworkCore;
 

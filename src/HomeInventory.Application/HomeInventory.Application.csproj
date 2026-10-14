@@ -3,6 +3,7 @@
     <RootNamespace>HomeInventory.Application</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <ProjectReference Include="..\HomeInventory.Domain\HomeInventory.Domain.csproj" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Items;
+﻿using HomeInventory.Domain.Items;
 using HomeInventory.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
