@@ -1,4 +1,4 @@
-﻿using HomeInventory.Domain.Common;
+using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Stock;
 
 namespace HomeInventory.Domain.Items;
