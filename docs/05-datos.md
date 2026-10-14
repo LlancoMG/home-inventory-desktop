@@ -91,6 +91,8 @@ La migración `InitialCreate` se generó en `Persistence/Migrations/` y se aplic
 - Se crea con SQL manual dentro de una migración; EF Core no la gestiona.
 - Los resultados incluyen la ruta de ubicación (Casa › Cocina › Alacena › Estante 2).
 
+`Fts5SearchService` crea e indexa `items_search` con parámetros SQLite y limita cada consulta al `HouseholdId` del contexto. La búsqueda usa prefijos y `bm25`; el spike y la prueba de integración confirman que `unicode61 remove_diacritics 2` encuentra texto con y sin tildes. La migración `AddItemsSearchFts5` crea la tabla virtual después de `InitialCreate`.
+
 ## 9. Fotos
 
 - Se guardan en el sistema de archivos (no dentro de la base) para no inflarla.
