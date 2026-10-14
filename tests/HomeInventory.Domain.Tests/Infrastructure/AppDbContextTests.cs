@@ -9,6 +9,11 @@ namespace HomeInventory.Domain.Tests.Infrastructure;
 
 public sealed class AppDbContextTests
 {
+    static AppDbContextTests()
+    {
+        SQLitePCL.Batteries_V2.Init();
+    }
+
     [Fact]
     public void Query_UsesHouseholdFilter()
     {

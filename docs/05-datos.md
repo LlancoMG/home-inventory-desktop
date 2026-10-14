@@ -10,7 +10,7 @@ Describe cómo se guardan los datos: motor, cifrado, modelo, búsqueda, fotos, m
 
 - **SQLite** con **SQLCipher** (cifrado AES-256 de todo el archivo) usando EF Core. Paquetes orientativos: `Microsoft.EntityFrameworkCore.Sqlite.Core` y `SQLitePCLRaw.bundle_e_sqlcipher` (verificar versiones y licencias al instalar).
 - Modo WAL activado para buenas lecturas concurrentes (API y escritorio en el mismo proceso).
-- **Spike obligatorio (tarea T-1.08):** confirmar que la versión de SQLCipher elegida incluye FTS5. Si no, alternativa: tabla de búsqueda propia con texto normalizado e índices.
+- **Spike T-1.08 completado:** `SQLitePCLRaw.bundle_e_sqlcipher` 2.1.11 permite abrir una base cifrada y crear tablas FTS5 con `unicode61 remove_diacritics 2`. Se mantiene SQLCipher como proveedor; no hace falta la alternativa de tabla de búsqueda propia.
 - **Una sola instancia propietaria de la base:** la app de escritorio. El móvil nunca toca el archivo.
 
 ## 3. Ubicación de los datos
