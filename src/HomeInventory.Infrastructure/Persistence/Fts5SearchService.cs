@@ -1,4 +1,6 @@
 ﻿using System.Data;
+using HomeInventory.Application.Common;
+using HomeInventory.Application.Search;
 using HomeInventory.Domain.Items;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,8 +8,32 @@ namespace HomeInventory.Infrastructure.Persistence;
 
 public sealed record FtsSearchResult(Guid ItemId, string Name, double Rank);
 
-public sealed class Fts5SearchService
+public sealed class Fts5SearchService : ISearchService
 {
+    private readonly AppDbContext? _db_context;
+
+    public Fts5SearchService()
+    {
+    }
+
+    public Fts5SearchService(AppDbContext db_context)
+    {
+        _db_context = db_context;
+    }
+
+    public Task<IReadOnlyList<SearchResultItem>> SearchAsync(
+        string search_text,
+        int limit,
+        CancellationToken cancellation_token = default)
+    {
+        if (_db_context is null)
+        {
+            throw new InvalidOperationException("AppDbContext no fue proporcionado a Fts5SearchService.");
+        }
+
+        return SearchAsync(_db_context, search_text, limit, cancellation_token);
+    }
+
     public async Task EnsureCreatedAsync(AppDbContext db_context, CancellationToken cancellation_token)
     {
         await db_context.Database.OpenConnectionAsync(cancellation_token);
@@ -55,7 +81,7 @@ public sealed class Fts5SearchService
         await transaction.CommitAsync(cancellation_token);
     }
 
-    public async Task<IReadOnlyList<FtsSearchResult>> SearchAsync(
+    public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(
         AppDbContext db_context,
         string search_text,
         int limit,
@@ -72,11 +98,11 @@ public sealed class Fts5SearchService
         AddParameter(command, "$query", $"{search_text.Trim()}*");
         AddParameter(command, "$household_id", db_context.HouseholdId.ToString());
         AddParameter(command, "$limit", limit);
-        var results = new List<FtsSearchResult>();
+        var results = new List<SearchResultItem>();
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellation_token);
         while (await reader.ReadAsync(cancellation_token))
         {
-            results.Add(new FtsSearchResult(Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.GetDouble(2)));
+            results.Add(new SearchResultItem(Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.GetDouble(2)));
         }
 
         return results;
