@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Common;
+﻿using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Stock;
 
 namespace HomeInventory.Domain.Items;
@@ -104,6 +104,46 @@ public sealed class Item : Entity
         }
 
         return DomainResult<ItemCreation>.Success(new ItemCreation(item, lot_result.Value!));
+    }
+
+    public DomainResult<Item> Update(
+        string name,
+        string description,
+        UnitOfMeasure unit,
+        decimal minimum_stock,
+        string? barcode,
+        string? brand,
+        int? expiry_alert_days_override,
+        decimal? purchase_price,
+        DateOnly? purchase_date,
+        DateOnly? warranty_until,
+        string? serial_number,
+        IReadOnlyList<string> tags,
+        string notes,
+        IReadOnlyDictionary<string, string> extra_data,
+        DateTimeOffset occurred_at_utc)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return DomainResult<Item>.Failure("Item.NameRequired", "El nombre del artículo es obligatorio.");
+        }
+
+        Name = name.Trim();
+        Description = description.Trim();
+        Unit = unit;
+        MinimumStock = minimum_stock;
+        Barcode = Normalize(barcode);
+        Brand = Normalize(brand);
+        ExpiryAlertDaysOverride = expiry_alert_days_override;
+        PurchasePrice = purchase_price;
+        PurchaseDate = purchase_date;
+        WarrantyUntil = warranty_until;
+        SerialNumber = Normalize(serial_number);
+        Tags = tags;
+        Notes = notes;
+        ExtraData = extra_data;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<Item>.Success(this);
     }
 
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

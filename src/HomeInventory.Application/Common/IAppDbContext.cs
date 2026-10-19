@@ -8,6 +8,8 @@ namespace HomeInventory.Application.Common;
 
 public interface IAppDbContext
 {
+    Guid HouseholdId { get; }
+
     DbSet<Space> Spaces { get; }
 
     DbSet<Category> Categories { get; }
