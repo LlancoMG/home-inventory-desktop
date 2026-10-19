@@ -6,7 +6,7 @@
 
 La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan tanto el escritorio (llamada directa) como la API (para el móvil). Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
 
-### Estado implementado de T-2.01 a T-2.03
+### Estado implementado de T-2.01 a T-2.06
 
 La base incluye `Result` y `Result<T>` para éxitos y errores esperados, `Error` con código, mensaje y tipo, `ICurrentUser`/`CurrentUser`, `IClock` y `IAppDbContext`. El puerto de datos expone los conjuntos de entidades y `SaveChangesAsync`; Infrastructure lo implementa mediante `AppDbContext`.
 
@@ -24,6 +24,24 @@ En `T-2.03` se completaron los casos de uso de categorías `CU-10` a `CU-13` en 
 - **`CU-11` UpdateCategory:** actualiza propiedades visuales y de alerta comprobando colisiones de nombre con otras categorías y avanzando versión.
 - **`CU-12` DefineCategoryField:** añade campos dinámicos a una categoría con clave única, normalización de opciones para tipo `Choice` y ordenación.
 - **`CU-13` ListCategories:** lista categorías ordenadas por nombre, con proyección opcional de sus campos dinámicos asociados.
+
+En `T-2.04` se completaron los casos de uso de artículos `CU-20` a `CU-23` en `HomeInventory.Application.Items`:
+- **`CU-20` CreateItem:** alta de artículo con su primer lote en un espacio, unidad, stock mínimo y metadatos.
+- **`CU-21` UpdateItem:** actualización de propiedades, precio, fechas, garantía, tags, notas y datos extra dinámicos.
+- **`CU-22` DeleteItem:** eliminación lógica coordinada del artículo y sus lotes asociados.
+- **`CU-23` GetItemDetail:** detalle completo del artículo con desglose de lotes por espacio.
+
+En `T-2.05` se completaron los casos de uso de stock `CU-30` a `CU-35` en `HomeInventory.Application.Stock`:
+- **`CU-30` AddStock:** entrada de stock creando nuevo lote con fecha de vencimiento y registro de movimiento.
+- **`CU-31` RemoveStock:** salida o consumo de stock descontando cantidad y registrando movimiento.
+- **`CU-32` AdjustStock:** ajuste de inventario con motivo y registro de movimiento.
+- **`CU-33` TransferLot:** traslado total o parcial de un lote a otro espacio con fusión automática si coincide vencimiento (RN-08).
+- **`CU-34` MoveItem:** traslado de todos los lotes activos de un artículo hacia un espacio destino.
+- **`CU-35` GetMovementHistory:** historial cronológico de movimientos de stock con filtrado por artículo o lote.
+
+En `T-2.06` se completó la búsqueda `CU-40` en `HomeInventory.Application.Search`:
+- **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`).
+
 
 ## 2. Patrón de caso de uso
 

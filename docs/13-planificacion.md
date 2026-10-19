@@ -87,9 +87,9 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-2.01** Base de aplicación: `Result`, `Error`, validación, `ICurrentUser`, `IAppDbContext` · 4 h · M · Claude (2026-10-14)
 - [x] **T-2.02** Casos de uso de espacios CU-01 a CU-07 · 8 h · M · Claude (2026-10-14)
 - [x] **T-2.03** Casos de uso de categorías CU-10 a CU-13 · 4 h · M · Copilot (2026-10-14)
-- [ ] **T-2.04** Casos de uso de artículos CU-20 a CU-23 (alta con primer lote) · 8 h · M · Claude
-- [ ] **T-2.05** Casos de uso de stock CU-30 a CU-35 (entrada, salida, ajuste, traslado, historial) · 8 h · M · Claude
-- [ ] **T-2.06** Búsqueda CU-40 con filtros y ruta de ubicación · 6 h · M · Claude
+- [x] **T-2.04** Casos de uso de artículos CU-20 a CU-23 (alta con primer lote) · 8 h · M · Claude (2026-10-14)
+- [x] **T-2.05** Casos de uso de stock CU-30 a CU-35 (entrada, salida, ajuste, traslado, historial) · 8 h · M · Claude (2026-10-14)
+- [x] **T-2.06** Búsqueda CU-40 con filtros y ruta de ubicación · 6 h · M · Claude (2026-10-19)
 - [ ] **T-2.07** Fotos: almacenamiento cifrado, redimensionado y miniaturas (CU-24) · 8 h · M · Claude
 - [ ] **T-2.08** Generador de datos de prueba (1.000, 10.000 y 50.000 artículos) · 3 h · S · Copilot
 
