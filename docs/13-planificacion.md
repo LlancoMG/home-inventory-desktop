@@ -91,7 +91,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-2.05** Casos de uso de stock CU-30 a CU-35 (entrada, salida, ajuste, traslado, historial) · 8 h · M · Claude (2026-10-14)
 - [x] **T-2.06** Búsqueda CU-40 con filtros y ruta de ubicación · 6 h · M · Claude (2026-10-19)
 - [x] **T-2.07** Fotos: almacenamiento cifrado, redimensionado y miniaturas (CU-24) · 8 h · M · Claude (2026-10-28)
-- [ ] **T-2.08** Generador de datos de prueba (1.000, 10.000 y 50.000 artículos) · 3 h · S · Copilot
+- [x] **T-2.08** Generador de datos de prueba (1.000, 10.000 y 50.000 artículos) · 3 h · S · Copilot (2026-10-28)
 
 ### F3 · Escritorio base (61 h)
 

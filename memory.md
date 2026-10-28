@@ -71,6 +71,7 @@ Domain ← Application ← Infrastructure
 | T-2.05 | Stock CU-30 a CU-35 | ✅ |
 | T-2.06 | Búsqueda CU-40 (FTS5 + filtros + ruta jerárquica) | ✅ |
 | T-2.07 | Fotos CU-24 (almacenamiento cifrado, redimensionado, miniaturas, descarga) | ✅ |
+| T-2.08 | Generador de datos de prueba (1k, 10k y 50k artículos con árbol de espacios y FTS5) | ✅ |
 
 ---
 
@@ -83,14 +84,15 @@ Domain ← Application ← Infrastructure
 - **Fts5SearchService**: implementa `ISearchService` con prefijos y ranking BM25 en `items_search`.
 - **PhotoProcessor**: redimensionado (máx 1600 px) y miniaturas (256 px) con SkiaSharp.
 - **EncryptedPhotoStorageService**: cifrado AES-256-GCM de fotos y miniaturas en disco, descifrado en memoria.
+- **TestDataGenerator**: generador batch optimizado de 1.000, 10.000 y 50.000 artículos con jerarquía de espacios, lotes con vencimientos e indexación FTS5.
 
 ---
 
 ## 8. Tests — cobertura global
 
 Proyecto de tests: `HomeInventory.Domain.Tests`. Estructura: `Domain/`, `Application/{Spaces,Categories,Items,Stock,Search,Attachments}/`, `Infrastructure/`.
-- **Última corrida**: 170 pruebas, 0 errores. Cobertura Application: **~90 %**.
-- Pruebas con SQLite en memoria (real), reloj falso (`TestClock`), imágenes reales generadas con SkiaSharp.
+- **Última corrida**: 173 pruebas, 0 errores. Cobertura Application: **~90 %**.
+- Pruebas con SQLite en memoria (real), reloj falso (`TestClock`), imágenes reales con SkiaSharp y benchmarks de generación y búsqueda.
 
 ---
 
@@ -98,9 +100,9 @@ Proyecto de tests: `HomeInventory.Domain.Tests`. Estructura: `Domain/`, `Applica
 
 | Tarea | Descripción | Prioridad |
 |---|---|---|
-| **T-2.08** | Generador de datos de prueba (1k / 10k / 50k artículos) | S |
 | **T-3.01** | Ventana principal WPF con DI, tema oscuro/claro, zonas | M |
 | **T-3.02** | Base MVVM: navegación, mensajería y diálogos | M |
+| **T-3.03** | Panel izquierdo: árbol de espacios y filtros | M |
 
 ---
 
@@ -110,6 +112,7 @@ Proyecto de tests: `HomeInventory.Domain.Tests`. Estructura: `Domain/`, `Applica
 - `ISearchService` desacoplado de `IAppDbContext`; FTS5 se indexa desde Application al guardar.
 - Fotos en filesystem, NO en la base; cifradas con AES-256-GCM, clave derivada de la clave maestra.
 - Redimensionado máx 1600 px y miniatura 256 px con SkiaSharp.
+- Inserción masiva de datos en batch de 500 items para no agotar memoria ni exceder límites SQLite.
 - Una tarea a la vez; rama `tipo/T-X.XX-descripcion`; commits en español.
 - Sin secretos, sin paquetes de pago, sin borrar tests ni migraciones.
 
@@ -121,4 +124,5 @@ Proyecto de tests: `HomeInventory.Domain.Tests`. Estructura: `Domain/`, `Applica
 |---|---|
 | 2026-10-14 | F0 completo (entorno, repos, CI, hooks). F1 completo (Domain, EF Core, migraciones, FTS5, DPAPI). F2 T-2.01 a T-2.05 (base de casos de uso, espacios, categorías, artículos, stock). |
 | 2026-10-19 | T-2.06: Búsqueda CU-40 con FTS5, filtros de estado (LowStock/OutOfStock/ExpiringSoon), ruta jerárquica, ranking BM25. |
-| 2026-10-28 | T-2.07: Fotos CU-24 completada (almacenamiento cifrado AES-256-GCM, SkiaSharp redimensionado 1600px y miniatura 256px, CU-24 AttachPhoto, GetPhotoContent, DeletePhoto, SetPrimary, ListAttachments, migración AddAttachmentsTable, 31 tests nuevos, total 170 tests verdes). Creado memory.md y regla 11 en AGENTS.md. |
+| 2026-10-28 | T-2.07: Fotos CU-24 completada (cifrado AES-256-GCM, SkiaSharp, migración AddAttachmentsTable). memory.md y regla 11 AGENTS.md creados. |
+| 2026-10-28 | T-2.08: Generador de datos de prueba completado (TestDataGenerator para 1k/10k/50k artículos, árbol de espacios, lotes con vencimientos, indexación masiva FTS5, 173 tests verdes). F2 concluida. |
