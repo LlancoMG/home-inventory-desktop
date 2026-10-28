@@ -1,4 +1,5 @@
-﻿using HomeInventory.Domain.Catalog;
+using HomeInventory.Domain.Attachments;
+using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
@@ -21,6 +22,8 @@ public interface IAppDbContext
     DbSet<StockLot> StockLots { get; }
 
     DbSet<StockMovement> StockMovements { get; }
+
+    DbSet<Attachment> Attachments { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellation_token = default);
 }

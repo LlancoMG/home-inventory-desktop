@@ -1,5 +1,6 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using HomeInventory.Application.Common;
+using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Items;
@@ -31,6 +32,8 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<Attachment> Attachments => Set<Attachment>();
+
     protected override void OnModelCreating(ModelBuilder model_builder)
     {
         ConfigureSpace(model_builder.Entity<Space>());
@@ -39,6 +42,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         ConfigureItem(model_builder.Entity<Item>());
         ConfigureStockLot(model_builder.Entity<StockLot>());
         ConfigureStockMovement(model_builder.Entity<StockMovement>());
+        ConfigureAttachment(model_builder.Entity<Attachment>());
     }
 
     private void ConfigureSpace(EntityTypeBuilder<Space> builder)
@@ -127,6 +131,21 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(movement => movement.DeviceId).HasMaxLength(200);
         builder.HasIndex(movement => new { movement.ItemId, movement.OccurredAtUtc });
         builder.HasQueryFilter(movement => movement.HouseholdId == HouseholdId && movement.DeletedAtUtc == null);
+    }
+
+    private void ConfigureAttachment(EntityTypeBuilder<Attachment> builder)
+    {
+        ConfigureEntity(builder, "attachments");
+        builder.Property(attachment => attachment.OwnerType).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(attachment => attachment.OwnerId).IsRequired();
+        builder.Property(attachment => attachment.StoragePath).HasMaxLength(500).IsRequired();
+        builder.Property(attachment => attachment.ThumbnailPath).HasMaxLength(500).IsRequired();
+        builder.Property(attachment => attachment.ContentType).HasMaxLength(100).IsRequired();
+        builder.Property(attachment => attachment.SizeBytes).IsRequired();
+        builder.Property(attachment => attachment.IsPrimary).IsRequired();
+        builder.HasIndex(attachment => new { attachment.HouseholdId, attachment.OwnerType, attachment.OwnerId });
+        builder.HasIndex(attachment => new { attachment.HouseholdId, attachment.OwnerId, attachment.IsPrimary });
+        builder.HasQueryFilter(attachment => attachment.HouseholdId == HouseholdId && attachment.DeletedAtUtc == null);
     }
 
     private static void ConfigureEntity<TEntity>(EntityTypeBuilder<TEntity> builder, string table_name)
