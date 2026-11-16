@@ -83,6 +83,44 @@ public sealed class SpaceUseCasesTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateSpace_WithPolygonShape_PersistsTheNormalizedContour()
+    {
+        var handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+
+        var result = await handler.HandleAsync(new CreateSpaceCommand(
+            SpaceType.Room,
+            "Cocina",
+            home_id,
+            ShapeKind: SpaceShapeKind.Polygon,
+            ShapePoints: " 0,0 ; 1,0 ; 0.5,1 "));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var stored = await _db_context.Spaces.FindAsync(result.Value);
+        Assert.NotNull(stored);
+        Assert.Equal(SpaceShapeKind.Polygon, stored.ShapeKind);
+        Assert.Equal("0,0;1,0;0.5,1", stored.ShapePoints);
+    }
+
+    [Fact]
+    public async Task CreateSpace_WithInvalidPolygonShape_FailsValidation()
+    {
+        var handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+
+        var result = await handler.HandleAsync(new CreateSpaceCommand(
+            SpaceType.Room,
+            "Cocina",
+            home_id,
+            ShapeKind: SpaceShapeKind.Polygon,
+            ShapePoints: "0,0;1,1"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.InvalidShape", result.Error!.Code);
+        Assert.Empty(_db_context.Spaces.Where(space => space.Name == "Cocina"));
+    }
+
+    [Fact]
     public async Task CreateSpace_HomeWithParent_FailsInvalidParent()
     {
         var handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
@@ -197,6 +235,43 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.Equal("Space.NameRequired", result.Error!.Code);
     }
 
+    [Fact]
+    public async Task UpdateSpace_StaleVersion_FailsConflict()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var space_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+
+        var update_handler = new UpdateSpaceHandler(_db_context, _clock);
+        var command = new UpdateSpaceCommand(
+            space_id,
+            "Casa Renovada",
+            ExpectedVersion: 99);
+
+        var result = await update_handler.HandleAsync(command);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Concurrency.VersionMismatch", result.Error!.Code);
+        var unchanged = await _db_context.Spaces.FindAsync(space_id);
+        Assert.NotNull(unchanged);
+        Assert.Equal("Casa", unchanged.Name);
+    }
+
+    [Fact]
+    public async Task UpdateSpace_MatchingVersion_ReturnsNewVersion()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var space_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var original = await _db_context.Spaces.FindAsync(space_id);
+        var original_version = original!.Version;
+
+        var update_handler = new UpdateSpaceHandler(_db_context, _clock);
+        var result = await update_handler.HandleAsync(
+            new UpdateSpaceCommand(space_id, "Casa Renovada", ExpectedVersion: original_version));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value > original_version);
+    }
+
     // --- CU-03: MoveSpace ---
 
     [Fact]
@@ -245,6 +320,25 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.Equal("Space.CannotContainDescendant", result.Error!.Code);
     }
 
+    [Fact]
+    public async Task MoveSpace_StaleVersion_FailsConflict()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home1_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa 1"))).Value;
+        var home2_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa 2"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Dormitorio", home1_id))).Value;
+
+        var move_handler = new MoveSpaceHandler(_db_context, _clock);
+        var result = await move_handler.HandleAsync(
+            new MoveSpaceCommand(room_id, home2_id, ExpectedVersion: 99));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Concurrency.VersionMismatch", result.Error!.Code);
+        var unchanged = await _db_context.Spaces.FindAsync(room_id);
+        Assert.NotNull(unchanged);
+        Assert.Equal(home1_id, unchanged.ParentId);
+    }
+
     // --- CU-04: DeleteSpace ---
 
     [Fact]
@@ -263,6 +357,21 @@ public sealed class SpaceUseCasesTests : IDisposable
         var deleted_space = await _db_context.Spaces.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == home_id);
         Assert.NotNull(deleted_space);
         Assert.NotNull(deleted_space.DeletedAtUtc);
+    }
+
+    [Fact]
+    public async Task DeleteSpace_StaleVersion_FailsConflict()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+
+        var delete_handler = new DeleteSpaceHandler(_db_context, _clock);
+        var result = await delete_handler.HandleAsync(
+            new DeleteSpaceCommand(home_id, ExpectedVersion: 99));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Concurrency.VersionMismatch", result.Error!.Code);
+        Assert.NotNull(await _db_context.Spaces.FirstOrDefaultAsync(s => s.Id == home_id));
     }
 
     [Fact]
@@ -401,6 +510,62 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.Equal(new DateOnly(2027, 1, 1), contents.StockLots[0].ExpiryDate);
     }
 
+    [Fact]
+    public async Task GetSpaceContents_ReturnsTheShapeOfTheSpace()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(
+            SpaceType.Room,
+            "Cocina",
+            home_id,
+            ShapeKind: SpaceShapeKind.Ellipse))).Value;
+
+        var contents_handler = new GetSpaceContentsHandler(_db_context);
+        var result = await contents_handler.HandleAsync(new GetSpaceContentsQuery(home_id));
+
+        Assert.True(result.IsSuccess);
+        var room = Assert.Single(result.Value!.ChildSpaces, space => space.Id == room_id);
+        Assert.Equal(SpaceShapeKind.Ellipse, room.ShapeKind);
+        Assert.Equal(string.Empty, room.ShapePoints);
+    }
+
+    [Fact]
+    public async Task GetSpaceContents_ExcludesDepletedLots()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Cocina", home_id))).Value;
+
+        var category = Category.Create(_household_id, "Comida", "food", "#00FF00", true, 14).Value!;
+        _db_context.Categories.Add(category);
+        var item_creation = Item.Create(
+            _household_id,
+            category.Id,
+            "Café Molido",
+            "Paquete 500g",
+            UnitOfMeasure.Package,
+            2,
+            room_id,
+            3,
+            new DateOnly(2027, 1, 1),
+            null,
+            null,
+            null).Value!;
+        _db_context.Items.Add(item_creation.Item);
+        _db_context.StockLots.Add(item_creation.FirstLot);
+
+        var lot_result = item_creation.FirstLot.Adjust(-3, _clock.UtcNow);
+        Assert.True(lot_result.IsSuccess, lot_result.Error?.Message);
+        await _db_context.SaveChangesAsync();
+
+        var contents_handler = new GetSpaceContentsHandler(_db_context);
+        var result = await contents_handler.HandleAsync(new GetSpaceContentsQuery(room_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!.StockLots);
+    }
+
     // --- CU-07: GetSpaceLayout ---
 
     [Fact]
@@ -421,6 +586,27 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.Equal(15, furniture_layout.AbsoluteX);
         Assert.Equal(3, furniture_layout.AbsoluteY);
         Assert.Equal(10, furniture_layout.AbsoluteZ);
+    }
+
+    [Fact]
+    public async Task GetSpaceLayout_ReturnsTheShapeOfEachSpace()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(
+            SpaceType.Room,
+            "Cocina",
+            home_id,
+            ShapeKind: SpaceShapeKind.Polygon,
+            ShapePoints: "0,0;1,0;0.5,1"))).Value;
+
+        var layout_handler = new GetSpaceLayoutHandler(_db_context, new SpaceLayoutService());
+        var result = await layout_handler.HandleAsync(new GetSpaceLayoutQuery());
+
+        Assert.True(result.IsSuccess);
+        var room_layout = result.Value!.Single(l => l.Id == room_id);
+        Assert.Equal(SpaceShapeKind.Polygon, room_layout.ShapeKind);
+        Assert.Equal("0,0;1,0;0.5,1", room_layout.ShapePoints);
     }
 
     [Fact]

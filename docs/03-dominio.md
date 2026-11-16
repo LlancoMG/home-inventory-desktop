@@ -14,6 +14,8 @@ La documentación usa español; el código usa los nombres ingleses.
 |---|---|
 | Hogar | `Household` |
 | Cuenta de usuario | `UserAccount` |
+| Preferencias de usuario | `UserPreference` |
+| Token de refresco | `RefreshToken` |
 | Espacio (casa, habitación, mueble, estante, caja) | `Space` (`Home`, `Room`, `Furniture`, `Shelf`, `Box`) |
 | Categoría y campo de categoría | `Category`, `CategoryField` |
 | Artículo | `Item` |
@@ -32,6 +34,10 @@ La base `Entity` y el puerto `IClock` ya están implementados. Las entidades inc
 `Entity.Delete` aplica eliminación lógica y aumenta `Version`; la persistencia la excluye por defecto mediante el filtro global de `AppDbContext`.
 
 ## 4. Entidades
+
+### Household (hogar)
+
+`Name` y `MaxAccounts` (límite configurable, por defecto 5). El `Id` del hogar coincide con su `HouseholdId`; el resto de entidades comparten ese identificador. El límite debe estar entre 1 y 50 y no puede quedar por debajo de la cantidad de cuentas existentes.
 
 ### Space (espacio)
 
@@ -82,13 +88,19 @@ Un artículo **no tiene ubicación propia**: la ubicación y la cantidad viven e
 
 `OwnerType` (Item, Space), `OwnerId`, `StoragePath` (archivo cifrado), `ThumbnailPath`, `ContentType`, `SizeBytes`, `IsPrimary`.
 
+### UserAccount (cuenta)
+
+`Username`, `NormalizedUsername` (para búsquedas sin distinguir mayúsculas), `DisplayName`, `PasswordHash`, `FailedLoginAttempts`, `LockoutEndUtc`, `LastLoginAtUtc`, `PasswordChangedAtUtc`.
+
+El dominio no calcula el hash: recibe un valor ya procesado por `IPasswordHasher`. `RecordFailedLogin` incrementa el contador y activa el bloqueo al alcanzar el máximo; `RecordSuccessfulLogin` y `ChangePassword` reinician el contador y el bloqueo. La normalización del nombre de usuario y el límite de longitud también se validan aquí.
+
 ### Notification
 
 `UserId` (nulo = todo el hogar), `Type`, `Severity` (Info, Warning, Critical), `Title`, `Message`, `EntityType`, `EntityId`, `DedupeKey`, `CreatedAtUtc`, `ReadAtUtc`, `SnoozedUntilUtc`, `DismissedAtUtc`. Detalle en el documento 09.
 
 ### Ajustes
 
-`AlertSettings` por hogar: días de aviso de vencimiento (14), de garantía (14) y de préstamo. `UserPreferences` por cuenta: tema (oscuro por defecto), idioma.
+`AlertSettings` por hogar: días de aviso de vencimiento (14), de garantía (14) y de préstamo. `UserPreference` por cuenta: tema (oscuro por defecto), idioma (`es` por defecto) y unidad por defecto para artículos nuevos (`Unit`). La fila usa el identificador del usuario como clave, por lo que existe como máximo una preferencia por cuenta.
 
 ### Estado implementado del bloque inicial
 
@@ -99,6 +111,14 @@ El bloque de stock implementado añade `ReceivedAt` y `Notes` a `StockLot`, tras
 También están implementados `Dimensions`, `Position3D` y `Quantity` como objetos de valor inmutables con validación. `Space.UpdateLayout` aplica cambios de posición, dimensiones, rotación y color, y `SpaceLayoutService` transforma las coordenadas locales en posiciones absolutas acumulando la jerarquía y rechazando padres inexistentes.
 
 La jerarquía de `Space` valida los padres permitidos y rechaza tanto el propio espacio como cualquiera de sus descendientes durante un movimiento. `Space.UpdateDetails` permite actualizar nombre, descripción y orden manteniendo la versión de concurrencia.
+
+En `T-4.01` se añadió `UserAccount` con nombre de usuario normalizado, hash opcionalmente versionado, intentos fallidos y bloqueo temporal. El dominio no conoce PBKDF2 ni DPAPI; solo conserva el hash y aplica las reglas de bloqueo.
+
+En `T-4.02` se añadió `Household`, con nombre y límite de cuentas configurable. El alta de cuentas consulta ese límite antes de crear una `UserAccount`; la reducción del límite se rechaza si dejaría fuera a cuentas existentes.
+
+En `T-4.05` se añadió `UserPreference`, con tema, idioma y unidad por defecto. Valida que el hogar y el usuario no estén vacíos, normaliza el idioma a minúsculas y limita su longitud; `Update` sube la versión y actualiza la fecha de modificación.
+
+En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc` y `ReplacedByTokenHash`. Valida hogar, usuario, hash y vencimiento; `IsActive` comprueba vigencia y `Revoke` registra la fecha y el hash del token de reemplazo. El valor original del token no forma parte del dominio persistido.
 
 ## 5. Reglas de negocio
 

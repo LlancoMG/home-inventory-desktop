@@ -1,5 +1,6 @@
 ﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
+using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Spaces;
@@ -217,6 +218,53 @@ public sealed class ItemUseCasesTests : IDisposable
         Assert.Equal("Item.NameRequired", result.Error!.Code);
     }
 
+    [Fact]
+    public async Task UpdateItem_StaleVersion_FailsConflict()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 5);
+
+        var handler = new UpdateItemHandler(_db_context, _clock);
+        var command = new UpdateItemCommand(
+            item_id,
+            "Arroz Integral",
+            string.Empty,
+            UnitOfMeasure.Unit,
+            0,
+            ExpectedVersion: 99);
+
+        var result = await handler.HandleAsync(command);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Concurrency.VersionMismatch", result.Error!.Code);
+        var unchanged = await _db_context.Items.FindAsync(item_id);
+        Assert.NotNull(unchanged);
+        Assert.Equal("Arroz", unchanged.Name);
+    }
+
+    [Fact]
+    public async Task UpdateItem_MatchingVersion_ReturnsNewVersion()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 5);
+        var original = await _db_context.Items.FindAsync(item_id);
+        var original_version = original!.Version;
+
+        var handler = new UpdateItemHandler(_db_context, _clock);
+        var result = await handler.HandleAsync(new UpdateItemCommand(
+            item_id,
+            "Arroz Integral",
+            string.Empty,
+            UnitOfMeasure.Unit,
+            0,
+            ExpectedVersion: original_version));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value > original_version);
+    }
+
     // --- CU-22: DeleteItem ---
 
     [Fact]
@@ -261,6 +309,22 @@ public sealed class ItemUseCasesTests : IDisposable
         Assert.Equal("Item.NotFound", result.Error!.Code);
     }
 
+    [Fact]
+    public async Task DeleteItem_StaleVersion_FailsConflict()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 0);
+
+        var handler = new DeleteItemHandler(_db_context, _clock);
+        var result = await handler.HandleAsync(
+            new DeleteItemCommand(item_id, ExpectedVersion: 99));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Concurrency.VersionMismatch", result.Error!.Code);
+        Assert.NotNull(await _db_context.Items.FirstOrDefaultAsync(i => i.Id == item_id));
+    }
+
     // --- CU-23: GetItemDetail ---
 
     [Fact]
@@ -293,6 +357,71 @@ public sealed class ItemUseCasesTests : IDisposable
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Item.NotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task GetItemDetail_WithPrimaryAttachment_ReturnsItsId()
+    {
+        var home_id = await CreateSpace(SpaceType.Home, "Casa");
+        var room_id = await CreateSpace(SpaceType.Room, "Cocina", home_id);
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Café", room_id, 3);
+        await CreateAttachment(item_id, is_primary: false, file_name: "primera.jpg");
+        var primary_id = await CreateAttachment(item_id, is_primary: true, file_name: "principal.jpg");
+
+        var handler = new GetItemDetailHandler(_db_context);
+        var result = await handler.HandleAsync(new GetItemDetailQuery(item_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(primary_id, result.Value!.PrimaryAttachmentId);
+    }
+
+    [Fact]
+    public async Task GetItemDetail_WithoutPrimaryAttachment_ReturnsTheOnlyPhoto()
+    {
+        var home_id = await CreateSpace(SpaceType.Home, "Casa");
+        var room_id = await CreateSpace(SpaceType.Room, "Cocina", home_id);
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Café", room_id, 3);
+        var attachment_id = await CreateAttachment(item_id, is_primary: false);
+
+        var handler = new GetItemDetailHandler(_db_context);
+        var result = await handler.HandleAsync(new GetItemDetailQuery(item_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(attachment_id, result.Value!.PrimaryAttachmentId);
+    }
+
+    [Fact]
+    public async Task GetItemDetail_WithoutAttachments_HasNoPhoto()
+    {
+        var home_id = await CreateSpace(SpaceType.Home, "Casa");
+        var room_id = await CreateSpace(SpaceType.Room, "Cocina", home_id);
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Café", room_id, 3);
+
+        var handler = new GetItemDetailHandler(_db_context);
+        var result = await handler.HandleAsync(new GetItemDetailQuery(item_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value!.PrimaryAttachmentId);
+    }
+
+    [Fact]
+    public async Task GetItemDetail_IgnoresAttachmentsOfOtherItems()
+    {
+        var home_id = await CreateSpace(SpaceType.Home, "Casa");
+        var room_id = await CreateSpace(SpaceType.Room, "Cocina", home_id);
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Café", room_id, 3);
+        var other_item_id = await CreateItem(category_id, "Té", room_id, 2);
+        await CreateAttachment(other_item_id, is_primary: true);
+
+        var handler = new GetItemDetailHandler(_db_context);
+        var result = await handler.HandleAsync(new GetItemDetailQuery(item_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value!.PrimaryAttachmentId);
     }
 
     // --- Helpers ---
@@ -330,6 +459,22 @@ public sealed class ItemUseCasesTests : IDisposable
         await _db_context.StockLots.AddAsync(item_creation.FirstLot);
         await _db_context.SaveChangesAsync();
         return item_creation.Item.Id;
+    }
+
+    private async Task<Guid> CreateAttachment(Guid item_id, bool is_primary, string file_name = "foto.jpg")
+    {
+        var attachment = Attachment.Create(
+            _household_id,
+            AttachmentOwnerType.Item,
+            item_id,
+            $"photos/{file_name}",
+            $"photos/thumb-{file_name}",
+            "image/jpeg",
+            128,
+            is_primary);
+        await _db_context.Attachments.AddAsync(attachment);
+        await _db_context.SaveChangesAsync();
+        return attachment.Id;
     }
 
     private sealed class TestClock : IClock

@@ -40,7 +40,43 @@ En `T-2.05` se completaron los casos de uso de stock `CU-30` a `CU-35` en `HomeI
 - **`CU-35` GetMovementHistory:** historial cronológico de movimientos de stock con filtrado por artículo o lote.
 
 En `T-2.06` se completó la búsqueda `CU-40` en `HomeInventory.Application.Search`:
-- **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`).
+- **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`). Desde 2026-11-06 también resuelve el código de barras por coincidencia exacta antes de combinar con FTS5, para que el escaneo móvil encuentre artículos antiguos sin reindexar.
+
+En `T-4.01` se añadió la base de cuentas en `HomeInventory.Application.Users`:
+- **`CU-70` Register:** crea una cuenta en el hogar actual con nombre de usuario normalizado y contraseña validada por la política mínima.
+- **`CU-71` Login:** verifica la contraseña con `IPasswordHasher`, registra intentos fallidos y bloquea temporalmente la cuenta al alcanzar el máximo.
+- **`CU-73` ChangePassword:** exige la contraseña actual, valida la nueva y actualiza el hash; el bloqueo y los intentos fallidos se reinician.
+- **`IPasswordHasher`:** puerto de hash/verificación. Infrastructure lo implementa con PBKDF2-HMAC-SHA256 y sal aleatoria.
+- **`PasswordPolicy` e `IdentityPolicy`:** política de contraseña (mínimo 8 caracteres, al menos una letra y un número) y bloqueo tras 5 intentos fallidos durante 15 minutos.
+En `T-4.02` se añadió el hogar y el límite de cuentas:
+- **`Household`:** nombre y `MaxAccounts` configurable (por defecto 5, rango 1–50); `Id` coincide con el hogar actual.
+- **`RegisterUserHandler`:** consulta el hogar y rechaza el alta con `User.AccountLimitReached` si ya se alcanzó el límite.
+- **`GetHouseholdHandler` / `UpdateHouseholdHandler`:** leen y actualizan nombre y límite; no permiten bajar el límite por debajo de las cuentas existentes.
+- **`CU-74 ListHouseholdMembers`:** lista las cuentas del hogar con último acceso y estado de bloqueo.
+
+En `T-4.03` se conectaron las pantallas de cuenta con esos casos de uso:
+- **`LoginWindow`:** usuario y contraseña, aviso cuando aún no hay cuentas y acceso al registro.
+- **`RegisterWindow`:** alta con nombre visible opcional, confirmación de contraseña y política mínima; al crear la cuenta la sesión queda iniciada.
+- **`ChangePasswordWindow`:** contraseña actual, nueva y confirmación; se abre desde el botón «Cuenta» de la ventana principal.
+- **`SessionService`:** mantiene la sesión activa, implementa `ICurrentUser`, abre un contexto por operación y expone login, registro, cambio de contraseña, hogar y miembros.
+- El arranque de la aplicación exige iniciar sesión; si se cancela, la aplicación se cierra.
+
+En `T-4.04` la sesión real sustituyó al usuario local fijo:
+- `SessionService` es el `ICurrentUser` que recibe `InventoryService`; cada operación abre un contexto con el usuario autenticado.
+- `AppDbContext.SaveChanges` y `SaveChangesAsync` sellan `CreatedByUserId` y `UpdatedByUserId` en las entidades nuevas o modificadas, sin cambiar las firmas de los casos de uso.
+- Las lecturas y escrituras siguen limitadas por `HouseholdId` mediante el filtro global.
+
+En `T-4.05` se añadieron las preferencias por cuenta:
+- **`GetPreferencesHandler`:** devuelve tema, idioma y unidad por defecto; si la cuenta aún no tiene fila, responde con los valores predeterminados.
+- **`UpdatePreferencesHandler`:** crea o actualiza la preferencia del usuario autenticado y valida los valores con el dominio.
+- **`PreferencesWindow`:** permite elegir tema, idioma (por ahora `es`) y unidad por defecto desde el botón de ajustes (⚙).
+- El botón de tema de la barra superior guarda el cambio; la unidad elegida se propone al crear un artículo nuevo.
+
+En `T-5.02` se implementó `CU-72 RefreshToken` en `HomeInventory.Application.Users`:
+- **`AuthSessionService`:** crea la sesión, rota el refresco y lo revoca; usa `IAppDbContext`, `IClock` y el puerto `IAccessTokenIssuer`.
+- **`RefreshToken`:** entidad de dominio con hash, vencimiento, revocación y hash de reemplazo; el token original nunca se persiste.
+- **`IAccessTokenIssuer`:** puerto que la capa Api implementa con JWT; mantiene Application independiente de ASP.NET Core.
+- Los errores de refresco inválido se exponen como `Auth.InvalidRefreshToken` (`401`) y los cuerpos vacíos como `Auth.RefreshTokenRequired` (`400`).
 
 
 ## 2. Patrón de caso de uso
@@ -78,14 +114,19 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 | Pieza | Descripción |
 |---|---|
 | `Result` y `Result<T>` | Resultado con éxito o error tipado. Evita excepciones para casos esperados |
-| `Error` | Código estable (`Stock.LotNotFound`), mensaje en español y tipo (validación, no encontrado, conflicto, no autorizado) |
+| `Error` | Código estable (`Stock.LotNotFound`), mensaje en español y tipo (validación, no encontrado, conflicto, no autorizado, servicio no disponible) |
 | Validadores | FluentValidation, uno por comando |
 | `IAppDbContext` | Puerto de acceso a datos que expone los conjuntos de entidades. Lo implementa Infrastructure. Se usa EF Core directamente tras esta interfaz (sin patrón repositorio) para mantenerlo simple |
 | `ICurrentUser` | Usuario y hogar actuales |
+| `IPasswordHasher` | Hash y verificación de contraseñas; la implementación PBKDF2 vive en Infrastructure |
 | `IClock` | Hora actual (permite pruebas deterministas) |
 | `IFileStorage` | Guardado de fotos cifradas |
 | `IBarcodeLookup` | Consulta de códigos de barras (Open Food Facts) |
 | Paginación | `PagedResult<T>` con `Page`, `PageSize`, `TotalCount` |
+
+### Consulta de códigos de barras
+
+`LookupBarcodeHandler` (`CU-25`) normaliza el código, exige entre 6 y 14 dígitos ASCII y delega en el puerto `IBarcodeLookup`; devuelve `Barcode.Empty` o `Barcode.InvalidFormat` antes de consultar. Infrastructure implementa el puerto con Open Food Facts y una caché en memoria (ADR-021). El resultado es un `BarcodeProductDto` con `Barcode`, `Name`, `Brand`, `Quantity`, `ImageUrl` y `Source`, pensado solo para completar el formulario: el artículo no se guarda hasta que el usuario lo confirma.
 
 ## 4. Catálogo de casos de uso
 

@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Items;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,7 +61,8 @@ public sealed class GetItemDetailHandler
             item.SerialNumber,
             item.Tags,
             item.Notes,
-            item.ExtraData);
+            item.ExtraData,
+            item.Version);
 
         var lot_dtos = lots
             .Select(l => new ItemStockLotDto(
@@ -73,6 +75,14 @@ public sealed class GetItemDetailHandler
             .OrderBy(l => l.SpaceName)
             .ToList();
 
-        return Result<ItemDetailDto>.Success(new ItemDetailDto(item_dto, lot_dtos));
+        var primary_attachment_id = await _db_context.Attachments
+            .AsNoTracking()
+            .Where(a => a.OwnerType == AttachmentOwnerType.Item && a.OwnerId == query.ItemId)
+            .OrderByDescending(a => a.IsPrimary)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(cancellation_token);
+
+        return Result<ItemDetailDto>.Success(
+            new ItemDetailDto(item_dto, lot_dtos, primary_attachment_id));
     }
 }

@@ -1,0 +1,51 @@
+﻿name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Compilar, probar y exportar contrato
+    runs-on: windows-latest
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar paquetes
+        run: dotnet restore HomeInventory.sln
+
+      - name: Compilar
+        run: dotnet build HomeInventory.sln --configuration Release --no-restore -warnaserror
+
+      - name: Ejecutar pruebas con cobertura
+        run: dotnet test HomeInventory.sln --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      - name: Revisar paquetes vulnerables
+        run: dotnet list HomeInventory.sln package --vulnerable --include-transitive
+
+      - name: Exportar contrato OpenAPI
+        run: pwsh -File scripts/export-openapi.ps1 -Configuration Release
+
+      - name: Subir contrato OpenAPI
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: contract/openapi.json
+          if-no-files-found: error
+
+      - name: Subir cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: TestResults
+          if-no-files-found: ignore

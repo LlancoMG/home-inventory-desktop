@@ -1,6 +1,6 @@
-# memory.md — Contexto del proyecto Inventario del Hogar
+﻿# memory.md — Contexto del proyecto Inventario del Hogar
 
-> **REGLA:** Este archivo no puede superar **8.000 caracteres** (sin contar este encabezado). Si una actualización lo excede, condensar secciones antiguas antes de agregar información nueva. Eliminar detalles de implementación ya superados. Solo se mantiene lo imprescindible para orientar al siguiente agente.
+> **REGLA:** Este archivo no puede superar **8.000 caracteres** (sin contar este encabezado). Si una actualización lo excede, condensar secciones antiguas antes de agregar información nueva. Solo se mantiene lo imprescindible para orientar al siguiente agente.
 
 > **INSTRUCCIÓN:** Actualizar este archivo al completar cada tarea significativa (nueva función, refactor importante, decisión de arquitectura). Agregar una línea en "Historial de cambios" y actualizar la sección correspondiente.
 
@@ -8,26 +8,18 @@
 
 ## 1. Qué es y para qué
 
-App de inventario doméstico para Windows + Android. Permite organizar objetos en un árbol de espacios (Casa → Habitación → Mueble → Estante → Caja), gestionar lotes de stock con vencimiento, hacer búsquedas de texto completo, controlar préstamos y recibir notificaciones. Plano 2D editable y vista 3D planificados. Datos locales en SQLite cifrada (AES-256, SQLCipher). El móvil se conecta al escritorio vía API HTTP (Kestrel embebido, Tailscale).
+App de inventario doméstico para Windows + Android. Árbol de espacios (Casa → Habitación → Mueble → Estante → Caja), lotes con vencimiento, búsqueda FTS5, préstamos y notificaciones. Plano 2D editable y vista 3D. Datos en SQLite cifrada (SQLCipher); el móvil usa la API HTTP (Kestrel, Tailscale).
 
----
+## 2. Repositorios
 
-## 2. Estructura de repositorios
-
-| Repo | Qué contiene |
+| Repo | Contenido |
 |---|---|
 | `home-inventory-desktop` | Domain, Application, Infrastructure, Api, Desktop (WPF), tests, docs |
-| `home-inventory-mobile` | App Android (MAUI) — aún vacío, solo README |
+| `home-inventory-mobile` | App Android (MAUI): DI, Shell, tema, cliente Kiota y sesión |
 
-Ruta de docs en desktop: `docs/` (documentos 00 al 15).
+## 3. Stack (todo gratuito)
 
----
-
-## 3. Stack tecnológico (todo gratuito)
-
-.NET 10 LTS · C# · WPF + CommunityToolkit.Mvvm · EF Core 10 + SQLite/SQLCipher · Minimal APIs (ASP.NET Core) · Serilog · FluentValidation · SkiaSharp (fotos) · HelixToolkit.Wpf (3D) · xUnit + Coverlet. **Prohibido:** MediatR, AutoMapper, FluentAssertions 8+, librerías de pago.
-
----
+.NET 10 · WPF · EF Core 10 + SQLite/SQLCipher · Minimal APIs + OpenAPI · JWT Bearer · Serilog · FluentValidation · SkiaSharp · HelixToolkit.Wpf · xUnit + Coverlet. Prohibido: MediatR, AutoMapper, FluentAssertions 8+, librerías de pago.
 
 ## 4. Arquitectura de capas
 
@@ -37,92 +29,70 @@ Domain ← Application ← Infrastructure
                      ← Desktop (WPF)
 ```
 
-- **Domain** (`HomeInventory.Domain`): entidades, reglas de negocio, sin dependencias externas.
-- **Application** (`HomeInventory.Application`): casos de uso, puertos (`IAppDbContext`, `IClock`, `ICurrentUser`, `IPhotoService`).
-- **Infrastructure** (`HomeInventory.Infrastructure`): EF Core + SQLite/SQLCipher, FTS5, almacenamiento de fotos (SkiaSharp), DPAPI para la clave.
-- **Api** (`HomeInventory.Api`): Minimal API, JWT, OpenAPI.
-- **Desktop** (`HomeInventory.Desktop`): WPF, MVVM.
+- **Domain:** entidades y reglas, sin dependencias externas.
+- **Application:** casos de uso y puertos (`IAppDbContext`, `IClock`, `ICurrentUser`, `IPhotoService`, `IAccessTokenIssuer`).
+- **Infrastructure:** EF Core + SQLite/SQLCipher, FTS5, fotos cifradas, DPAPI y PBKDF2.
+- **Api:** Minimal API, OpenAPI, ProblemDetails, JWT, rate limiting y ETag/If-Match.
+- **Desktop:** WPF, MVVM propio.
 
----
+## 5. Entidades de dominio
 
-## 5. Entidades de dominio implementadas
-
-| Entidad | Proyecto | Estado |
-|---|---|---|
-| `Entity` (base), `IClock` | Domain/Common | ✅ |
-| `Space`, `SpaceType` | Domain/Spaces | ✅ |
-| `Category`, `CategoryField` | Domain/Catalog | ✅ |
-| `Item`, `ItemCreation` | Domain/Items | ✅ |
-| `StockLot`, `StockMovement`, `StockLotStatus` | Domain/Stock | ✅ |
-| `SpaceLayoutService` | Domain/Spaces | ✅ |
-| `Dimensions`, `Position3D`, `Quantity` | Domain/Common/ValueObjects | ✅ |
-| `Attachment`, `AttachmentOwnerType` | Domain/Attachments | ✅ |
-
----
+`Space`, `Category`, `Item`, `StockLot`/`StockMovement`, `Attachment`, `Household`, `UserAccount`/`UserPreference`/`RefreshToken`, `SpaceLayoutService` y los value objects `Dimensions`, `Position3D`, `Quantity`. `Space` guarda `ShapeKind`/`ShapePoints` (`SpaceShape`: rectángulo, óvalo o polígono normalizado). `Entity` aporta `Version`, autoría y borrado lógico.
 
 ## 6. Casos de uso implementados (Application)
 
-| Tarea | CU | Estado |
+| Tarea | Contenido | Estado |
 |---|---|---|
-| T-2.01 | Base: `Result`, `Error`, `ICurrentUser`, `IClock`, `IAppDbContext` | ✅ |
-| T-2.02 | Espacios CU-01 a CU-07 | ✅ |
-| T-2.03 | Categorías CU-10 a CU-13 | ✅ |
-| T-2.04 | Artículos CU-20 a CU-23 | ✅ |
-| T-2.05 | Stock CU-30 a CU-35 | ✅ |
-| T-2.06 | Búsqueda CU-40 (FTS5 + filtros + ruta jerárquica) | ✅ |
-| T-2.07 | Fotos CU-24 (almacenamiento cifrado, redimensionado, miniaturas, descarga) | ✅ |
-| T-2.08 | Generador de datos de prueba (1k, 10k y 50k artículos con árbol de espacios y FTS5) | ✅ |
-
----
+| T-2.01–T-2.08 | Base, espacios, categorías, artículos, stock, búsqueda FTS5, fotos y generador | OK |
+| T-4.01–T-4.05 | Cuentas PBKDF2, hogar, sesión, autoría y preferencias | OK |
+| T-5.02 | `CU-72 RefreshToken`: `AuthSessionService`, rotación y revocación | OK |
+| T-5.03 | Endpoints de espacios, categorías, artículos, stock y búsqueda | Parcial |
+| T-5.04 | Fotos: multipart, descarga y miniatura | OK |
+| T-5.05 | Host Kestrel, clave JWT con DPAPI y bandeja | OK |
+| T-5.06 | `ETag`/`If-Match` en espacios y artículos; 409 por versión vieja | OK |
+| T-6.10 | `CU-25 LookupBarcode`: validación, Open Food Facts y caché (ADR-021) | OK |
 
 ## 7. Infraestructura implementada
 
-- **AppDbContext**: EF Core + SQLite/SQLCipher, filtros globales por `HouseholdId` y eliminación lógica, concurrencia por `Version`.
-- **Migraciones**: `InitialCreate`, `AddItemsSearchFts5` (FTS5), `AddAttachmentsTable` (fotos).
-- **SystemCategorySeeder**: 7 categorías del sistema con campos, idempotente.
-- **MasterKeyManager**: clave 256 bits protegida con DPAPI, export/import de clave de recuperación.
-- **Fts5SearchService**: implementa `ISearchService` con prefijos y ranking BM25 en `items_search`.
-- **PhotoProcessor**: redimensionado (máx 1600 px) y miniaturas (256 px) con SkiaSharp.
-- **EncryptedPhotoStorageService**: cifrado AES-256-GCM de fotos y miniaturas en disco, descifrado en memoria.
-- **TestDataGenerator**: generador batch optimizado de 1.000, 10.000 y 50.000 artículos con jerarquía de espacios, lotes con vencimientos e indexación FTS5.
+- **AppDbContext:** EF Core + SQLite/SQLCipher, filtros por `HouseholdId`, borrado lógico y concurrencia por `Version`.
+- **Migraciones:** `InitialCreate`, `AddItemsSearchFts5`, `AddAttachmentsTable`, `AddUserAccounts`, `AddHouseholds`, `AddUserPreferences`, `AddRefreshTokens`, `AddSpaceShapes` (columnas aditivas; las filas sin figura se leen como rectángulo).
+- **Datos:** `SystemCategorySeeder`, `Fts5SearchService`, `PhotoProcessor`, `EncryptedPhotoStorageService` y `TestDataGenerator`.
+- **Seguridad:** `MasterKeyManager` (DPAPI), `Pbkdf2PasswordHasher` y bloqueo de 5 intentos/15 min.
+- **Api:** `Add/UseHomeInventoryApi`, JWT Bearer con rate limiting, endpoints `/spaces`, `/categories`, `/items`, `/stock-lots`, `/attachments` y `/lookup/barcode`; `HttpCurrentUser`, `HouseholdAccessFilter`, `ItemSearchIndexer`. `OpenFoodFactsBarcodeLookup` y `CachedBarcodeLookup` (24 h/1 h, 500 entradas).
+- **Concurrencia:** `GET` de espacio/artículo devuelve `ETag`; `PUT`/`move`/`DELETE` aceptan `If-Match`; `Concurrency.VersionMismatch` → 409.
+- **Red:** Tailscale Serve termina HTTPS en 443 → `127.0.0.1:5080`; firewall bloquea 5080 (`docs/06` §6). Tokens: acceso 15 min; refresco 30 días, rotado/revocado.
+- **Desktop:** login, preferencias, plano 2D con cuadrícula/escala en cm, figuras (rectángulo, óvalo y polígono), imanes a cuadrícula y vecinos, alta por clic derecho, tiradores, migas, anidamiento visible, contorno del padre, zoom proporcional, arrastre de artículos, resaltado de búsqueda y deshacer/rehacer.
+- **Desktop host:** `ApiHostService` (puerto `HOMEINVENTORY_API_PORT`), `JwtSigningKeyProvider` con DPAPI, `TrayIconService` y `MainWindow`.
 
----
+## 8. Tests y cobertura
 
-## 8. Tests — cobertura global
-
-Proyecto de tests: `HomeInventory.Domain.Tests`. Estructura: `Domain/`, `Application/{Spaces,Categories,Items,Stock,Search,Attachments}/`, `Infrastructure/`.
-- **Última corrida**: 173 pruebas, 0 errores. Cobertura Application: **~90 %**.
-- Pruebas con SQLite en memoria (real), reloj falso (`TestClock`), imágenes reales con SkiaSharp y benchmarks de generación y búsqueda.
-
----
+Proyectos: `Domain` (338), `Api` (57) y `Desktop` (184). **Total: 579 de escritorio y 347 móviles, 0 errores.** Móvil: 96,41 % de líneas y 84,64 % de ramas.
+- Código nuevo del plano: `PlanShapeGeometryBuilder`, `PlanSnapCalculator` y `PlanLayoutCalculator` al 100 %; `PlanSpaceViewModel` al 99,7 % y `MainViewModel` al 90,6 %.
+- SQLite real, reloj falso y `TestServer`; la CI publica `openapi.json` y cobertura.
 
 ## 9. Próximas tareas (en orden)
 
 | Tarea | Descripción | Prioridad |
 |---|---|---|
-| **T-3.01** | Ventana principal WPF con DI, tema oscuro/claro, zonas | M |
-| **T-3.02** | Base MVVM: navegación, mensajería y diálogos | M |
-| **T-3.03** | Panel izquierdo: árbol de espacios y filtros | M |
-
----
+| **T-8.01** | Contactos y préstamos: dominio y casos de uso CU-50 a CU-53 | S |
+| **T-5.03 (resto)** | Préstamos y notificaciones; requieren F8 | M |
 
 ## 10. Decisiones clave y restricciones
 
-- Sin patrón repositorio: se usa EF Core directamente detrás de `IAppDbContext`.
-- `ISearchService` desacoplado de `IAppDbContext`; FTS5 se indexa desde Application al guardar.
-- Fotos en filesystem, NO en la base; cifradas con AES-256-GCM, clave derivada de la clave maestra.
-- Redimensionado máx 1600 px y miniatura 256 px con SkiaSharp.
-- Inserción masiva de datos en batch de 500 items para no agotar memoria ni exceder límites SQLite.
-- Una tarea a la vez; rama `tipo/T-X.XX-descripcion`; commits en español.
-- Sin secretos, sin paquetes de pago, sin borrar tests ni migraciones.
-
----
+- Sin patrón repositorio (EF Core tras `IAppDbContext`); `ISearchService` desacoplado y FTS5 indexado al guardar.
+- Fotos cifradas en filesystem (AES-256-GCM); códigos de barras vía Open Food Facts con caché (ADR-021).
+- MVVM propio, SQLCipher y DPAPI; `LoginHandler` reutilizado (sin Identity); clave JWT con DPAPI.
+- `If-Match` opcional para no romper clientes antiguos. Una tarea a la vez, rama `tipo/T-X.XX-descripcion`, commits en español.
+- El agente no prueba en el teléfono; valida con pruebas y build. Sin secretos, paquetes de pago ni borrado de tests/migraciones.
+- Plano: medidas siempre en centímetros, sin reordenar ni convertir; las figuras se guardan normalizadas. Móvil: MAUI, Shell de 3 pestañas, Kiota (ADR-019), `SecureStorage`, búsqueda, espacios, alta/edición, fotos, ZXing (ADR-020) y lotes.
 
 ## 11. Historial de cambios
 
 | Fecha | Qué se hizo |
 |---|---|
-| 2026-10-14 | F0 completo (entorno, repos, CI, hooks). F1 completo (Domain, EF Core, migraciones, FTS5, DPAPI). F2 T-2.01 a T-2.05 (base de casos de uso, espacios, categorías, artículos, stock). |
-| 2026-10-19 | T-2.06: Búsqueda CU-40 con FTS5, filtros de estado (LowStock/OutOfStock/ExpiringSoon), ruta jerárquica, ranking BM25. |
-| 2026-10-28 | T-2.07: Fotos CU-24 completada (cifrado AES-256-GCM, SkiaSharp, migración AddAttachmentsTable). memory.md y regla 11 AGENTS.md creados. |
-| 2026-10-28 | T-2.08: Generador de datos de prueba completado (TestDataGenerator para 1k/10k/50k artículos, árbol de espacios, lotes con vencimientos, indexación masiva FTS5, 173 tests verdes). F2 concluida. |
+| 2026-10-14–31 | F0–F3 y T-4/T-5.01–T-5.09: base, espacios, artículos, FTS5, fotos, WPF, cuentas, API, Kestrel/DPAPI, ETag, Tailscale y CI. |
+| 2026-11-01–06 | T-6.01–T-6.09: MAUI, DI/Shell/tema, Kiota, conexión, login, SecureStorage, buscador, detalle, alta/edición, fotos y ZXing. |
+| 2026-11-07/08 | T-6.10–T-6.12: Open Food Facts, lotes, CI y APK; 343 pruebas (96,50 %). Fotos móviles y detalle con `primaryAttachmentId`; 347 pruebas. |
+| 2026-11-08–10 | T-7.01–T-7.05: cuadrícula, escala, paneo/zoom, colores, selección/arrastre con imanes, redimensionado/giro y migas; 137 pruebas Desktop (509 total). |
+| 2026-11-11 | T-7.06–T-7.08: arrastre de artículos al plano, resaltado de búsqueda y deshacer/rehacer; 165 pruebas Desktop (537 total). |
+| 2026-11-12 | T-7.09–T-7.11: plano sin bordes redondeados, figuras, imán a vecinos, alta por clic derecho, anidamiento y contorno del padre, persistencia en cm, zoom proporcional, lotes agotados ocultos; 184 pruebas Desktop (579 total). |

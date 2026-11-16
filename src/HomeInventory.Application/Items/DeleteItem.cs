@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Items;
 
-public sealed record DeleteItemCommand(Guid ItemId);
+public sealed record DeleteItemCommand(
+    Guid ItemId,
+    long? ExpectedVersion = null);
 
 public sealed class DeleteItemHandler
 {
@@ -27,6 +29,12 @@ public sealed class DeleteItemHandler
         if (item is null)
         {
             return Result.Failure(ItemErrors.NotFound);
+        }
+
+        if (command.ExpectedVersion is long expected_version &&
+            expected_version != item.Version)
+        {
+            return Result.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
         var has_lots = await _db_context.StockLots

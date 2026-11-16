@@ -41,6 +41,7 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Desactivar warnings, analizadores, cifrado o verificaciones de CI.
 - Usar paquetes de pago o de licencia restrictiva.
 - Editar una migración ya aplicada.
+- Ejecutar pruebas manuales en el dispositivo móvil (instalar el APK, ADB, capturas o manejo de la pantalla). Se valida con pruebas automatizadas, build y análisis; si hace falta una comprobación en el teléfono, se le pide al usuario y se espera su confirmación.
 
 ## 3. Flujo de trabajo por tarea
 

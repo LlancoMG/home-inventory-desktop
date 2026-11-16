@@ -7,8 +7,13 @@ public abstract class Entity
     }
 
     protected Entity(Guid household_id)
+        : this(household_id, Guid.CreateVersion7())
     {
-        Id = Guid.CreateVersion7();
+    }
+
+    protected Entity(Guid household_id, Guid id)
+    {
+        Id = id;
         HouseholdId = household_id;
         CreatedAtUtc = DateTimeOffset.UtcNow;
         UpdatedAtUtc = CreatedAtUtc;

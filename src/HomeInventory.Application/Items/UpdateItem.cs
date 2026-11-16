@@ -19,7 +19,8 @@ public sealed record UpdateItemCommand(
     string? SerialNumber = null,
     IReadOnlyList<string>? Tags = null,
     string? Notes = null,
-    IReadOnlyDictionary<string, string>? ExtraData = null);
+    IReadOnlyDictionary<string, string>? ExtraData = null,
+    long? ExpectedVersion = null);
 
 public sealed class UpdateItemHandler
 {
@@ -32,7 +33,7 @@ public sealed class UpdateItemHandler
         _clock = clock;
     }
 
-    public async Task<Result> HandleAsync(
+    public async Task<Result<long>> HandleAsync(
         UpdateItemCommand command,
         CancellationToken cancellation_token = default)
     {
@@ -41,7 +42,13 @@ public sealed class UpdateItemHandler
 
         if (item is null)
         {
-            return Result.Failure(ItemErrors.NotFound);
+            return Result<long>.Failure(ItemErrors.NotFound);
+        }
+
+        if (command.ExpectedVersion is long expected_version &&
+            expected_version != item.Version)
+        {
+            return Result<long>.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
         var update_result = item.Update(
@@ -63,10 +70,10 @@ public sealed class UpdateItemHandler
 
         if (!update_result.IsSuccess)
         {
-            return Result.Failure(new Error(update_result.Error!.Code, update_result.Error.Message, ErrorType.Validation));
+            return Result<long>.Failure(new Error(update_result.Error!.Code, update_result.Error.Message, ErrorType.Validation));
         }
 
         await _db_context.SaveChangesAsync(cancellation_token);
-        return Result.Success();
+        return Result<long>.Success(item.Version);
     }
 }

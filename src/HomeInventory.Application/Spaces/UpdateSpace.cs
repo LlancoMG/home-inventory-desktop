@@ -17,7 +17,10 @@ public sealed record UpdateSpaceCommand(
     decimal? Depth = null,
     decimal? RotationYDegrees = null,
     string? Color = null,
-    int? SortOrder = null);
+    int? SortOrder = null,
+    long? ExpectedVersion = null,
+    SpaceShapeKind? ShapeKind = null,
+    string? ShapePoints = null);
 
 public sealed class UpdateSpaceHandler
 {
@@ -30,14 +33,20 @@ public sealed class UpdateSpaceHandler
         _clock = clock;
     }
 
-    public async Task<Result> HandleAsync(UpdateSpaceCommand command, CancellationToken cancellation_token = default)
+    public async Task<Result<long>> HandleAsync(UpdateSpaceCommand command, CancellationToken cancellation_token = default)
     {
         var space = await _db_context.Spaces
             .FirstOrDefaultAsync(s => s.Id == command.SpaceId, cancellation_token);
 
         if (space is null)
         {
-            return Result.Failure(SpaceErrors.NotFound);
+            return Result<long>.Failure(SpaceErrors.NotFound);
+        }
+
+        if (command.ExpectedVersion is long expected_version &&
+            expected_version != space.Version)
+        {
+            return Result<long>.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
         var details_result = space.UpdateDetails(
@@ -48,7 +57,7 @@ public sealed class UpdateSpaceHandler
 
         if (!details_result.IsSuccess)
         {
-            return Result.Failure(new Error(details_result.Error!.Code, details_result.Error.Message, ErrorType.Validation));
+            return Result<long>.Failure(new Error(details_result.Error!.Code, details_result.Error.Message, ErrorType.Validation));
         }
 
         var position = new Position3D(
@@ -63,7 +72,7 @@ public sealed class UpdateSpaceHandler
 
         if (!dimensions_result.IsSuccess)
         {
-            return Result.Failure(new Error(dimensions_result.Error!.Code, dimensions_result.Error.Message, ErrorType.Validation));
+            return Result<long>.Failure(new Error(dimensions_result.Error!.Code, dimensions_result.Error.Message, ErrorType.Validation));
         }
 
         var layout_result = space.UpdateLayout(
@@ -75,10 +84,19 @@ public sealed class UpdateSpaceHandler
 
         if (!layout_result.IsSuccess)
         {
-            return Result.Failure(new Error(layout_result.Error!.Code, layout_result.Error.Message, ErrorType.Validation));
+            return Result<long>.Failure(new Error(layout_result.Error!.Code, layout_result.Error.Message, ErrorType.Validation));
+        }
+
+        if (command.ShapeKind is SpaceShapeKind shape_kind)
+        {
+            var shape_result = space.UpdateShape(shape_kind, command.ShapePoints, _clock.UtcNow);
+            if (!shape_result.IsSuccess)
+            {
+                return Result<long>.Failure(new Error(shape_result.Error!.Code, shape_result.Error.Message, ErrorType.Validation));
+            }
         }
 
         await _db_context.SaveChangesAsync(cancellation_token);
-        return Result.Success();
+        return Result<long>.Success(space.Version);
     }
 }

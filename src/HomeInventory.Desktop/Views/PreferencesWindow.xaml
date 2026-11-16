@@ -1,0 +1,72 @@
+﻿<Window x:Class="HomeInventory.Desktop.Views.PreferencesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Preferencias"
+        Width="470"
+        Height="470"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource WindowBrush}"
+        Loaded="OnLoaded">
+  <Grid Margin="30">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,18">
+      <TextBlock Text="PREFERENCIAS" FontSize="22" FontWeight="Bold" />
+      <TextBlock Text="Personaliza la apariencia y los valores iniciales."
+                 Style="{StaticResource MutedText}"
+                 Margin="0,6,0,0" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1">
+      <TextBlock Text="TEMA" Style="{StaticResource SectionTitle}" />
+      <ComboBox x:Name="ThemeBox"
+                DisplayMemberPath="Label"
+                SelectedValuePath="Value"
+                Margin="0,0,0,14" />
+
+      <TextBlock Text="IDIOMA" Style="{StaticResource SectionTitle}" />
+      <ComboBox x:Name="LanguageBox"
+                DisplayMemberPath="Label"
+                SelectedValuePath="Value"
+                Margin="0,0,0,14" />
+
+      <TextBlock Text="UNIDAD POR DEFECTO" Style="{StaticResource SectionTitle}" />
+      <ComboBox x:Name="UnitBox"
+                DisplayMemberPath="Label"
+                SelectedValuePath="Value"
+                Margin="0,0,0,12" />
+
+      <TextBlock Text="La unidad se propone al crear artículos nuevos."
+                 Style="{StaticResource MutedText}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,10" />
+
+      <TextBlock x:Name="ErrorText"
+                 Foreground="#D9534F"
+                 TextWrapping="Wrap"
+                 Visibility="Collapsed" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Margin="0,18,0,0">
+      <Button x:Name="CancelButton"
+              Content="Cancelar"
+              Style="{StaticResource BaseButton}"
+              IsCancel="True"
+              MinWidth="100" />
+      <Button x:Name="SaveButton"
+              Content="Guardar"
+              Style="{StaticResource PrimaryButton}"
+              IsDefault="True"
+              MinWidth="120"
+              Click="OnSaveClick" />
+    </StackPanel>
+  </Grid>
+</Window>

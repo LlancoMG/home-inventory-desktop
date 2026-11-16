@@ -19,15 +19,18 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 ## 3. Medidas desde el inicio (F1 a F5)
 
 - **Base cifrada** con SQLCipher (AES-256) y clave aleatoria protegida con DPAPI.
-- **Fotos cifradas** con AES-256-GCM.
+- **Fotos cifradas** con AES-256-GCM. La subida, descarga y miniatura por API exigen JWT y no exponen rutas internas del disco.
 - **Clave de recuperación** exportable, con aviso claro de qué pasa si se pierde.
 - `MasterKeyManager` genera 32 bytes aleatorios, los protege con DPAPI en el ámbito del usuario actual y permite exportar/importar una clave de recuperación Base64. La clave protegida se guarda en `master.key.dpapi`; nunca se registra ni se incluye en el repositorio.
-- **Cuentas:** ASP.NET Core Identity (hash con PBKDF2 y sal), política de contraseña mínima, bloqueo temporal tras intentos fallidos.
-- **Sesiones:** JWT de 15 minutos y token de refresco rotativo; tokens del móvil en `SecureStorage`.
-- **Aislamiento por hogar:** filtro global de EF Core y comprobación en cada caso de uso.
+- **Cuentas:** PBKDF2-HMAC-SHA256 con sal aleatoria y formato versionado, política de contraseña mínima (8 caracteres, letra y número) y bloqueo temporal de 15 minutos tras 5 intentos fallidos. La API reutiliza `LoginHandler`; no se agregó ASP.NET Core Identity.
+- **Sesiones:** JWT de acceso de 15 minutos firmado con HMAC-SHA256 y token de refresco de 30 días. El servidor guarda solo el hash SHA-256 del refresco, lo rota en cada uso, rechaza la reutilización y lo revoca en el logout. El móvil guarda los tokens en `SecureStorage`.
+- **Clave de firma JWT:** en el escritorio `JwtSigningKeyProvider` genera 64 bytes aleatorios una vez por instalación y los protege con DPAPI en el ámbito del usuario actual. El archivo `jwt-signing.key.dpapi` se guarda junto a la base; si se copia a otra cuenta de Windows no se puede descifrar y se genera una clave nueva.
+- **Limitación de tasa:** los endpoints `/auth` permiten 10 solicitudes por minuto y por IP; el exceso devuelve 429 como `ProblemDetails`.
+- **Aislamiento por hogar:** filtro global de EF Core, comprobación en cada caso de uso y validación del claim `household_id` contra el contexto de datos en la API (403 si no coincide).
+- **Autoría:** `AppDbContext` sella `CreatedByUserId` y `UpdatedByUserId` con el usuario de la sesión en cada alta o modificación; la sesión real reemplaza al usuario local fijo.
 - **Validación de toda entrada** con FluentValidation; consultas parametrizadas de EF Core (sin SQL armado a mano).
-- **Red:** sin abrir puertos del router; Tailscale y firewall restringido; HTTPS obligatorio para el móvil.
-- **Secretos:** `user-secrets` en desarrollo; nunca claves, contraseñas ni tokens en Git.
+- **Red:** sin abrir puertos del router; Tailscale y firewall restringido; HTTPS obligatorio para el móvil (guía y verificación en el documento 06, sección 6).
+- **Secretos:** `user-secrets` en desarrollo; la clave de firma JWT (`Jwt:SigningKey`) se configura en el host y nunca se guarda en Git, junto con contraseñas y tokens. En la app de escritorio el host no lee la clave de configuración: la obtiene de `jwt-signing.key.dpapi`, protegida por DPAPI.
 - **Registros:** Serilog sin datos sensibles (jamás contraseñas, tokens ni claves).
 
 ## 4. Medidas posteriores (F11)

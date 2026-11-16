@@ -1,24 +1,36 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
+using HomeInventory.Domain.Households;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Loans;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
+using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HomeInventory.Infrastructure.Persistence;
 
 public sealed class AppDbContext : DbContext, IAppDbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options, Guid household_id) : base(options)
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options,
+        Guid household_id,
+        Guid? current_user_id = null) : base(options)
     {
         HouseholdId = household_id;
+        CurrentUserId = current_user_id;
     }
 
     public Guid HouseholdId { get; }
+
+    public Guid? CurrentUserId { get; }
+
+    public DbSet<Household> Households => Set<Household>();
 
     public DbSet<Space> Spaces => Set<Space>();
 
@@ -34,8 +46,57 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Contact> Contacts => Set<Contact>();
+
+    public override int SaveChanges() => SaveChanges(true);
+
+    public override int SaveChanges(bool accept_all_changes_on_success)
+    {
+        StampAuthorship();
+        return base.SaveChanges(accept_all_changes_on_success);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellation_token = default) =>
+        SaveChangesAsync(true, cancellation_token);
+
+    public override Task<int> SaveChangesAsync(
+        bool accept_all_changes_on_success,
+        CancellationToken cancellation_token = default)
+    {
+        StampAuthorship();
+        return base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+    }
+
+    private void StampAuthorship()
+    {
+        if (CurrentUserId is null)
+        {
+            return;
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Entity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Property(nameof(Entity.CreatedByUserId)).CurrentValue = CurrentUserId;
+                entry.Property(nameof(Entity.UpdatedByUserId)).CurrentValue = CurrentUserId;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Property(nameof(Entity.UpdatedByUserId)).CurrentValue = CurrentUserId;
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder model_builder)
     {
+        ConfigureHousehold(model_builder.Entity<Household>());
         ConfigureSpace(model_builder.Entity<Space>());
         ConfigureCategory(model_builder.Entity<Category>());
         ConfigureCategoryField(model_builder.Entity<CategoryField>());
@@ -43,6 +104,19 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         ConfigureStockLot(model_builder.Entity<StockLot>());
         ConfigureStockMovement(model_builder.Entity<StockMovement>());
         ConfigureAttachment(model_builder.Entity<Attachment>());
+        ConfigureUserAccount(model_builder.Entity<UserAccount>());
+        ConfigureUserPreference(model_builder.Entity<UserPreference>());
+        ConfigureRefreshToken(model_builder.Entity<RefreshToken>());
+        ConfigureContact(model_builder.Entity<Contact>());
+    }
+
+    private void ConfigureHousehold(EntityTypeBuilder<Household> builder)
+    {
+        ConfigureEntity(builder, "households");
+        builder.Property(household => household.Name).HasMaxLength(200).IsRequired();
+        builder.Property(household => household.MaxAccounts).IsRequired();
+        builder.HasIndex(household => household.HouseholdId).IsUnique();
+        builder.HasQueryFilter(household => household.Id == HouseholdId && household.DeletedAtUtc == null);
     }
 
     private void ConfigureSpace(EntityTypeBuilder<Space> builder)
@@ -52,6 +126,13 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(space => space.Name).HasMaxLength(200).IsRequired();
         builder.Property(space => space.Description).HasMaxLength(2000).IsRequired();
         builder.Property(space => space.Color).HasMaxLength(16).IsRequired();
+        builder.Property(space => space.ShapeKind)
+            .HasConversion(new ValueConverter<SpaceShapeKind, string>(
+                kind => kind.ToString(),
+                stored => ParseShapeKind(stored)))
+            .HasMaxLength(16)
+            .IsRequired();
+        builder.Property(space => space.ShapePoints).HasMaxLength(4000).IsRequired();
         ConfigureDecimal(builder.Property(space => space.PositionX));
         ConfigureDecimal(builder.Property(space => space.PositionY));
         ConfigureDecimal(builder.Property(space => space.PositionZ));
@@ -148,6 +229,52 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.HasQueryFilter(attachment => attachment.HouseholdId == HouseholdId && attachment.DeletedAtUtc == null);
     }
 
+    private void ConfigureUserAccount(EntityTypeBuilder<UserAccount> builder)
+    {
+        ConfigureEntity(builder, "user_accounts");
+        builder.Property(user => user.Username).HasMaxLength(100).IsRequired();
+        builder.Property(user => user.NormalizedUsername).HasMaxLength(100).IsRequired();
+        builder.Property(user => user.DisplayName).HasMaxLength(200).IsRequired();
+        builder.Property(user => user.PasswordHash).HasMaxLength(500).IsRequired();
+        builder.Property(user => user.FailedLoginAttempts).IsRequired();
+        builder.HasIndex(user => new { user.HouseholdId, user.NormalizedUsername }).IsUnique();
+        builder.HasQueryFilter(user => user.HouseholdId == HouseholdId && user.DeletedAtUtc == null);
+    }
+
+    private void ConfigureUserPreference(EntityTypeBuilder<UserPreference> builder)
+    {
+        ConfigureEntity(builder, "user_preferences");
+        builder.Property(preference => preference.UserId).IsRequired();
+        builder.Property(preference => preference.Theme).HasConversion<string>().HasMaxLength(16);
+        builder.Property(preference => preference.Language).HasMaxLength(10).IsRequired();
+        builder.Property(preference => preference.DefaultUnit).HasConversion<string>().HasMaxLength(32);
+        builder.HasIndex(preference => preference.UserId).IsUnique();
+        builder.HasQueryFilter(preference =>
+            preference.HouseholdId == HouseholdId && preference.DeletedAtUtc == null);
+    }
+
+    private void ConfigureRefreshToken(EntityTypeBuilder<RefreshToken> builder)
+    {
+        ConfigureEntity(builder, "refresh_tokens");
+        builder.Property(token => token.UserId).IsRequired();
+        builder.Property(token => token.TokenHash).HasMaxLength(128).IsRequired();
+        builder.Property(token => token.ReplacedByTokenHash).HasMaxLength(128);
+        builder.HasIndex(token => token.TokenHash).IsUnique();
+        builder.HasIndex(token => new { token.UserId, token.ExpiresAtUtc });
+        builder.HasQueryFilter(token =>
+            token.HouseholdId == HouseholdId && token.DeletedAtUtc == null);
+    }
+
+    private void ConfigureContact(EntityTypeBuilder<Contact> builder)
+    {
+        ConfigureEntity(builder, "contacts");
+        builder.Property(contact => contact.Name).HasMaxLength(200).IsRequired();
+        builder.Property(contact => contact.Phone).HasMaxLength(50);
+        builder.Property(contact => contact.Notes).HasMaxLength(2000);
+        builder.HasIndex(contact => new { contact.HouseholdId, contact.Name });
+        builder.HasQueryFilter(contact => contact.HouseholdId == HouseholdId && contact.DeletedAtUtc == null);
+    }
+
     private static void ConfigureEntity<TEntity>(EntityTypeBuilder<TEntity> builder, string table_name)
         where TEntity : Entity
     {
@@ -158,6 +285,15 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(entity => entity.CreatedAtUtc).IsRequired();
         builder.Property(entity => entity.UpdatedAtUtc).IsRequired();
     }
+
+    /// <summary>
+    /// Las filas creadas antes de existir la figura tienen el texto vacío; se
+    /// interpretan como rectángulo para no fallar al abrir datos antiguos.
+    /// </summary>
+    private static SpaceShapeKind ParseShapeKind(string? stored) =>
+        Enum.TryParse<SpaceShapeKind>(stored, ignoreCase: true, out var kind) && Enum.IsDefined(kind)
+            ? kind
+            : SpaceShapeKind.Rectangle;
 
     private static void ConfigureDecimal(PropertyBuilder<decimal> property)
     {

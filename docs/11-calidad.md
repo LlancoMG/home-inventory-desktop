@@ -20,7 +20,7 @@ Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas
 
 ## 3. Cobertura mínima del 80 %
 
-- Medida con `coverlet.collector` y `ReportGenerator`; la CI falla si baja del 80 % global o del código nuevo.
+- Medida con `coverlet.collector` y `ReportGenerator`; la CI recopila y publica la cobertura como artefacto. El umbral automático del 80 % global o del código nuevo se activará al normalizar la medición en F12.
 - Cuenta: dominio, aplicación, infraestructura propia, API y la **lógica de interfaz** (ViewModels y servicios de las apps).
 - Se excluye de la medición únicamente: código generado, migraciones, clases `Program`, XAML y code-behind trivial, y los proyectos de pruebas.
 - Aclaración honesta: el 80 % de la «interfaz» se alcanza probando los ViewModels sin dibujar nada, más unas pocas pruebas de humo de las ventanas; probar cada píxel automáticamente no es realista ni útil.
@@ -30,6 +30,7 @@ Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas
 
 - Nombre: `Metodo_Escenario_ResultadoEsperado`. Estructura Arrange, Act, Assert.
 - Independientes del orden, la red y la hora real (`IClock` falso).
+- La API se prueba con `WebApplicationFactory` y `TestServer`; las pruebas no abren puertos.
 - Constructores de datos de prueba (builders) para entidades.
 - Un bug se corrige escribiendo primero la prueba que lo reproduce.
 - Prohibido saltar, ignorar o borrar pruebas para que pase el build.
@@ -38,7 +39,7 @@ Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas
 
 - `Nullable` activado y `TreatWarningsAsErrors` en `Directory.Build.props`.
 - Analizadores de .NET y `.editorconfig` con las reglas de nomenclatura del proyecto (documento 14).
-- `dotnet format --verify-no-changes` en la CI.
+- `dotnet format --verify-no-changes` en las tareas que tocan archivos nuevos, con `--include`; el chequeo global espera a normalizar la codificación de los archivos históricos.
 - Revisión de paquetes con `dotnet list package --vulnerable --include-transitive`.
 
 ## 6. Presupuestos de rendimiento

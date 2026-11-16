@@ -3,10 +3,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>HomeInventory.Desktop</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- La app usa WinForms solo para NotifyIcon; se evitan sus usings
+         implícitos para no chocar con los tipos de WPF. -->
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HomeInventory.Api\HomeInventory.Api.csproj" />
     <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
     <ProjectReference Include="..\HomeInventory.Infrastructure\HomeInventory.Infrastructure.csproj" />
   </ItemGroup>

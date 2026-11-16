@@ -73,7 +73,9 @@ public sealed class GetSpaceLayoutHandler
                 l.Space.Width,
                 l.Space.Height,
                 l.Space.Depth,
-                l.Space.RotationYDegrees))
+                l.Space.RotationYDegrees,
+                l.Space.ShapeKind,
+                l.Space.ShapePoints))
             .OrderBy(l => l.Name)
             .ToList();
 

@@ -1,4 +1,4 @@
-# 13 · Planificación y lista de tareas
+﻿# 13 · Planificación y lista de tareas
 
 *Proyecto Inventario del Hogar · Documento 13 de 15 · v0.1 · 13 de octubre de 2026*
 
@@ -95,66 +95,113 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 ### F3 · Escritorio base (61 h)
 
-- [ ] **T-3.01** Ventana principal con host y DI, tema oscuro/claro y las zonas (barra superior, paneles laterales plegables, centro) · 8 h · M · Claude
-- [ ] **T-3.02** Base MVVM: navegación, mensajería y diálogos · 5 h · M · Claude
-- [ ] **T-3.03** Panel izquierdo: árbol de espacios y filtros · 8 h · M · Claude
-- [ ] **T-3.04** Buscador superior con lista de coincidencias y debounce · 6 h · M · Claude
-- [ ] **T-3.05** Panel derecho: detalle de artículo o espacio, foto y ruta de ubicación · 6 h · M · Copilot
-- [ ] **T-3.06** Formulario de alta y edición de artículo con campos dinámicos por categoría · 10 h · M · Claude
-- [ ] **T-3.07** Gestión de espacios por formulario (crear, editar, mover, eliminar) · 6 h · M · Copilot
-- [ ] **T-3.08** Fotos: seleccionar o arrastrar archivo y visor · 4 h · M · Copilot
-- [ ] **T-3.09** Lotes y ajustes de stock desde la interfaz · 5 h · M · Copilot
-- [ ] **T-3.10** Atajos de teclado, estados vacíos y mensajes de error · 3 h · S · Simple
+- [x] **T-3.01** Ventana principal con host y DI, tema oscuro/claro y las zonas (barra superior, paneles laterales plegables, centro) · 8 h · M · Claude (2026-10-28)
+- [x] **T-3.02** Base MVVM: navegación, mensajería y diálogos · 5 h · M · Claude (2026-10-28)
+- [x] **T-3.03** Panel izquierdo: árbol de espacios y filtros · 8 h · M · Claude (2026-10-28)
+- [x] **T-3.04** Buscador superior con lista de coincidencias y debounce · 6 h · M · Claude (2026-10-28)
+- [x] **T-3.05** Panel derecho: detalle de artículo o espacio, foto y ruta de ubicación · 6 h · M · Copilot (2026-10-28)
+- [x] **T-3.06** Formulario de alta y edición de artículo con campos dinámicos por categoría · 10 h · M · Claude (2026-10-28)
+- [x] **T-3.07** Gestión de espacios por formulario (crear, editar, mover, eliminar) · 6 h · M · Copilot (2026-10-28)
+- [x] **T-3.08** Fotos: seleccionar o arrastrar archivo y visor · 4 h · M · Copilot (2026-10-28)
+- [x] **T-3.09** Lotes y ajustes de stock desde la interfaz · 5 h · M · Copilot (2026-10-28)
+- [x] **T-3.10** Atajos de teclado, estados vacíos y mensajes de error · 3 h · S · Simple (2026-10-28)
+
+> F3 completada (2026-10-28): los formularios de artículo y espacio incluyen campos dinámicos, edición y traslado de espacios, y fotos con arrastre y visor ampliado.
 
 **Resultado de M1:** se puede usar la app en la PC para organizar y encontrar cosas.
 
 ### F4 · Cuentas y hogar (23 h)
 
-- [ ] **T-4.01** Identity: usuarios, hash de contraseña y bloqueo por intentos · 6 h · M · Claude
-- [ ] **T-4.02** Hogar y alta de hasta 5 cuentas (límite configurable) · 4 h · M · Claude
-- [ ] **T-4.03** Pantallas de inicio de sesión, registro y cambio de contraseña · 6 h · M · Copilot
-- [ ] **T-4.04** `ICurrentUser` real y autoría de cada cambio · 4 h · M · Claude
-- [ ] **T-4.05** Preferencias de usuario (tema, valores por defecto) · 3 h · S · Copilot
+- [x] **T-4.01** Identity: usuarios, hash de contraseña y bloqueo por intentos · 6 h · M · Claude (2026-10-28)
+- [x] **T-4.02** Hogar y alta de hasta 5 cuentas (límite configurable) · 4 h · M · Claude (2026-10-28)
+- [x] **T-4.03** Pantallas de inicio de sesión, registro y cambio de contraseña · 6 h · M · Copilot (2026-10-28)
+- [x] **T-4.04** `ICurrentUser` real y autoría de cada cambio · 4 h · M · Claude (2026-10-28)
+- [x] **T-4.05** Preferencias de usuario (tema, valores por defecto) · 3 h · S · Copilot (2026-10-28)
 
 ### F5 · API y conectividad (43 h)
 
-- [ ] **T-5.01** Proyecto `Api`: Minimal APIs, OpenAPI, `ProblemDetails` y versionado `/api/v1` · 5 h · M · Claude
-- [ ] **T-5.02** Autenticación JWT con token de refresco rotativo y limitación de tasa en `/auth` · 6 h · M · Claude
+- [x] **T-5.01** Proyecto `Api`: Minimal APIs, OpenAPI, `ProblemDetails` y versionado `/api/v1` · 5 h · M · Claude (2026-10-28)
+- [x] **T-5.02** Autenticación JWT con token de refresco rotativo y limitación de tasa en `/auth` · 6 h · M · Claude (2026-10-28)
 - [ ] **T-5.03** Endpoints de espacios, artículos, stock, búsqueda, préstamos y notificaciones · 10 h · M · Claude
-- [ ] **T-5.04** Endpoints de fotos (subida, descarga y miniaturas) · 4 h · M · Claude
-- [ ] **T-5.05** Hospedar Kestrel dentro de la app de escritorio e icono en la bandeja del sistema · 5 h · M · Claude
-- [ ] **T-5.06** Concurrencia con `ETag` y `If-Match` (409 en conflicto) · 3 h · M · Claude
-- [ ] **T-5.07** Guía y prueba de Tailscale, HTTPS y firewall (documentar en `docs/`) · 3 h · M · Claude
-- [ ] **T-5.08** Pruebas de integración de la API con `WebApplicationFactory` · 5 h · M · Claude
-- [ ] **T-5.09** Exportar `openapi.json` en la CI como artefacto · 2 h · M · Simple
+  - 2026-10-29: implementados espacios, categorías, artículos, búsqueda y stock con pruebas de integración. Pendiente: préstamos y notificaciones, que requieren el dominio y los casos de uso de F8.
+- [x] **T-5.04** Endpoints de fotos (subida, descarga y miniaturas) · 4 h · M · Claude (2026-10-30)
+- [x] **T-5.05** Hospedar Kestrel dentro de la app de escritorio e icono en la bandeja del sistema · 5 h · M · Claude (2026-10-30)
+- [x] **T-5.06** Concurrencia con `ETag` y `If-Match` (409 en conflicto) · 3 h · M · Claude (2026-10-30)
+- [x] **T-5.07** Guía y prueba de Tailscale, HTTPS y firewall (documentar en `docs/`) · 3 h · M · Claude (2026-10-30)
+- [x] **T-5.08** Pruebas de integración de la API con `WebApplicationFactory` · 5 h · M · Claude (2026-10-30)
+- [x] **T-5.09** Exportar `openapi.json` en la CI como artefacto · 2 h · M · Simple (2026-10-31)
 
 ### F6 · Móvil Android MVP (73 h)
 
-- [ ] **T-6.01** Spike: MAUI en Android con un celular real; decidir si se mantiene o se usa el plan B (ADR) · 5 h · M · Claude
-- [ ] **T-6.02** Estructura del repo móvil, DI, Shell y tema oscuro · 5 h · M · Claude
-- [ ] **T-6.03** Cliente de la API generado desde OpenAPI y manejo de «PC no disponible» · 6 h · M · Claude
-- [ ] **T-6.04** Pantalla de conexión, inicio de sesión y `SecureStorage` · 6 h · M · Claude
-- [ ] **T-6.05** Buscador y detalle de artículo · 8 h · M · Copilot
-- [ ] **T-6.06** Espacios: árbol o lista y contenido · 6 h · M · Copilot
-- [ ] **T-6.07** Alta y edición de artículo con campos dinámicos · 10 h · M · Claude
-- [ ] **T-6.08** Fotos con cámara y galería · 5 h · M · Copilot
-- [ ] **T-6.09** Escaneo de códigos de barras · 6 h · S · Claude
-- [ ] **T-6.10** Autocompletado con Open Food Facts (endpoint del servidor con caché) · 5 h · S · Claude
-- [ ] **T-6.11** Ajuste de stock y traslado de lotes · 5 h · M · Copilot
-- [ ] **T-6.12** Pruebas de ViewModels, CI móvil y APK firmado · 6 h · M · Claude
+- [x] **T-6.01** Spike: MAUI en Android con un celular real; decidir si se mantiene o se usa el plan B (ADR) · 5 h · M · Claude (2026-11-01)
+  - 2026-11-01: APK firmado instalado y ejecutado en un moto g32 real; la UI renderiza y responde. Se mantiene MAUI (ADR-018) y no se activa el plan B.
+- [x] **T-6.02** Estructura del repo móvil, DI, Shell y tema oscuro · 5 h · M · Claude (2026-11-01)
+  - Solución `HomeInventory.Mobile.sln`, DI, Shell de 3 pestañas y tema oscuro persistente; 6 pruebas y validación en un moto g32.
+- [x] **T-6.03** Cliente de la API generado desde OpenAPI y manejo de «PC no disponible» · 6 h · M · Claude (2026-11-01)
+  - Kiota + `Microsoft.Kiota.Bundle` + `Microsoft.Extensions.Http.Resilience`; `ApiConnectionService` traduce los fallos de red y Ajustes ofrece «Reintentar». 30 pruebas y 100 % de cobertura propia.
+- [x] **T-6.04** Pantalla de conexión, inicio de sesión y `SecureStorage` · 6 h · M · Claude (2026-11-01)
+  - `AuthService` con refresh a 30 s, `SecureStorageSessionStore`, `ApiAuthenticationProvider`, pantalla de conexión modal y ajustes de servidor; 104 pruebas y 95,48 % de cobertura propia.
+  - Verificado en el moto g32 (2026-11-02) con la API en la LAN: arranque sin sesión, conexión válida e inválida, login correcto e incorrecto, persistencia tras cerrar la app, ajustes con sesión, cambio de servidor y cierre de sesión. Se corrigió que «Sesión cerrada.» siguiera visible al volver a iniciar sesión; la suite móvil queda en 127 pruebas y 95,17 % de cobertura propia.
+- [x] **T-6.05** Buscador y detalle de artículo · 8 h · M · Copilot (2026-11-02)
+  - `SearchViewModel` con cancelación, estados y navegación; `ItemDetailViewModel` con ubicación, datos y lotes; `ItemCatalogFormatter` para unidades, cantidades, fechas y estados.
+  - 127 pruebas y 95,17 % de cobertura propia; clases nuevas ≥ 80 %; build 0/0 y `dotnet format` limpio.
+  - Verificado en el moto g32 (2026-11-02) contra la API en la LAN: búsqueda de «fideos» con 1 resultado y detalle completo (ubicación, categoría, marca, descripción, código de barras, unidad y lote con vencimiento y estado), «No encontramos artículos.» y «No se pudo buscar…» con el servidor detenido, recuperado al reiniciarlo.
+- [x] **T-6.06** Espacios: árbol o lista y contenido · 6 h · M · Copilot (2026-11-03)
+- [x] **T-6.07** Alta y edición de artículo con campos dinámicos · 10 h · M · Claude (2026-11-06)
+  - `ItemEditorViewModel` y `ItemEditorPage` con ruta `item-editor`: alta desde Buscar («+ Nuevo») y Espacios («Nuevo aquí»), edición desde el detalle («Editar artículo»), espacio preseleccionado con `spaceId` y categoría fija en edición.
+  - Campos dinámicos con `ItemEditorFieldRow` y normalización de `extraData` en `ItemExtraDataBuilder`; `PUT` con `If-Match` y conservación de notas, etiquetas, precio, garantía, serie y aviso de vencimiento.
+  - 225 pruebas y 95,33 % de cobertura propia (`ItemEditorViewModel` 89,09 %, clases nuevas auxiliares 100 %); build 0/0 y `dotnet format` limpio; `TryParseDecimal` con `NumberStyles.Float` y `EntryHandler` con `NumberFlagDecimal` para cantidades decimales.
+  - Verificado en el moto g32 (2026-11-06): alta de «Arroz integral» con 2,5 u y cuatro campos dinámicos, detalle con lote, validación de nombre, edición con recarga (versión 2), conflicto 409 por `If-Match`, error con el servidor detenido y recuperación (versión 5), y «Nuevo aquí» con espacio preseleccionado.
+- [x] **T-6.08** Fotos con cámara y galería · 5 h · M · Copilot (2026-11-06)
+  - `IPhotoPicker`/`MauiPhotoPicker` con `MediaPicker` (cámara y galería) y `IItemPhotoUploader`/`ItemPhotoUploader` que envía `multipart/form-data` a `POST /api/v1/attachments` con `ownerType=item` e `isPrimary=true`.
+  - Sección «Foto» en el detalle con «Hacer foto», «Elegir de galería», vista previa y mensajes en `ItemPhotoMessages`; permisos de Android (`CAMERA`, almacenamiento con `maxSdkVersion=32` y `<queries>` de `IMAGE_CAPTURE`).
+  - Alcance acordado: solo subir y previsualizar; la foto no se recupera al reabrir el artículo porque la API no lista adjuntos, lo que queda para `T-13.05`.
+  - 25 pruebas nuevas (250 en total, 0 errores) y 95,51 % de cobertura propia (`ItemPhotoUploader` 100 %, `ItemDetailViewModel` 100 %, `UploadPhotoAsync` 88,88 %); build 0/0 y `dotnet format` limpio.
+  - Comprobación manual en el teléfono pendiente a cargo del usuario.
+- [x] **T-6.09** Escaneo de códigos de barras · 6 h · S · Claude (2026-11-06)
+  - `ZXing.Net.Maui.Controls` 0.10.4 (MIT, ADR-020), `UseBarcodeReader()`, página modal `BarcodeScanPage` y servicio `IBarcodeScanner`/`MauiBarcodeScanner` con permiso `CAMERA` y estados de éxito, cancelación, permiso denegado, no disponible y fallo.
+  - «Escanear» en el formulario rellena el código de barras; «Escanear» en Buscar busca el artículo por el código leído y, si no existe, muestra «No encontramos ningún artículo con el código «{código}».».
+  - `SearchItemsHandler` resuelve el código por coincidencia exacta en `items` y lo combina con FTS5 sin duplicados ni cambios en el contrato; así encuentra artículos antiguos sin reindexar.
+  - 22 pruebas móviles nuevas (272 en total) y 4 de escritorio en `SearchItemsTests` (284 en `Domain.Tests`); 95,74 % de cobertura móvil propia (`ScanAsync` y `ScanBarcodeAsync` 100 %); build Android 0/0 y `dotnet format` limpio.
+  - Comprobación manual en el teléfono pendiente a cargo del usuario.
+- [x] **T-6.10** Autocompletado con Open Food Facts (endpoint del servidor con caché) · 5 h · S · Claude (2026-11-07)
+  - `GET /api/v1/lookup/barcode/{code}` autenticado con `LookupBarcodeHandler` (6–14 dígitos ASCII), `OpenFoodFactsBarcodeLookup` (10 s, User-Agent propio) y `CachedBarcodeLookup` (24 h aciertos, 1 h no encontrados, 500 entradas, sin migración ni paquetes; ADR-021). 400/404/503 con `ErrorType.Unavailable`.
+  - Contrato regenerado con `scripts/export-openapi.ps1`, copiado a `contract/openapi.json` y cliente Kiota actualizado.
+  - En el editor móvil, el escaneo autocompleta nombre y marca si están vacíos y muestra la imagen del producto; los fallos se informan sin bloquear el formulario (`IsLookingUp`, `lookup_not_found`, `lookup_failed`).
+  - Pruebas: 37 nuevas de escritorio (426 en total: 311 `Domain`, 57 `Api`, 58 `Desktop`) y 7 móviles (279 en total); cobertura de los archivos nuevos ≥ 85 % y 95,63 % móvil propio (`LookupBarcodeAsync` 86,84 %, `ScanBarcodeAsync` 100 %). Build 0/0 y `dotnet format` limpio.
+  - Comprobado en el teléfono el 2026-11-08: producto conocido (nombre, marca e imagen), código desconocido y fallo de red; los valores escritos a mano no se sobrescriben.
+  - Ajuste posterior (2026-11-08): al crear un artículo se muestra «Artículo guardado correctamente.» con un botón «Aceptar» que vuelve a Buscar (`//search`) y limpia la pila de navegación; la edición sigue volviendo al detalle. `IsSaved`, `AcceptCommand` y `AppRoutes.Home`; 3 pruebas nuevas (282 móviles) y 95,66 % de cobertura propia (`AcceptAsync` y `ShowSaved` 100 %). Build Android 0/0 y `dotnet format` limpio.
+- [x] **T-6.11** Ajuste de stock y traslado de lotes · 5 h · M · Copilot (2026-11-08)
+  - En el detalle, cada lote muestra «Ajustar» y «Trasladar». Ambas acciones abren la ruta `stock-lot` con el identificador del lote, el modo, la cantidad actual, el espacio de origen y una etiqueta legible.
+  - `StockLotViewModel` valida antes de llamar a la API: ajuste con cantidad ≥ 0 y traslado con cantidad > 0 que no supere la del lote, destino obligatorio y distinto del origen. Usa `POST /api/v1/stock-lots/{id}/adjust` y `/transfer` de los builders Kiota ya generados.
+  - El modo traslado carga `GET /api/v1/spaces/tree`, aplana el árbol con `SpaceOptionBuilder` y excluye el espacio actual. Los errores se separan en `invalid_request`, `lot_not_found`, `save_failed`, `load_failed` y `no_destinations`; al volver, el detalle se recarga en `OnAppearing`.
+  - Sin paquetes nuevos ni cambios de contrato. 28 pruebas nuevas (310 móviles, 0 errores) y 95,96 % de cobertura propia: `StockLotViewModel` 100 % de líneas y 80 % de ramas, `ItemLotRow` 96,77 %. Build Android 0/0 y `dotnet format` limpio.
+  - Comprobado en el teléfono el 2026-11-08: ajuste de cantidad y traslado total y parcial a otro espacio; el detalle refleja los cambios al volver.
+- [x] **T-6.12** Pruebas de ViewModels, CI móvil y APK firmado · 6 h · M · Claude (2026-11-08)
+  - Se cerraron los huecos de cobertura de ViewModels: `ReadExtraValue` con texto, booleano, número, nulo y objetos de Kiota; campos sin clave; artículos sin `extraData`; `Subtitle`, `UnitOption.ToString`, `ItemLotRow.SpaceId`, getters de comandos y ramas de `ItemEditorFieldRow`.
+  - 19 pruebas nuevas (329 móviles, 0 errores) y 96,59 % de cobertura propia de líneas / 84,31 % de ramas. `SearchViewModel`, `ItemEditorFieldRow`, `UnitOption` e `ItemLotRow` al 100 % de líneas; build Android 0 errores y `dotnet format` limpio.
+  - `.github/workflows/ci.yml`: restore, `dotnet format --verify-no-changes`, pruebas con cobertura, build Android Debug y artefactos de cobertura y APK. Usa .NET 10, Java 17 y `maui-android`.
+  - `.github/workflows/android-release.yml`: se ejecuta con etiquetas `v*` o manualmente; restaura el keystore desde `ANDROID_KEYSTORE_BASE64`, exige los secretos de firma y publica APK/AAB firmados. El `.csproj` activa `AndroidKeyStore` solo cuando recibe `AndroidSigningKeyStore`; no se versionan credenciales.
+  - Firma validada localmente con un keystore temporal: `dotnet publish -c Release` generó APK y AAB firmados y `jarsigner -verify` terminó correctamente. Documentado en `docs/08-movil.md` §3.13 y `README.md`.
+  - Ajuste posterior (2026-11-08): el alta permite tomar o elegir una foto, mostrar su vista previa y subirla después de crear el artículo. Si la subida falla, el artículo se conserva y se invita a añadir la foto desde el detalle. 14 pruebas nuevas (343 móviles) y cobertura completa de las líneas nuevas.
+  - Ajuste posterior (2026-11-08): el detalle del artículo expone `primaryAttachmentId` (foto principal o la primera disponible) y la edición previsualiza la foto existente; en edición se ocultan los botones de foto y se indica que se cambia desde el detalle. 2 pruebas móviles nuevas (345 en total) y 4 de escritorio; cobertura móvil 96,46 % de líneas / 84,62 % de ramas. Contrato OpenAPI y cliente Kiota regenerados.
+  - Ajuste posterior (2026-11-08): al abrir el detalle de un artículo con foto, se descarga y muestra su foto principal; un fallo de descarga no oculta los datos ni los lotes. 2 pruebas móviles nuevas (347 en total); cobertura móvil 96,41 % de líneas / 84,64 % de ramas. APK reinstalado en el moto g32.
 
 **Resultado de M2:** carga y consulta desde el celular conectado a la PC.
 
 ### F7 · Plano 2D (48 h)
 
-- [ ] **T-7.01** Lienzo 2D con zoom, desplazamiento, cuadrícula y escala en centímetros · 8 h · M · Claude
-- [ ] **T-7.02** Dibujo de espacios por nivel, con colores y etiquetas · 8 h · M · Claude
-- [ ] **T-7.03** Selección y arrastre con mouse e imanes a la cuadrícula · 8 h · M · Claude
-- [ ] **T-7.04** Redimensionar y rotar con tiradores · 6 h · M · Claude
-- [ ] **T-7.05** Navegación jerárquica (doble clic) y migas de pan · 4 h · M · Copilot
-- [ ] **T-7.06** Mover artículos entre espacios arrastrando desde panel o plano · 6 h · M · Claude
-- [ ] **T-7.07** Resaltado del resultado de búsqueda en el plano · 3 h · M · Copilot
-- [ ] **T-7.08** Deshacer y rehacer (patrón Command) · 5 h · S · Claude
+- [x] **T-7.01** Lienzo 2D con zoom, desplazamiento, cuadrícula y escala en centímetros · 8 h · M · Claude (2026-11-08)
+- [x] **T-7.02** Dibujo de espacios por nivel, con colores y etiquetas · 8 h · M · Claude (2026-11-10)
+- [x] **T-7.03** Selección y arrastre con mouse e imanes a la cuadrícula · 8 h · M · Claude (2026-11-10)
+- [x] **T-7.04** Redimensionar y rotar con tiradores · 6 h · M · Claude (2026-11-10)
+- [x] **T-7.05** Navegación jerárquica (doble clic) y migas de pan · 4 h · M · Copilot (2026-11-10)
+- [x] **T-7.06** Mover artículos entre espacios arrastrando desde panel o plano · 6 h · M · Claude (2026-11-11)
+- [x] **T-7.07** Resaltado del resultado de búsqueda en el plano · 3 h · M · Copilot (2026-11-11)
+- [x] **T-7.08** Deshacer y rehacer (patrón Command) · 5 h · S · Claude (2026-11-11)
+- [x] **T-7.09** Plano sin bordes redondeados y figuras por espacio (rectángulo, óvalo y polígono libre) · 6 h · M · Claude (2026-11-12)
+- [x] **T-7.10** Unión de espacios por imán y alta con clic derecho en el plano · 4 h · S · Claude (2026-11-12)
+- [x] **T-7.11** Espacios anidados en la vista general, contorno del padre, persistencia en centímetros y proporción al zoom · 6 h · M · Claude (2026-11-12)
 
 ### F8 · Préstamos y notificaciones (50 h)
 

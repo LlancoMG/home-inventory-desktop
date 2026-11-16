@@ -46,13 +46,29 @@ public sealed class SearchItemsHandler
             return Result<SearchResultsDto>.Failure(SearchErrors.EmptySearchText);
         }
 
-        var fts_results = await _search_service.SearchAsync(query.SearchText, query.Limit, cancellation_token);
-        if (fts_results.Count == 0)
+        var search_text = query.SearchText.Trim();
+        var fts_results = await _search_service.SearchAsync(search_text, query.Limit, cancellation_token);
+
+        // El índice FTS5 no contiene el código de barras: se busca aparte por
+        // coincidencia exacta para que el escaneo encuentre el artículo aunque
+        // el código no se haya indexado y tenga solo dígitos.
+        var barcode_item_ids = await _db_context.Items
+            .AsNoTracking()
+            .Where(i => i.Barcode == search_text)
+            .Select(i => i.Id)
+            .ToListAsync(cancellation_token);
+
+        var item_ids = barcode_item_ids
+            .Concat(fts_results.Select(r => r.ItemId))
+            .Distinct()
+            .Take(query.Limit)
+            .ToList();
+
+        if (item_ids.Count == 0)
         {
             return Result<SearchResultsDto>.Success(new SearchResultsDto([], 0));
         }
 
-        var item_ids = fts_results.Select(r => r.ItemId).ToList();
         var items = await _db_context.Items
             .AsNoTracking()
             .Where(i => item_ids.Contains(i.Id))

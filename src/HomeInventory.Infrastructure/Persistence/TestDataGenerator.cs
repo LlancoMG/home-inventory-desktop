@@ -282,7 +282,7 @@ public sealed class TestDataGenerator
 
         // Crear raíz Home
         var home = Space.Create(householdId, SpaceType.Home, "Casa Principal", null, null).Value!;
-        home.UpdateLayout(new Position3D(0, 0, 0), new Dimensions(20, 3, 15), 0, "#224488", DateTimeOffset.UtcNow);
+        home.UpdateLayout(new Position3D(0, 0, 0), new Dimensions(2000, 300, 1500), 0, "#224488", DateTimeOffset.UtcNow);
         dbContext.Spaces.Add(home);
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -293,7 +293,7 @@ public sealed class TestDataGenerator
         foreach (var roomName in RoomNames)
         {
             var room = Space.Create(householdId, SpaceType.Room, roomName, SpaceType.Home, home.Id).Value!;
-            room.UpdateLayout(new Position3D(roomIndex * 3, 0, 0), new Dimensions(4, 3, 4), 0, "#4466AA", DateTimeOffset.UtcNow);
+            room.UpdateLayout(new Position3D(roomIndex * 320, 0, 0), new Dimensions(400, 300, 400), 0, "#4466AA", DateTimeOffset.UtcNow);
             dbContext.Spaces.Add(room);
             spacesList.Add(room);
             roomIndex++;
@@ -308,7 +308,7 @@ public sealed class TestDataGenerator
         {
             var parentRoom = rooms[furnIndex % rooms.Count];
             var furn = Space.Create(householdId, SpaceType.Furniture, furnName, SpaceType.Room, parentRoom.Id).Value!;
-            furn.UpdateLayout(new Position3D(1, 0, 1), new Dimensions(1.5m, 2m, 0.6m), 0, "#886644", DateTimeOffset.UtcNow);
+            furn.UpdateLayout(new Position3D(100, 0, 100), new Dimensions(150, 200, 60), 0, "#886644", DateTimeOffset.UtcNow);
             dbContext.Spaces.Add(furn);
             furnList.Add(furn);
             furnIndex++;

@@ -111,4 +111,47 @@ public sealed class SpaceTests
         Assert.False(result.IsSuccess);
         Assert.Equal("Space.NameRequired", result.Error!.Code);
     }
+
+    [Fact]
+    public void UpdateShape_Ellipse_ChangesTheShapeAndVersion()
+    {
+        var space = Space.Create(household_id, SpaceType.Room, "Cocina", SpaceType.Home, Guid.NewGuid()).Value!;
+        var original_version = space.Version;
+
+        var result = space.UpdateShape(SpaceShapeKind.Ellipse, null, DateTimeOffset.UtcNow);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceShapeKind.Ellipse, space.ShapeKind);
+        Assert.Equal(string.Empty, space.ShapePoints);
+        Assert.Equal(original_version + 1, space.Version);
+    }
+
+    [Fact]
+    public void UpdateShape_Polygon_StoresTheNormalizedContour()
+    {
+        var space = Space.Create(household_id, SpaceType.Room, "Cocina", SpaceType.Home, Guid.NewGuid()).Value!;
+
+        var result = space.UpdateShape(
+            SpaceShapeKind.Polygon,
+            "0,0;1,0;0.5,1",
+            DateTimeOffset.UtcNow);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceShapeKind.Polygon, space.ShapeKind);
+        Assert.Equal("0,0;1,0;0.5,1", space.ShapePoints);
+    }
+
+    [Fact]
+    public void UpdateShape_InvalidPolygon_ReturnsFailureAndKeepsTheShape()
+    {
+        var space = Space.Create(household_id, SpaceType.Room, "Cocina", SpaceType.Home, Guid.NewGuid()).Value!;
+        var original_version = space.Version;
+
+        var result = space.UpdateShape(SpaceShapeKind.Polygon, "0,0;1,1", DateTimeOffset.UtcNow);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.InvalidShape", result.Error!.Code);
+        Assert.Equal(SpaceShapeKind.Rectangle, space.ShapeKind);
+        Assert.Equal(original_version, space.Version);
+    }
 }

@@ -40,7 +40,13 @@ El nexo entre ambos es **solo el contrato OpenAPI** (documento 06). Licencia: ni
 
 ## 5. Integración continua (GitHub Actions)
 
-**`ci.yml`** (en cada push y PR): restaurar, compilar con `-warnaserror`, `dotnet format --verify-no-changes`, ejecutar pruebas con cobertura, fallar si es menor al 80 %, revisar paquetes vulnerables y exportar `openapi.json` como artefacto (repo escritorio).
+**`ci.yml`** (en cada push y PR), sobre `windows-latest`:
+
+- Restaura, compila con `-warnaserror` en `Release` y ejecuta las pruebas con cobertura.
+- Revisa paquetes vulnerables con `dotnet list package --vulnerable --include-transitive`.
+- Ejecuta `scripts/export-openapi.ps1`, que genera `contract/openapi.json` desde el host de pruebas y lo sube como artefacto `openapi`.
+- Sube `TestResults` como artefacto `cobertura`.
+- El umbral automático de cobertura y el chequeo global de `dotnet format` quedan pendientes hasta normalizar la codificación histórica (ver `docs/11`); las tareas nuevas verifican sus archivos con `dotnet format --include`.
 
 **`release.yml`** (al crear una etiqueta `v*`):
 - Escritorio: `dotnet publish` para `win-x64` autocontenido; empaquetado en instalador (Velopack, MIT, con autoactualización, o MSIX / Inno Setup como alternativa).

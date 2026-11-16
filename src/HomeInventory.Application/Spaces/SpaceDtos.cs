@@ -16,7 +16,10 @@ public sealed record SpaceDto(
     decimal Depth,
     decimal RotationYDegrees,
     string Color,
-    int SortOrder);
+    int SortOrder,
+    long Version,
+    SpaceShapeKind ShapeKind = SpaceShapeKind.Rectangle,
+    string ShapePoints = "");
 
 public sealed record SpaceTreeItemDto(
     Guid Id,
@@ -53,4 +56,6 @@ public sealed record SpaceLayoutItemDto(
     decimal Width,
     decimal Height,
     decimal Depth,
-    decimal RotationYDegrees);
+    decimal RotationYDegrees,
+    SpaceShapeKind ShapeKind = SpaceShapeKind.Rectangle,
+    string ShapePoints = "");

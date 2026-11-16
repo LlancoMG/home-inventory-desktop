@@ -17,7 +17,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | 03 | [Capa de dominio](03-dominio.md) | Entidades, reglas de negocio, glosario |
 | 04 | [Capa de aplicación](04-aplicacion.md) | Casos de uso y patrones |
 | 05 | [Capa de datos](05-datos.md) | SQLite cifrada, modelo, búsqueda, fotos, respaldo |
-| 06 | [API y conectividad](06-api-conectividad.md) | Endpoints, Tailscale, errores, sincronización |
+| 06 | [API y conectividad](06-api-conectividad.md) | Endpoints, guía de Tailscale/HTTPS, errores, sincronización |
 | 07 | [Escritorio, plano 2D y vista 3D](07-escritorio-2d-3d.md) | WPF, pantalla principal, editor 2D y 3D |
 | 08 | [Móvil Android](08-movil.md) | MAUI, pantallas, escaneo, plan B |
 | 09 | [Notificaciones y tareas en segundo plano](09-notificaciones.md) | Tipos de aviso, reglas, ciclo de vida |

@@ -313,6 +313,115 @@ public sealed class SearchItemsTests : IDisposable
     }
 
     [Fact]
+    public async Task SearchItems_ByExactBarcode_FindsTheItemEvenWithoutFtsMatches()
+    {
+        var space = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var cat = Category.Create(_household_id, "Comida", "food", "#FFF", false, null).Value!;
+        _db_context.Spaces.Add(space);
+        _db_context.Categories.Add(cat);
+
+        var item = CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Arroz integral",
+            first_quantity: 1,
+            barcode: "8412345678905");
+        await _db_context.SaveChangesAsync();
+
+        var handler = new SearchItemsHandler(_db_context, new StubSearchService([]), _clock);
+
+        var result = await handler.HandleAsync(new SearchItemsQuery("8412345678905"));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        var match = Assert.Single(result.Value.Results);
+        Assert.Equal(item.Id, match.ItemId);
+    }
+
+    [Fact]
+    public async Task SearchItems_ByBarcode_TrimsTheScannedCode()
+    {
+        var space = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var cat = Category.Create(_household_id, "Comida", "food", "#FFF", false, null).Value!;
+        _db_context.Spaces.Add(space);
+        _db_context.Categories.Add(cat);
+
+        var item = CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Arroz integral",
+            first_quantity: 1,
+            barcode: "8412345678905");
+        await _db_context.SaveChangesAsync();
+
+        var handler = new SearchItemsHandler(_db_context, new StubSearchService([]), _clock);
+
+        var result = await handler.HandleAsync(new SearchItemsQuery("  8412345678905  "));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        var match = Assert.Single(result.Value.Results);
+        Assert.Equal(item.Id, match.ItemId);
+    }
+
+    [Fact]
+    public async Task SearchItems_ByBarcode_DeduplicatesTheFtsMatchAndPlacesItFirst()
+    {
+        var space = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var cat = Category.Create(_household_id, "Comida", "food", "#FFF", false, null).Value!;
+        _db_context.Spaces.Add(space);
+        _db_context.Categories.Add(cat);
+
+        var barcode_item = CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Arroz integral",
+            first_quantity: 1,
+            barcode: "8412345678905");
+        var other_item = CreateTestItem(cat.Id, space.Id, "Arroz blanco", first_quantity: 1);
+        await _db_context.SaveChangesAsync();
+
+        var search_service = new StubSearchService([
+            new SearchResultItem(other_item.Id, other_item.Name, 0.9),
+            new SearchResultItem(barcode_item.Id, barcode_item.Name, 0.5)
+        ]);
+        var handler = new SearchItemsHandler(_db_context, search_service, _clock);
+
+        var result = await handler.HandleAsync(new SearchItemsQuery("8412345678905"));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        Assert.Equal(2, result.Value.Results.Count);
+        Assert.Equal(barcode_item.Id, result.Value.Results[0].ItemId);
+        Assert.Equal(other_item.Id, result.Value.Results[1].ItemId);
+    }
+
+    [Fact]
+    public async Task SearchItems_WithDifferentBarcode_DoesNotMatch()
+    {
+        var space = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var cat = Category.Create(_household_id, "Comida", "food", "#FFF", false, null).Value!;
+        _db_context.Spaces.Add(space);
+        _db_context.Categories.Add(cat);
+
+        CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Arroz integral",
+            first_quantity: 1,
+            barcode: "8412345678905");
+        await _db_context.SaveChangesAsync();
+
+        var handler = new SearchItemsHandler(_db_context, new StubSearchService([]), _clock);
+
+        var result = await handler.HandleAsync(new SearchItemsQuery("8412345678906"));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        Assert.Empty(result.Value.Results);
+    }
+
+    [Fact]
     public async Task SearchItems_WithRealFts5SearchService_EndToEndSuccess()
     {
         var casa = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
@@ -351,7 +460,8 @@ public sealed class SearchItemsTests : IDisposable
         UnitOfMeasure unit = UnitOfMeasure.Unit,
         decimal minimum_stock = 0,
         decimal first_quantity = 1,
-        DateOnly? expiry_date = null)
+        DateOnly? expiry_date = null,
+        string? barcode = null)
     {
         var creation = Item.Create(
             _household_id,
@@ -363,7 +473,7 @@ public sealed class SearchItemsTests : IDisposable
             space_id,
             first_quantity,
             expiry_date,
-            null,
+            barcode,
             null,
             null).Value!;
 

@@ -18,7 +18,7 @@ Alternativas: qué se descartó y por qué.
 Consecuencias: ventajas, costos y riesgos.
 ```
 
-## 2. Decisiones iniciales (todas Aceptadas el 13/10/2026)
+## 2. Decisiones (iniciales aceptadas el 13/10/2026; posteriores con su fecha)
 
 ### ADR-001 · Arquitectura local-first con el servidor en la PC
 **Contexto:** datos propios, costo cero, acceso desde el celular. **Decisión:** los datos viven en la PC; el celular se conecta a ella. **Alternativas:** nube desde el inicio (costo y dependencia). **Consecuencias:** si la PC está apagada el celular no conecta (aceptado); la nube queda como evolución.
@@ -71,11 +71,22 @@ Consecuencias: ventajas, costos y riesgos.
 ### ADR-017 · Ramas cortas, commits convencionales y hooks locales
 **Contexto:** repos privados en plan gratuito con posibles límites de protección de ramas. **Decisión:** trunk-based con PR, commits convencionales en español y hooks Husky.Net. **Consecuencias:** historial limpio y `main` protegido por convención y herramienta local.
 
+### ADR-018 · Spike de MAUI en Android (T-6.01)
+**Contexto:** ADR-004 dejó MAUI como decisión provisional y T-6.01 debía confirmarla en un celular real. **Decisión:** mantener MAUI para Android; el workload, el build `net10.0-android` y un APK firmado se probaron en un moto g32, donde la app arranca, renderiza y responde. **Consecuencias:** se requiere Android SDK y JDK 17; para instalar un APK de Debug manualmente hay que usar `-p:EmbedAssembliesIntoApk=true`. Detalle en `docs/adr/018-spike-maui-android.md`.
+
+### ADR-019 · Cliente de la API generado con Kiota (T-6.03)
+**Contexto:** ADR-011 exige generar el cliente móvil desde `contract/openapi.json` con una herramienta gratuita. **Decisión:** Kiota (`Microsoft.OpenApi.Kiota` 1.37.0 + `Microsoft.Kiota.Bundle` 2.1.2) con el código generado versionado en `ApiClient/Generated/`, y `Microsoft.Extensions.Http.Resilience` 10.11.0 para reintentos y tiempos máximos. **Alternativas:** NSwag (comunidad, salida monolítica) y cliente escrito a mano (incumple la tarea). **Consecuencias:** `dotnet tool restore` antes de regenerar; el código generado se excluye de la cobertura. Detalle en `docs/adr/019-cliente-api-kiota.md`.
+
+### ADR-020 · Escáner de códigos de barras con ZXing.Net.Maui (T-6.09)
+**Contexto:** el documento 08 dejaba pendiente la biblioteca de escaneo para T-6.09; debía ser gratuita y compatible con .NET 10 y Android. **Decisión:** `ZXing.Net.Maui.Controls` 0.10.4 (MIT) con `CameraBarcodeReaderView`, `UseBarcodeReader()` y el servicio `IBarcodeScanner`/`MauiBarcodeScanner`. **Alternativas:** Google ML Kit (bindings más pesados), CommunityToolkit Camera + decodificación manual y bibliotecas comerciales. **Consecuencias:** agrega AndroidX Camera al APK; el permiso `CAMERA` ya existía; la cámara no se prueba por unidad y los ViewModels usan un `IBarcodeScanner` falso. Detalle en `docs/adr/020-escaner-codigos-barras.md`.
+
+### ADR-021 — Consulta de códigos de barras y caché en memoria (T-6.10)
+**Contexto:** el móvil debía autocompletar nombre, marca e imagen al escanear, sin llamar directamente a Open Food Facts ni repetir consultas. **Decisión:** endpoint autenticado `GET /lookup/barcode/{code}` en la API; `LookupBarcodeHandler` valida 6–14 dígitos; `OpenFoodFactsBarcodeLookup` consulta el servicio con `HttpClient`; `CachedBarcodeLookup` guarda aciertos 24 h, «no encontrado» 1 h y no cachea fallos, con 500 entradas como máximo. 400/404/503 según el caso. **Alternativas:** consultar desde Android, caché SQLite o no cachear. **Consecuencias:** cambia el contrato y se regenera Kiota; sin paquetes nuevos ni migración; la caché se pierde al reiniciar. Detalle en `docs/adr/021-consulta-codigos-barras.md`.
+
 ## 3. Decisiones pendientes
 
 - Constantes en minúsculas o MAYÚSCULAS (ADR-015).
 - Mecanismo de instalador: Velopack, MSIX o Inno Setup (F12).
-- Biblioteca de escaneo de códigos de barras para MAUI (T-6.09).
 - Si el modo sin conexión (F13) se hace antes de la vista 3D.
 
 ## 4. Documentos relacionados

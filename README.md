@@ -31,6 +31,12 @@ La persistencia SQLite cifrada, autenticación, casos de uso completos y la API 
 - SDK de .NET 10.
 - Windows 10/11 para ejecutar el proyecto WPF.
 
+## UX/UI
+
+La guía reutilizable para mejorar la interfaz WPF está disponible en
+`../../.github/skills/desktop-ux-ui/SKILL.md`. Define tokens visuales, estados de
+interacción, accesibilidad y validaciones sin añadir dependencias de pago.
+
 ## Comandos
 
 ```powershell

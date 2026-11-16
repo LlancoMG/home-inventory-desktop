@@ -1,5 +1,6 @@
 ﻿using HomeInventory.Application.Common;
 using HomeInventory.Domain.Spaces;
+using HomeInventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Spaces;
@@ -47,12 +48,19 @@ public sealed class GetSpaceContentsHandler
                 s.Depth,
                 s.RotationYDegrees,
                 s.Color,
-                s.SortOrder))
+                s.SortOrder,
+                s.Version,
+                s.ShapeKind,
+                s.ShapePoints))
             .ToListAsync(cancellation_token);
 
+        // Los lotes agotados se conservan como historial, pero no deben seguir
+        // apareciendo en el espacio del que se movió el artículo.
         var lots = await _db_context.StockLots
             .AsNoTracking()
-            .Where(l => l.SpaceId == query.SpaceId)
+            .Where(l => l.SpaceId == query.SpaceId
+                && l.Status == StockLotStatus.Active
+                && l.Quantity > 0)
             .ToListAsync(cancellation_token);
 
         var item_ids = lots.Select(l => l.ItemId).Distinct().ToList();
@@ -62,12 +70,13 @@ public sealed class GetSpaceContentsHandler
             .ToDictionaryAsync(i => i.Id, cancellation_token);
 
         var lot_dtos = lots
+            .Where(l => items.ContainsKey(l.ItemId))
             .Select(l => new SpaceStockLotDto(
                 l.Id,
                 l.ItemId,
-                items.TryGetValue(l.ItemId, out var item) ? item.Name : string.Empty,
+                items[l.ItemId].Name,
                 l.Quantity,
-                items.TryGetValue(l.ItemId, out var item_unit) ? item_unit.Unit.ToString() : string.Empty,
+                items[l.ItemId].Unit.ToString(),
                 l.ExpiryDate,
                 l.Status.ToString()))
             .OrderBy(l => l.ItemName)
@@ -87,7 +96,10 @@ public sealed class GetSpaceContentsHandler
             space.Depth,
             space.RotationYDegrees,
             space.Color,
-            space.SortOrder);
+            space.SortOrder,
+            space.Version,
+            space.ShapeKind,
+            space.ShapePoints);
 
         return Result<SpaceContentsDto>.Success(new SpaceContentsDto(space_dto, child_spaces, lot_dtos));
     }

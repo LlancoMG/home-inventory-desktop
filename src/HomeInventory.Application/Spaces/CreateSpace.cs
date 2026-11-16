@@ -18,7 +18,9 @@ public sealed record CreateSpaceCommand(
     decimal? Depth = null,
     decimal? RotationYDegrees = null,
     string? Color = null,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    SpaceShapeKind? ShapeKind = null,
+    string? ShapePoints = null);
 
 public sealed class CreateSpaceHandler
 {
@@ -108,6 +110,15 @@ public sealed class CreateSpaceHandler
             if (!layout_result.IsSuccess)
             {
                 return Result<Guid>.Failure(new Error(layout_result.Error!.Code, layout_result.Error.Message, ErrorType.Validation));
+            }
+        }
+
+        if (command.ShapeKind is SpaceShapeKind shape_kind)
+        {
+            var shape_result = space.UpdateShape(shape_kind, command.ShapePoints, _clock.UtcNow);
+            if (!shape_result.IsSuccess)
+            {
+                return Result<Guid>.Failure(new Error(shape_result.Error!.Code, shape_result.Error.Message, ErrorType.Validation));
             }
         }
 

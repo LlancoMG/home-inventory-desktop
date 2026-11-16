@@ -1,8 +1,11 @@
 using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
+using HomeInventory.Domain.Households;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Loans;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
+using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Common;
@@ -10,6 +13,8 @@ namespace HomeInventory.Application.Common;
 public interface IAppDbContext
 {
     Guid HouseholdId { get; }
+
+    DbSet<Household> Households { get; }
 
     DbSet<Space> Spaces { get; }
 
@@ -24,6 +29,14 @@ public interface IAppDbContext
     DbSet<StockMovement> StockMovements { get; }
 
     DbSet<Attachment> Attachments { get; }
+
+    DbSet<UserAccount> UserAccounts { get; }
+
+    DbSet<UserPreference> UserPreferences { get; }
+
+    DbSet<RefreshToken> RefreshTokens { get; }
+
+    DbSet<Contact> Contacts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellation_token = default);
 }

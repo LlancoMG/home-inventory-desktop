@@ -72,6 +72,14 @@ Las versiones de EF Core y SQLite se gestionan en `Directory.Packages.props`. La
 
 La migración `InitialCreate` se generó en `Persistence/Migrations/` y se aplicó correctamente a una base temporal mediante `dotnet-ef`. `SystemCategorySeeder` crea de forma idempotente las siete categorías del sistema y sus diez campos iniciales por hogar. Las migraciones generadas se excluyen de la cobertura mediante `coverlet.runsettings`.
 
+En `T-4.01` se añadió la tabla `user_accounts` con `Username`, `NormalizedUsername`, `DisplayName`, `PasswordHash`, `FailedLoginAttempts`, `LockoutEndUtc`, `LastLoginAtUtc` y `PasswordChangedAtUtc`. El índice único `(HouseholdId, NormalizedUsername)` impide cuentas duplicadas dentro de un hogar y acelera el inicio de sesión. La migración `AddUserAccounts` es incremental y no destructiva.
+
+En `T-4.02` se añadió `households` (`Name`, `MaxAccounts`) y su migración `AddHouseholds`. Al abrir una base existente, `InventoryDatabase` crea el hogar actual si aún no existe, con nombre «Mi hogar» y límite 5. El identificador del hogar se conserva en `household.id`.
+
+En `T-4.05` se añadió `user_preferences` (`Id`, `UserId`, `Theme`, `Language`, `DefaultUnit` y las columnas comunes de auditoría). `Id` coincide con `UserId` y el índice único `UserId` impide más de una preferencia por cuenta. La migración `AddUserPreferences` es incremental y no destructiva.
+
+En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc`, `ReplacedByTokenHash` y las columnas comunes de auditoría). `TokenHash` es único y guarda SHA-256; el token original nunca se persiste. `ReplacedByTokenHash` permite auditar la rotación. La migración `AddRefreshTokens` es incremental y no destructiva.
+
 ## 7. Índices sugeridos
 
 | Tabla | Índice | Para qué |
@@ -80,6 +88,10 @@ La migración `InitialCreate` se generó en `Persistence/Migrations/` y se aplic
 | `stock_lots` | `(space_id)`, `(item_id)`, `(expiry_date)` | Contenido de un espacio, lotes de un artículo, avisos de vencimiento |
 | `items` | `(household_id, category_id)`, `(barcode)` | Filtros y búsqueda por código |
 | `stock_movements` | `(item_id, occurred_at_utc)` | Historial |
+| `households` | `(household_id)` único | Hogar actual y límite de cuentas |
+| `user_accounts` | `(household_id, normalized_username)` único | Inicio de sesión y unicidad de cuentas |
+| `user_preferences` | `(user_id)` único | Una preferencia por cuenta |
+| `refresh_tokens` | `(token_hash)` único, `(user_id, expires_at_utc)` | Validación y limpieza de sesiones |
 | `notifications` | `(user_id, read_at_utc)`, `(dedupe_key)` | Bandeja y deduplicación |
 | `loans` | `(status, expected_return_date)` | Préstamos vencidos |
 
@@ -92,6 +104,10 @@ La migración `InitialCreate` se generó en `Persistence/Migrations/` y se aplic
 - Los resultados incluyen la ruta de ubicación (Casa › Cocina › Alacena › Estante 2).
 
 `Fts5SearchService` crea e indexa `items_search` con parámetros SQLite y limita cada consulta al `HouseholdId` del contexto. La búsqueda usa prefijos y `bm25`; el spike y la prueba de integración confirman que `unicode61 remove_diacritics 2` encuentra texto con y sin tildes. La migración `AddItemsSearchFts5` crea la tabla virtual después de `InitialCreate`.
+
+El código de barras no forma parte de `items_search`. `SearchItemsHandler` lo busca por coincidencia exacta en `items` y coloca esas coincidencias primero, deduplicadas con los resultados de FTS5; así el escaneo funciona con artículos ya guardados sin necesidad de reindexar ni cambiar el esquema.
+
+La consulta a Open Food Facts (`T-6.10`, ADR-021) tampoco modifica el esquema ni requiere migración: `CachedBarcodeLookup` guarda los resultados solo en memoria (24 h para aciertos, 1 h para códigos desconocidos, máximo 500 entradas) y esa caché se pierde al reiniciar la aplicación.
 
 ## 9. Fotos
 

@@ -46,6 +46,12 @@ public sealed class Space : Entity
 
     public string Color { get; private set; }
 
+    /// <summary>Figura con la que se dibuja el espacio en el plano 2D.</summary>
+    public SpaceShapeKind ShapeKind { get; private set; } = SpaceShapeKind.Rectangle;
+
+    /// <summary>Contorno normalizado del polígono (vacío para rectángulos y óvalos).</summary>
+    public string ShapePoints { get; private set; } = string.Empty;
+
     public int SortOrder { get; private set; }
 
     public Position3D Position => new(PositionX, PositionY, PositionZ);
@@ -170,6 +176,26 @@ public sealed class Space : Entity
         Depth = dimensions.Depth;
         RotationYDegrees = rotation_y_degrees;
         Color = color.Trim();
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<Space>.Success(this);
+    }
+
+    /// <summary>
+    /// Cambia la figura con la que se dibuja el espacio. Los polígonos se
+    /// validan y se guardan normalizados.
+    /// </summary>
+    public DomainResult<Space> UpdateShape(
+        SpaceShapeKind shape_kind,
+        string? shape_points,
+        DateTimeOffset occurred_at_utc)
+    {
+        if (!SpaceShape.TryNormalize(shape_kind, shape_points, out var normalized, out var error))
+        {
+            return DomainResult<Space>.Failure("Space.InvalidShape", error!);
+        }
+
+        ShapeKind = shape_kind;
+        ShapePoints = normalized;
         MarkUpdated(occurred_at_utc);
         return DomainResult<Space>.Success(this);
     }

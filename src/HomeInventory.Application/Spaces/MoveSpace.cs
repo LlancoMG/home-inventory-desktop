@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Spaces;
 
-public sealed record MoveSpaceCommand(Guid SpaceId, Guid? NewParentId);
+public sealed record MoveSpaceCommand(
+    Guid SpaceId,
+    Guid? NewParentId,
+    long? ExpectedVersion = null);
 
 public sealed class MoveSpaceHandler
 {
@@ -17,19 +20,25 @@ public sealed class MoveSpaceHandler
         _clock = clock;
     }
 
-    public async Task<Result> HandleAsync(MoveSpaceCommand command, CancellationToken cancellation_token = default)
+    public async Task<Result<long>> HandleAsync(MoveSpaceCommand command, CancellationToken cancellation_token = default)
     {
         var space = await _db_context.Spaces
             .FirstOrDefaultAsync(s => s.Id == command.SpaceId, cancellation_token);
 
         if (space is null)
         {
-            return Result.Failure(SpaceErrors.NotFound);
+            return Result<long>.Failure(SpaceErrors.NotFound);
+        }
+
+        if (command.ExpectedVersion is long expected_version &&
+            expected_version != space.Version)
+        {
+            return Result<long>.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
         if (command.NewParentId == space.Id)
         {
-            return Result.Failure(SpaceErrors.CannotContainItself);
+            return Result<long>.Failure(SpaceErrors.CannotContainItself);
         }
 
         var all_spaces = await _db_context.Spaces
@@ -54,7 +63,7 @@ public sealed class MoveSpaceHandler
 
         if (command.NewParentId is Guid target_parent_id && descendants.Contains(target_parent_id))
         {
-            return Result.Failure(SpaceErrors.CannotContainDescendant);
+            return Result<long>.Failure(SpaceErrors.CannotContainDescendant);
         }
 
         SpaceType? new_parent_type = null;
@@ -65,28 +74,28 @@ public sealed class MoveSpaceHandler
 
             if (parent is null)
             {
-                return Result.Failure(SpaceErrors.ParentNotFound);
+                return Result<long>.Failure(SpaceErrors.ParentNotFound);
             }
 
             if (!Space.CanContain(parent.Type, space.Type))
             {
-                return Result.Failure(SpaceErrors.InvalidParent);
+                return Result<long>.Failure(SpaceErrors.InvalidParent);
             }
 
             new_parent_type = parent.Type;
         }
         else if (space.Type != SpaceType.Home)
         {
-            return Result.Failure(SpaceErrors.InvalidParent);
+            return Result<long>.Failure(SpaceErrors.InvalidParent);
         }
 
         var move_result = space.MoveTo(command.NewParentId, new_parent_type, descendants, _clock.UtcNow);
         if (!move_result.IsSuccess)
         {
-            return Result.Failure(new Error(move_result.Error!.Code, move_result.Error.Message, ErrorType.Validation));
+            return Result<long>.Failure(new Error(move_result.Error!.Code, move_result.Error.Message, ErrorType.Validation));
         }
 
         await _db_context.SaveChangesAsync(cancellation_token);
-        return Result.Success();
+        return Result<long>.Success(space.Version);
     }
 }

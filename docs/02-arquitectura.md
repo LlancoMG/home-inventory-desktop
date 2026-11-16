@@ -111,7 +111,7 @@ home-inventory-desktop/
 | Datos | EF Core + SQLite + SQLCipher | Archivo único, cifrado, rápido |
 | Búsqueda | SQLite FTS5 | Texto completo integrado |
 | API | ASP.NET Core Minimal APIs + OpenAPI | Contrato claro para el móvil |
-| Autenticación | ASP.NET Core Identity + JWT | Estándar y gratuito |
+| Autenticación | JWT Bearer + PBKDF2 existente | Reutiliza las cuentas del escritorio |
 | Tareas | `BackgroundService` + `PeriodicTimer` | Sin dependencias extra |
 | Validación | FluentValidation | Reglas legibles |
 | Imágenes | SkiaSharp | Miniaturas y dibujo, licencia MIT |

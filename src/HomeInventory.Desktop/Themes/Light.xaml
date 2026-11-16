@@ -1,0 +1,24 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="WindowBrush" Color="#F5F8FA" />
+  <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="CardBrush" Color="#E6F0F2" />
+  <SolidColorBrush x:Key="TextBrush" Color="#14242B" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#5B6E78" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#176B87" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="BorderBrush" Color="#D2E0E4" />
+  <SolidColorBrush x:Key="CanvasBrush" Color="#ECF3F4" />
+  <SolidColorBrush x:Key="GridMinorBrush" Color="#DCE8EA" />
+  <SolidColorBrush x:Key="GridMajorBrush" Color="#C4D7DC" />
+  <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="HoverBrush" Color="#DDECEF" />
+  <SolidColorBrush x:Key="SelectedBrush" Color="#CBE8EE" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#C63A48" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#2E8B57" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#B7791F" />
+  <SolidColorBrush x:Key="PlanSelectionBrush" Color="#D97706" />
+  <SolidColorBrush x:Key="PlanDropBrush" Color="#059669" />
+  <SolidColorBrush x:Key="PlanSearchBrush" Color="#2563EB" />
+  <SolidColorBrush x:Key="PlanContainerBrush" Color="#94A3B8" />
+</ResourceDictionary>

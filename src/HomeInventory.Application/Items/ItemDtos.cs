@@ -19,7 +19,8 @@ public sealed record ItemDto(
     string? SerialNumber,
     IReadOnlyList<string> Tags,
     string Notes,
-    IReadOnlyDictionary<string, string> ExtraData);
+    IReadOnlyDictionary<string, string> ExtraData,
+    long Version);
 
 public sealed record ItemStockLotDto(
     Guid Id,
@@ -31,4 +32,5 @@ public sealed record ItemStockLotDto(
 
 public sealed record ItemDetailDto(
     ItemDto Item,
-    IReadOnlyList<ItemStockLotDto> StockLots);
+    IReadOnlyList<ItemStockLotDto> StockLots,
+    Guid? PrimaryAttachmentId = null);

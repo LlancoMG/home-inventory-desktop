@@ -5,7 +5,8 @@ public enum ErrorType
     Validation,
     NotFound,
     Conflict,
-    Unauthorized
+    Unauthorized,
+    Unavailable
 }
 
 public sealed record Error(string Code, string Message, ErrorType Type);

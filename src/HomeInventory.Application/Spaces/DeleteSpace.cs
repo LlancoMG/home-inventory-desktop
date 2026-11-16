@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Spaces;
 
-public sealed record DeleteSpaceCommand(Guid SpaceId, bool Cascade = false);
+public sealed record DeleteSpaceCommand(
+    Guid SpaceId,
+    bool Cascade = false,
+    long? ExpectedVersion = null);
 
 public sealed class DeleteSpaceHandler
 {
@@ -26,6 +29,12 @@ public sealed class DeleteSpaceHandler
         if (space is null)
         {
             return Result.Failure(SpaceErrors.NotFound);
+        }
+
+        if (command.ExpectedVersion is long expected_version &&
+            expected_version != space.Version)
+        {
+            return Result.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
         var all_spaces = await _db_context.Spaces

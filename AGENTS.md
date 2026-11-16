@@ -49,6 +49,7 @@ dotnet format --verify-no-changes
 8. Respeta las capas: Domain no depende de nada; Application depende de Domain; Infrastructure implementa puertos de Application; Api y Desktop usan Application.
 9. Toda la documentación y los comentarios van en español. Los identificadores van en inglés.
 10. Ante la duda, pregunta antes de implementar.
+11. No hagas pruebas manuales en el dispositivo móvil (instalar el APK, usar ADB, tomar capturas o manejar la pantalla): valida con pruebas automatizadas, build y análisis estático. Si hace falta una comprobación en el teléfono, pídesela al usuario.
 
 ## Nomenclatura
 
@@ -71,5 +72,5 @@ tarea marcada con fecha en `docs/13-planificacion.md` · commit convencional · 
 
 El archivo `memory.md` en la raíz del repositorio contiene el contexto acumulado del proyecto: qué se hizo, qué queda pendiente, decisiones clave y estado de la cobertura. Léelo al iniciar una sesión para orientarte rápidamente.
 
-> **REGLA 11 — `memory.md`:** Al terminar cualquier tarea significativa (nueva función, decisión de arquitectura, refactor importante) **debes actualizar `memory.md`**. Agrega una línea en el historial y ajusta las secciones afectadas (casos de uso, infraestructura, próximas tareas, cobertura). El archivo **no puede superar 8.000 caracteres** (sin contar el encabezado con la regla). Si una actualización lo excedería, condensa o elimina detalles de versiones ya superadas antes de agregar.
+> **REGLA 12 — `memory.md`:** Al terminar cualquier tarea significativa (nueva función, decisión de arquitectura, refactor importante) **debes actualizar `memory.md`**. Agrega una línea en el historial y ajusta las secciones afectadas (casos de uso, infraestructura, próximas tareas, cobertura). El archivo **no puede superar 8.000 caracteres** (sin contar el encabezado con la regla). Si una actualización lo excedería, condensa o elimina detalles de versiones ya superadas antes de agregar.
 
