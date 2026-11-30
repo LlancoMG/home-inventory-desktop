@@ -91,4 +91,44 @@ public sealed class StockMovementTests
         Assert.False(result.IsSuccess);
         Assert.Equal("StockMovement.DestinationRequired", result.Error!.Code);
     }
+
+    [Fact]
+    public void Create_LoanWithoutSource_ReturnsFailure()
+    {
+        var result = StockMovement.Create(
+            household_id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            StockMovementType.Loan,
+            1,
+            null,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid(),
+            null);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("StockMovement.SourceRequired", result.Error!.Code);
+    }
+
+    [Fact]
+    public void Create_LoanReturnWithoutDestination_ReturnsFailure()
+    {
+        var result = StockMovement.Create(
+            household_id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            StockMovementType.LoanReturn,
+            1,
+            null,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid(),
+            null);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("StockMovement.DestinationRequired", result.Error!.Code);
+    }
 }

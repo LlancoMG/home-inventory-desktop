@@ -15,7 +15,12 @@ public sealed record PlanSpaceGeometry(
     decimal RotationYDegrees,
     long Version,
     SpaceShapeKind ShapeKind = SpaceShapeKind.Rectangle,
-    string ShapePoints = "");
+    string ShapePoints = "",
+    Guid? ParentId = null)
+{
+    /// <summary>Paredes locales del espacio, usadas para dibujar sus puertas.</summary>
+    public IReadOnlyList<SpaceWallDto> Walls { get; init; } = [];
+}
 
 /// <summary>
 /// Convierte los espacios del dominio en la geometría que dibuja el plano.
@@ -39,6 +44,7 @@ public static class PlanSpaceLayoutBuilder
                 space.RotationYDegrees,
                 space.Version,
                 space.ShapeKind,
-                space.ShapePoints))
+                space.ShapePoints,
+                space.ParentId))
             .ToList();
 }

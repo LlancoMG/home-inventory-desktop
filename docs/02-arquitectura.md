@@ -85,7 +85,7 @@ home-inventory-desktop/
 2. La API valida el token y construye el comando.
 3. `TransferLotHandler` valida las reglas del dominio (jerarquía, cantidades).
 4. Se guardan el lote y el movimiento en una sola transacción.
-5. Se emite un evento de dominio; el generador de notificaciones avisa a los demás usuarios.
+5. La capa de aplicación crea un aviso `ChangedByOther` para cada uno de los demás miembros del hogar.
 6. La respuesta vuelve al celular; el escritorio ve el cambio al refrescar.
 
 ## 7. Decisiones transversales

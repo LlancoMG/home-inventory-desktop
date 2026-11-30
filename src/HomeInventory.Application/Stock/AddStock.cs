@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
@@ -81,6 +82,13 @@ public sealed class AddStockHandler
             }
 
             await _db_context.StockMovements.AddAsync(movement_result.Value!, cancellation_token);
+            await ChangedByOtherNotifications.NotifyItemChangedAsync(
+                _db_context,
+                _current_user,
+                _clock,
+                command.ItemId,
+                ItemChangeAction.StockAdded,
+                cancellation_token);
             await _db_context.SaveChangesAsync(cancellation_token);
             return Result<Guid>.Success(existing_lot.Id);
         }
@@ -121,6 +129,13 @@ public sealed class AddStockHandler
         }
 
         await _db_context.StockMovements.AddAsync(new_movement_result.Value!, cancellation_token);
+        await ChangedByOtherNotifications.NotifyItemChangedAsync(
+            _db_context,
+            _current_user,
+            _clock,
+            command.ItemId,
+            ItemChangeAction.StockAdded,
+            cancellation_token);
         await _db_context.SaveChangesAsync(cancellation_token);
 
         return Result<Guid>.Success(lot.Id);

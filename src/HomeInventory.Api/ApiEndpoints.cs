@@ -32,6 +32,8 @@ public static class ApiEndpoints
             api.MapStockEndpoints();
             api.MapAttachmentEndpoints();
             api.MapLookupEndpoints();
+            api.MapLoanEndpoints();
+            api.MapNotificationEndpoints();
         }
 
         return endpoints;

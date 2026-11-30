@@ -27,11 +27,17 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        StartupWindow? startup_window = null;
 
         try
         {
+            startup_window = new StartupWindow();
+            startup_window.Show();
+
             var database = await InventoryDatabase.InitializeAsync();
             var session = new SessionService(database, new Pbkdf2PasswordHasher());
+            startup_window.Close();
+            startup_window = null;
             var login_window = new LoginWindow(session);
             if (login_window.ShowDialog() != true)
             {
@@ -97,6 +103,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception exception)
         {
+            startup_window?.Close();
             LogException("Startup", exception);
             MessageBox.Show(
                 $"No se pudo iniciar la aplicación.\n\n{exception.Message}\n\nRevisa crash.log para más detalles.",

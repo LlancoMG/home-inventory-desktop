@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,7 @@ public sealed class MoveItemHandler
             return Result.Failure(StockErrors.SpaceNotFound);
         }
 
+        var moved = false;
         foreach (var lot in lots)
         {
             if (lot.SpaceId == command.DestinationSpaceId)
@@ -49,6 +51,7 @@ public sealed class MoveItemHandler
                 continue;
             }
 
+            moved = true;
             var original_quantity = lot.Quantity;
             var transfer_result = lot.TransferPartiallyTo(command.DestinationSpaceId, original_quantity, _clock.UtcNow);
             if (!transfer_result.IsSuccess)
@@ -78,6 +81,17 @@ public sealed class MoveItemHandler
             }
 
             await _db_context.StockMovements.AddAsync(movement_result.Value!, cancellation_token);
+        }
+
+        if (moved)
+        {
+            await ChangedByOtherNotifications.NotifyItemChangedAsync(
+                _db_context,
+                _current_user,
+                _clock,
+                command.ItemId,
+                ItemChangeAction.Moved,
+                cancellation_token);
         }
 
         await _db_context.SaveChangesAsync(cancellation_token);

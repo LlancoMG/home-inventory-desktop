@@ -16,12 +16,15 @@ using HomeInventory.Desktop.Services;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Users;
+using Point = System.Windows.Point;
+using Rect = System.Windows.Rect;
 
 namespace HomeInventory.Desktop.ViewModels;
 
 public sealed class MainViewModel : ObservableObject
 {
     private const double base_plan_scale = 0.4;
+    private const double plan_rotation_step_degrees = 15;
 
     private readonly IInventoryService _inventory_service;
     private readonly IDialogService _dialog_service;
@@ -32,8 +35,21 @@ public sealed class MainViewModel : ObservableObject
     private readonly Dictionary<Guid, SpaceTreeItemDto> _space_index = new();
     private readonly PlanLayoutHistory _plan_history = new();
     private Guid? _search_highlight_space_id;
+    private Guid? _focused_plan_space_id;
 
     private IReadOnlyList<SpaceTreeItemDto> _space_tree_data = [];
+    private IReadOnlyList<SpaceDto> _plan_child_spaces = [];
+    private IReadOnlyList<SpaceLayoutItemDto> _plan_layout = [];
+    private Guid? _plan_view_space_id;
+    private bool _is_scene_3d_mode;
+    private IReadOnlyList<SpaceLayoutItemDto> _scene_3d_layout = [];
+    private Guid? _scene_3d_viewed_space_id;
+    private Guid? _scene_3d_highlight_space_id;
+    private IReadOnlyDictionary<Guid, int> _scene_3d_item_counts = new Dictionary<Guid, int>();
+    private Guid? _content_space_id;
+    private string _content_space_name = string.Empty;
+    private SpaceContentRowViewModel? _selected_content_row;
+    private int _scene_3d_revision;
     private SpaceDto? _selected_space;
     private PlanSpaceViewModel? _selected_plan_space;
     private ItemDetailViewModel? _selected_item;
@@ -46,9 +62,57 @@ public sealed class MainViewModel : ObservableObject
     private bool _is_search_open;
     private bool _is_busy;
     private string _status_message = "Listo.";
+    private int _unread_notification_count;
     private string _server_status = "Servidor local: detenido.";
     private string _space_filter_text = string.Empty;
     private double _plan_zoom = 1.0;
+    private double _plan_rotation;
+    private double _plan_origin_x = PlanLayoutCalculator.margin;
+    private double _plan_origin_y = PlanLayoutCalculator.margin;
+    private PlanToolKind _active_plan_tool = PlanToolKind.Select;
+    private bool _has_door_preview;
+    private double _door_preview_x1;
+    private double _door_preview_y1;
+    private double _door_preview_x2;
+    private double _door_preview_y2;
+    private bool _is_door_preview_valid;
+    private bool _is_door_preview_removal;
+    private string _door_placement_hint = string.Empty;
+    private bool _has_door_invalid_area;
+    private Geometry _door_invalid_area_geometry = Geometry.Empty;
+    private bool _is_placing_door;
+    private PlanWallPoint? _wall_start;
+    private bool _has_wall_preview;
+    private double _wall_preview_x1;
+    private double _wall_preview_y1;
+    private double _wall_preview_x2;
+    private double _wall_preview_y2;
+    private double _wall_preview_thickness = 3;
+    private double _wall_preview_label_x;
+    private double _wall_preview_label_y;
+    private string _wall_preview_length_label = string.Empty;
+    private string _wall_preview_angle_label = string.Empty;
+    private bool _is_wall_preview_valid;
+    private string _wall_placement_hint = string.Empty;
+    private bool _has_wall_start;
+    private double _wall_start_marker_x;
+    private double _wall_start_marker_y;
+    private bool _is_placing_wall;
+    private (double X, double Z)? _wall_direction;
+    private readonly List<PlanWallPoint> _wall_chain_points = [];
+    private readonly List<(PlanWallPoint Start, PlanWallPoint End)> _wall_chain_segments = [];
+    private bool _is_creating_room_from_walls;
+    private SpaceShapeKind? _space_draft_shape;
+    private bool _has_space_draft;
+    private Point _space_draft_start;
+    private Point _space_draft_current;
+    private readonly List<Point> _space_draft_points = [];
+    private Geometry _space_draft_geometry = Geometry.Empty;
+    private bool _is_space_draft_valid;
+    private string _space_draft_label = string.Empty;
+    private double _space_draft_label_x;
+    private double _space_draft_label_y;
+    private string _space_draft_hint = string.Empty;
     private double _plan_canvas_width = 600;
     private double _plan_canvas_height = 400;
     private double _plan_grid_step_centimeters = 50;
@@ -121,14 +185,25 @@ public sealed class MainViewModel : ObservableObject
             breadcrumb => SelectSpaceByIdInternalAsync(breadcrumb.Id, preserve_item: false),
             on_error: HandleCommandError));
         OpenPlanSpaceCommand = Register(new AsyncRelayCommand<PlanSpaceViewModel>(
-            plan_space => SelectSpaceByIdInternalAsync(plan_space.Id, preserve_item: false),
+            FocusPlanSpaceAsync,
             on_error: HandleCommandError));
         ToggleThemeCommand = Register(new AsyncRelayCommand(ToggleThemeAsync, on_error: HandleCommandError));
         OpenPreferencesCommand = Register(new AsyncRelayCommand(OpenPreferencesAsync, on_error: HandleCommandError));
+        OpenLoansCommand = Register(new AsyncRelayCommand(OpenLoansAsync, on_error: HandleCommandError));
+        OpenNotificationsCommand = Register(new AsyncRelayCommand(
+            OpenNotificationsAsync,
+            on_error: HandleCommandError));
+        OpenScene3DCommand = Register(new AsyncRelayCommand(ShowScene3DAsync, on_error: HandleCommandError));
+        ShowPlan2DCommand = Register(new RelayCommand(ShowPlan2D));
         ChangePasswordCommand = Register(new RelayCommand(ChangePassword));
-        ZoomInCommand = Register(new RelayCommand(() => PlanZoom += 0.15));
-        ZoomOutCommand = Register(new RelayCommand(() => PlanZoom -= 0.15));
-        ResetZoomCommand = Register(new RelayCommand(() => PlanZoom = 1.0));
+        ZoomInCommand = Register(new RelayCommand(() => PlanZoom *= 1.15));
+        ZoomOutCommand = Register(new RelayCommand(() => PlanZoom /= 1.15));
+        RotatePlanLeftCommand = Register(new RelayCommand(
+            () => RotatePlan(-plan_rotation_step_degrees)));
+        RotatePlanRightCommand = Register(new RelayCommand(
+            () => RotatePlan(plan_rotation_step_degrees)));
+        ResetZoomCommand = Register(new RelayCommand(ResetPlanView));
+        ActivatePlanToolCommand = Register(new RelayCommand<string>(ActivatePlanTool));
         UndoPlanCommand = Register(new AsyncRelayCommand(
             UndoPlanAsync,
             () => _plan_history.CanUndo,
@@ -149,9 +224,18 @@ public sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<PlanGridLine> PlanMajorGridLines { get; } = [];
 
+    /// <summary>Paredes del espacio visto, ya convertidas a píxeles del plano.</summary>
+    public ObservableCollection<PlanWallLine> PlanWalls { get; } = [];
+
+    /// <summary>Hojas de las puertas del espacio visto en el plano 2D.</summary>
+    public ObservableCollection<PlanDoorLeaf> PlanDoors { get; } = [];
+
     public ObservableCollection<SearchResultDto> SearchResults { get; } = [];
 
     public ObservableCollection<SpaceLotRowViewModel> SpaceLots { get; } = [];
+
+    /// <summary>Contenido plano del espacio seleccionado en el plano o en 3D.</summary>
+    public ObservableCollection<SpaceContentRowViewModel> ContentRows { get; } = [];
 
     public ObservableCollection<CategoryDto> Categories { get; } = [];
 
@@ -201,6 +285,15 @@ public sealed class MainViewModel : ObservableObject
 
     public AsyncRelayCommand OpenPreferencesCommand { get; }
 
+    public AsyncRelayCommand OpenLoansCommand { get; }
+
+    public AsyncRelayCommand OpenNotificationsCommand { get; }
+
+    public AsyncRelayCommand OpenScene3DCommand { get; }
+
+    /// <summary>Vuelve al plano 2D desde la vista 3D del área central.</summary>
+    public RelayCommand ShowPlan2DCommand { get; }
+
     public RelayCommand ChangePasswordCommand { get; }
 
     public RelayCommand ZoomInCommand { get; }
@@ -208,6 +301,15 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ZoomOutCommand { get; }
 
     public RelayCommand ResetZoomCommand { get; }
+
+    /// <summary>Gira todo el plano 2D en pasos de 15°.</summary>
+    public RelayCommand RotatePlanLeftCommand { get; }
+
+    /// <summary>Gira todo el plano 2D en pasos de 15° en el otro sentido.</summary>
+    public RelayCommand RotatePlanRightCommand { get; }
+
+    /// <summary>Selección de la herramienta activa en la paleta del plano 2D.</summary>
+    public RelayCommand<string> ActivatePlanToolCommand { get; }
 
     /// <summary>Deshace el último cambio de diseño del plano.</summary>
     public AsyncRelayCommand UndoPlanCommand { get; }
@@ -242,16 +344,12 @@ public sealed class MainViewModel : ObservableObject
                 return;
             }
 
-            if (_selected_plan_space is not null)
+            if (value is null && _selected_plan_space is not null)
             {
                 _selected_plan_space.IsSelected = false;
             }
 
             _selected_plan_space = value;
-            if (_selected_plan_space is not null)
-            {
-                _selected_plan_space.IsSelected = true;
-            }
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedPlanSpace));
@@ -298,6 +396,23 @@ public sealed class MainViewModel : ObservableObject
             }
         }
     }
+
+    public SpaceContentRowViewModel? SelectedContentRow
+    {
+        get => _selected_content_row;
+        private set => SetProperty(ref _selected_content_row, value);
+    }
+
+    public string ContentTableTitle => string.IsNullOrWhiteSpace(_content_space_name)
+        ? "CONTENIDO"
+        : $"CONTENIDO DE «{_content_space_name}»";
+
+    public string ContentTableSummary => $"{ContentRows.Count} elemento(s)";
+
+    public bool HasContentRows => ContentRows.Count > 0;
+
+    public string ContentTableEmptyMessage =>
+        "Este espacio no tiene elementos. Arrastra un artículo aquí para moverlo.";
 
     public SpaceOption? MoveTargetSpace
     {
@@ -380,6 +495,26 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _status_message, value);
     }
 
+    /// <summary>Cantidad de avisos sin leer que muestra la campana.</summary>
+    public int UnreadNotificationCount
+    {
+        get => _unread_notification_count;
+        private set
+        {
+            if (SetProperty(ref _unread_notification_count, value))
+            {
+                OnPropertyChanged(nameof(HasUnreadNotifications));
+                OnPropertyChanged(nameof(NotificationBadgeText));
+            }
+        }
+    }
+
+    public bool HasUnreadNotifications => UnreadNotificationCount > 0;
+
+    public string NotificationBadgeText => UnreadNotificationCount > 99
+        ? "99+"
+        : UnreadNotificationCount.ToString(CultureInfo.CurrentCulture);
+
     public string SpaceFilterText
     {
         get => _space_filter_text;
@@ -398,7 +533,10 @@ public sealed class MainViewModel : ObservableObject
         get => _plan_zoom;
         set
         {
-            var clamped_value = Math.Clamp(value, 0.25, 3.0);
+            var clamped_value = Math.Clamp(
+                value,
+                PlanViewportCalculator.minimum_zoom,
+                PlanViewportCalculator.maximum_zoom);
             if (!SetProperty(ref _plan_zoom, clamped_value))
             {
                 return;
@@ -410,6 +548,293 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public string PlanZoomLabel => $"{Math.Round(PlanZoom * 100)} %";
+
+    /// <summary>
+    /// Giro de toda la vista del plano en grados. No altera la orientación de
+    /// los espacios guardados: solo cambia cómo se muestra el conjunto.
+    /// </summary>
+    public double PlanRotation
+    {
+        get => _plan_rotation;
+        private set
+        {
+            if (!SetProperty(ref _plan_rotation, NormalizePlanRotation(value)))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(PlanRotationLabel));
+        }
+    }
+
+    public string PlanRotationLabel => $"{Math.Round(PlanRotation)}°";
+
+    /// <summary>
+    /// Origen en píxeles del contenido del plano. Crece con la rotación para
+    /// que ninguna figura girada quede recortada en los bordes.
+    /// </summary>
+    public double PlanOriginX => _plan_origin_x;
+
+    public double PlanOriginY => _plan_origin_y;
+
+    public PlanToolKind ActivePlanTool
+    {
+        get => _active_plan_tool;
+        set
+        {
+            if (!SetProperty(ref _active_plan_tool, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(IsSelectToolActive));
+            OnPropertyChanged(nameof(IsRectangleToolActive));
+            OnPropertyChanged(nameof(IsEllipseToolActive));
+            OnPropertyChanged(nameof(IsPolygonToolActive));
+            OnPropertyChanged(nameof(IsDoorToolActive));
+            OnPropertyChanged(nameof(IsWallToolActive));
+            OnPropertyChanged(nameof(PlanToolHint));
+            UpdateDoorToolMode(value);
+            UpdateWallToolMode(value);
+            UpdateSpaceToolMode(value);
+        }
+    }
+
+    public bool IsSelectToolActive => ActivePlanTool == PlanToolKind.Select;
+
+    public bool IsRectangleToolActive => ActivePlanTool == PlanToolKind.Rectangle;
+
+    public bool IsEllipseToolActive => ActivePlanTool == PlanToolKind.Ellipse;
+
+    public bool IsPolygonToolActive => ActivePlanTool == PlanToolKind.Polygon;
+
+    public bool IsDoorToolActive => ActivePlanTool == PlanToolKind.Door;
+
+    public bool IsWallToolActive => ActivePlanTool == PlanToolKind.Wall;
+
+    public string PlanToolHint => !string.IsNullOrEmpty(_space_draft_hint)
+        ? _space_draft_hint
+        : ActivePlanTool switch
+        {
+            PlanToolKind.Rectangle => "Arrastra en el plano para definir el tamaño del rectángulo.",
+            PlanToolKind.Ellipse => "Arrastra en el plano para definir el tamaño del óvalo.",
+            PlanToolKind.Polygon => "Haz clic para agregar vértices del polígono; doble clic o clic en el primero para cerrar.",
+            PlanToolKind.Door => "Haz clic en el borde para colocar una puerta o sobre una puerta existente para quitarla. Las zonas rojas no son válidas; Ctrl+Z deshace.",
+            PlanToolKind.Wall => "Haz clic en el inicio y luego en el final; el dibujo continúa desde el último extremo. Los extremos y paredes cercanas se unen solos; Esc o Seleccionar cancela.",
+            _ => "Selecciona y arrastra. WASD desplaza, Q/E gira la vista y F encuadra.",
+        };
+
+    /// <summary>Indica si hay una línea de vista previa de puerta visible.</summary>
+    public bool HasDoorPreview
+    {
+        get => _has_door_preview;
+        private set => SetProperty(ref _has_door_preview, value);
+    }
+
+    public double DoorPreviewX1
+    {
+        get => _door_preview_x1;
+        private set => SetProperty(ref _door_preview_x1, value);
+    }
+
+    public double DoorPreviewY1
+    {
+        get => _door_preview_y1;
+        private set => SetProperty(ref _door_preview_y1, value);
+    }
+
+    public double DoorPreviewX2
+    {
+        get => _door_preview_x2;
+        private set => SetProperty(ref _door_preview_x2, value);
+    }
+
+    public double DoorPreviewY2
+    {
+        get => _door_preview_y2;
+        private set => SetProperty(ref _door_preview_y2, value);
+    }
+
+    /// <summary>Color de la vista previa: verde en el borde válido, rojo si no.</summary>
+    public bool IsDoorPreviewValid
+    {
+        get => _is_door_preview_valid;
+        private set => SetProperty(ref _is_door_preview_valid, value);
+    }
+
+    /// <summary>Indica que la vista previa apunta a una puerta que se eliminará.</summary>
+    public bool IsDoorPreviewRemoval
+    {
+        get => _is_door_preview_removal;
+        private set => SetProperty(ref _is_door_preview_removal, value);
+    }
+
+    /// <summary>Mensaje que explica dónde se puede colocar la puerta.</summary>
+    public string DoorPlacementHint
+    {
+        get => _door_placement_hint;
+        private set => SetProperty(ref _door_placement_hint, value);
+    }
+
+    /// <summary>
+    /// Indica si el espacio visto tiene un borde visible que se debe marcar
+    /// como zona no válida por dentro.
+    /// </summary>
+    public bool HasDoorInvalidArea
+    {
+        get => _has_door_invalid_area;
+        private set => SetProperty(ref _has_door_invalid_area, value);
+    }
+
+    public Geometry DoorInvalidAreaGeometry
+    {
+        get => _door_invalid_area_geometry;
+        private set => SetProperty(ref _door_invalid_area_geometry, value);
+    }
+
+    /// <summary>Indica si hay una línea de vista previa de pared visible.</summary>
+    public bool HasWallPreview
+    {
+        get => _has_wall_preview;
+        private set => SetProperty(ref _has_wall_preview, value);
+    }
+
+    public double WallPreviewX1
+    {
+        get => _wall_preview_x1;
+        private set => SetProperty(ref _wall_preview_x1, value);
+    }
+
+    public double WallPreviewY1
+    {
+        get => _wall_preview_y1;
+        private set => SetProperty(ref _wall_preview_y1, value);
+    }
+
+    public double WallPreviewX2
+    {
+        get => _wall_preview_x2;
+        private set => SetProperty(ref _wall_preview_x2, value);
+    }
+
+    public double WallPreviewY2
+    {
+        get => _wall_preview_y2;
+        private set => SetProperty(ref _wall_preview_y2, value);
+    }
+
+    public double WallPreviewThickness
+    {
+        get => _wall_preview_thickness;
+        private set => SetProperty(ref _wall_preview_thickness, value);
+    }
+
+    public double WallPreviewLabelX
+    {
+        get => _wall_preview_label_x;
+        private set => SetProperty(ref _wall_preview_label_x, value);
+    }
+
+    public double WallPreviewLabelY
+    {
+        get => _wall_preview_label_y;
+        private set => SetProperty(ref _wall_preview_label_y, value);
+    }
+
+    public string WallPreviewLengthLabel
+    {
+        get => _wall_preview_length_label;
+        private set => SetProperty(ref _wall_preview_length_label, value);
+    }
+
+    public string WallPreviewAngleLabel
+    {
+        get => _wall_preview_angle_label;
+        private set => SetProperty(ref _wall_preview_angle_label, value);
+    }
+
+    /// <summary>Color de la vista previa: verde si la pared es válida, rojo si no.</summary>
+    public bool IsWallPreviewValid
+    {
+        get => _is_wall_preview_valid;
+        private set => SetProperty(ref _is_wall_preview_valid, value);
+    }
+
+    /// <summary>Mensaje que explica cómo completar o corregir la pared.</summary>
+    public string WallPlacementHint
+    {
+        get => _wall_placement_hint;
+        private set => SetProperty(ref _wall_placement_hint, value);
+    }
+
+    /// <summary>Indica que el primer clic ya fijó el inicio de la pared.</summary>
+    public bool HasWallStart
+    {
+        get => _has_wall_start;
+        private set => SetProperty(ref _has_wall_start, value);
+    }
+
+    public double WallStartMarkerX
+    {
+        get => _wall_start_marker_x;
+        private set => SetProperty(ref _wall_start_marker_x, value);
+    }
+
+    public double WallStartMarkerY
+    {
+        get => _wall_start_marker_y;
+        private set => SetProperty(ref _wall_start_marker_y, value);
+    }
+
+    /// <summary>Indica que hay un espacio en borrador sobre el plano.</summary>
+    public bool HasSpaceDraft
+    {
+        get => _has_space_draft;
+        private set => SetProperty(ref _has_space_draft, value);
+    }
+
+    /// <summary>Figura de vista previa del espacio que se está dibujando.</summary>
+    public Geometry SpaceDraftGeometry
+    {
+        get => _space_draft_geometry;
+        private set => SetProperty(ref _space_draft_geometry, value);
+    }
+
+    public bool IsSpaceDraftValid
+    {
+        get => _is_space_draft_valid;
+        private set => SetProperty(ref _is_space_draft_valid, value);
+    }
+
+    public string SpaceDraftLabel
+    {
+        get => _space_draft_label;
+        private set => SetProperty(ref _space_draft_label, value);
+    }
+
+    public double SpaceDraftLabelX
+    {
+        get => _space_draft_label_x;
+        private set => SetProperty(ref _space_draft_label_x, value);
+    }
+
+    public double SpaceDraftLabelY
+    {
+        get => _space_draft_label_y;
+        private set => SetProperty(ref _space_draft_label_y, value);
+    }
+
+    public string SpaceDraftHint
+    {
+        get => _space_draft_hint;
+        private set
+        {
+            if (SetProperty(ref _space_draft_hint, value))
+            {
+                OnPropertyChanged(nameof(PlanToolHint));
+            }
+        }
+    }
 
     /// <summary>Píxeles por centímetro con el zoom actual.</summary>
     public double PlanPixelScale => PlanScale;
@@ -496,7 +921,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string PlanEmptyMessage =>
         SelectedSpace is null
-            ? "Selecciona un espacio en el árbol para ver su plano."
+            ? "Selecciona un espacio para ver su plano."
             : "Este espacio no tiene subespacios. Usa «＋ Espacio» para agregar uno.";
 
     public string PlanLevelLabel =>
@@ -505,14 +930,50 @@ public sealed class MainViewModel : ObservableObject
     public bool HasPlanLevel => SelectedSpace is not null;
 
     /// <summary>
+    /// El área central muestra el plano 2D o la vista 3D del mismo nivel.
+    /// </summary>
+    public bool IsScene3DMode
+    {
+        get => _is_scene_3d_mode;
+        private set
+        {
+            if (!SetProperty(ref _is_scene_3d_mode, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(IsPlan2DMode));
+            OnPropertyChanged(nameof(PlanAreaTitle));
+        }
+    }
+
+    public bool IsPlan2DMode => !IsScene3DMode;
+
+    public string PlanAreaTitle => IsScene3DMode ? "VISTA 3D" : "PLANO 2D";
+
+    public IReadOnlyList<SpaceLayoutItemDto> Scene3DLayout => _scene_3d_layout;
+
+    public Guid? Scene3DViewedSpaceId => _scene_3d_viewed_space_id;
+
+    public Guid? Scene3DHighlightSpaceId => _scene_3d_highlight_space_id;
+
+    public IReadOnlyDictionary<Guid, int> Scene3DItemCounts => _scene_3d_item_counts;
+
+    /// <summary>
+    /// Cambia cada vez que la escena debe reconstruirse; la ventana principal
+    /// escucha este valor para recargar el <c>Scene3DView</c>.
+    /// </summary>
+    public int Scene3DRevision => _scene_3d_revision;
+
+    /// <summary>
     /// Contorno del espacio padre que se está explorando. Se dibuja como fondo
     /// del plano para ver su forma y tamaño reales.
     /// </summary>
-    public bool HasPlanContainer => SelectedSpace is not null;
+    public bool HasPlanContainer => false;
 
-    public double PlanContainerLeft => PlanLayoutCalculator.margin;
+    public double PlanContainerLeft => _plan_origin_x;
 
-    public double PlanContainerTop => PlanLayoutCalculator.margin;
+    public double PlanContainerTop => _plan_origin_y;
 
     public double PlanContainerLabelLeft => PlanContainerLeft;
 
@@ -567,6 +1028,7 @@ public sealed class MainViewModel : ObservableObject
             await LoadCategoriesAsync(cancellation_token);
             await LoadPreferencesAsync(cancellation_token);
             await RefreshTreeAsync(cancellation_token);
+            await RefreshUnreadNotificationsAsync(cancellation_token);
 
             if (SpaceTree.Count > 0)
             {
@@ -600,6 +1062,7 @@ public sealed class MainViewModel : ObservableObject
 
             await LoadCategoriesAsync();
             await RefreshTreeAsync();
+            await RefreshUnreadNotificationsAsync();
 
             if (current_space_id is Guid space_id && _space_index.ContainsKey(space_id))
             {
@@ -783,6 +1246,125 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    private async Task OpenLoansAsync()
+    {
+        if (!_dialog_service.ShowLoans())
+        {
+            return;
+        }
+
+        await RefreshAsync();
+        StatusMessage = "Préstamos actualizados.";
+    }
+
+    private async Task OpenNotificationsAsync()
+    {
+        var changed = _dialog_service.ShowNotifications();
+        await RefreshUnreadNotificationsAsync();
+
+        if (changed)
+        {
+            StatusMessage = "Notificaciones actualizadas.";
+        }
+    }
+
+    /// <summary>
+    /// Muestra la vista 3D del espacio actual en el área central con el diseño
+    /// completo del nivel. Si el layout no está disponible se arma uno mínimo
+    /// con el espacio y sus hijos directos, para no dejar la escena vacía.
+    /// </summary>
+    private async Task ShowScene3DAsync()
+    {
+        if (SelectedSpace is not { } space)
+        {
+            return;
+        }
+
+        await RefreshScene3DAsync(space, CancellationToken.None);
+        if (SelectedSpace?.Id != space.Id)
+        {
+            return;
+        }
+
+        IsScene3DMode = true;
+    }
+
+    private void ShowPlan2D() => IsScene3DMode = false;
+
+    /// <summary>
+    /// Recalcula la escena desde el layout vigente y los conteos de artículos.
+    /// Se usa al abrir la vista 3D y al navegar a otro espacio mientras está
+    /// visible.
+    /// </summary>
+    private async Task RefreshScene3DAsync(
+        SpaceDto space,
+        CancellationToken cancellation_token)
+    {
+        var layout = _plan_view_space_id == space.Id
+            && _plan_layout.Any(item => item.Id == space.Id)
+                ? _plan_layout
+                : Scene3DSceneBuilder.BuildFallbackLayout(space, _plan_child_spaces);
+        var item_counts = await LoadItemCountsAsync(layout, cancellation_token);
+
+        // Si el usuario navegó mientras se consultaban los conteos, la escena
+        // del espacio anterior ya no corresponde.
+        if (SelectedSpace?.Id != space.Id)
+        {
+            return;
+        }
+
+        _scene_3d_layout = layout;
+        _scene_3d_viewed_space_id = space.Id;
+        _scene_3d_highlight_space_id = _search_highlight_space_id;
+        _scene_3d_item_counts = item_counts;
+        _scene_3d_revision++;
+
+        OnPropertyChanged(nameof(Scene3DLayout));
+        OnPropertyChanged(nameof(Scene3DViewedSpaceId));
+        OnPropertyChanged(nameof(Scene3DHighlightSpaceId));
+        OnPropertyChanged(nameof(Scene3DItemCounts));
+        OnPropertyChanged(nameof(Scene3DRevision));
+    }
+
+    /// <summary>
+    /// Cuenta los artículos de todos los espacios del nivel en una sola
+    /// consulta. Un fallo deja la escena sin marcadores, pero visible.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, int>> LoadItemCountsAsync(
+        IReadOnlyList<SpaceLayoutItemDto> layout,
+        CancellationToken cancellation_token)
+    {
+        var space_ids = layout
+            .Select(item => item.Id)
+            .Distinct()
+            .ToList();
+        if (space_ids.Count == 0)
+        {
+            return new Dictionary<Guid, int>();
+        }
+
+        var result = await _inventory_service.GetSpaceItemCountsAsync(space_ids, cancellation_token);
+        return result.IsSuccess
+            ? result.Value!.ToDictionary(item => item.SpaceId, item => item.ItemCount)
+            : new Dictionary<Guid, int>();
+    }
+
+    /// <summary>
+    /// Actualiza el contador de la campana. Un fallo no interrumpe la pantalla
+    /// principal: el aviso se reintenta en la próxima actualización.
+    /// </summary>
+    private async Task RefreshUnreadNotificationsAsync(CancellationToken cancellation_token = default)
+    {
+        var result = await _inventory_service.GetNotificationsAsync(
+            only_unread: true,
+            cancellation_token);
+
+        if (result.IsSuccess)
+        {
+            UnreadNotificationCount = result.Value!.Count;
+        }
+    }
+
     private async Task<bool> LoadPreferencesAsync(CancellationToken cancellation_token = default)
     {
         var result = await _inventory_service.GetPreferencesAsync(cancellation_token);
@@ -918,7 +1500,8 @@ public sealed class MainViewModel : ObservableObject
         Guid space_id,
         bool preserve_item,
         CancellationToken cancellation_token = default,
-        Guid? search_highlight_space_id = null)
+        Guid? search_highlight_space_id = null,
+        bool preserve_plan_history = false)
     {
         var result = await _inventory_service.GetSpaceContentsAsync(space_id, cancellation_token);
         if (result.IsFailure)
@@ -932,6 +1515,8 @@ public sealed class MainViewModel : ObservableObject
         SelectTreeNode(space_id);
 
         var layout_result = await _inventory_service.GetSpaceLayoutAsync(space_id, cancellation_token);
+        _plan_layout = layout_result.IsSuccess ? layout_result.Value! : [];
+        _plan_view_space_id = space_id;
         var nested_spaces = BuildNestedSpaces(contents, layout_result);
 
         SpaceLots.Clear();
@@ -944,7 +1529,17 @@ public sealed class MainViewModel : ObservableObject
 
         SelectedSpaceLot = SpaceLots.FirstOrDefault();
         BuildBreadcrumbs(contents.Space);
-        BuildPlan(contents.ChildSpaces, nested_spaces, search_highlight_space_id);
+        BuildPlan(
+            contents.ChildSpaces,
+            nested_spaces,
+            search_highlight_space_id,
+            clear_history: !preserve_plan_history);
+        await RefreshContentRowsAsync(null, cancellation_token);
+
+        if (IsScene3DMode)
+        {
+            await RefreshScene3DAsync(contents.Space, cancellation_token);
+        }
 
         if (!preserve_item)
         {
@@ -1013,17 +1608,28 @@ public sealed class MainViewModel : ObservableObject
     private void BuildPlan(
         IReadOnlyList<SpaceDto> child_spaces,
         IReadOnlyList<NestedPlanSpace>? nested_spaces = null,
-        Guid? search_highlight_space_id = null)
+        Guid? search_highlight_space_id = null,
+        bool clear_history = true)
     {
+        _plan_child_spaces = child_spaces;
         SelectedPlanSpace = null;
+        _focused_plan_space_id = null;
         _search_highlight_space_id = search_highlight_space_id;
-        _plan_history.Clear();
-        RaisePlanHistoryChanged();
+        if (clear_history)
+        {
+            _plan_history.Clear();
+            RaisePlanHistoryChanged();
+        }
+
         PlanSpaces.Clear();
 
+        var layout_by_id = _plan_layout.ToDictionary(item => item.Id);
         foreach (var geometry in PlanSpaceLayoutBuilder.Build(child_spaces))
         {
-            AddPlanSpace(new PlanSpaceViewModel(geometry), search_highlight_space_id);
+            var with_walls = layout_by_id.TryGetValue(geometry.Id, out var layout_item)
+                ? geometry with { Walls = layout_item.Walls }
+                : geometry;
+            AddPlanSpace(new PlanSpaceViewModel(with_walls), search_highlight_space_id);
         }
 
         if (nested_spaces is not null)
@@ -1041,14 +1647,73 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
-        UpdatePlanCanvasSize();
-        RaisePlanContainerChanged();
+        // Se recalcula el origen y el lienzo con los espacios ya cargados para
+        // que la rotación no quede recortada al abrir el nivel.
+        ApplyPlanScale();
+    }
+
+    private Task FocusPlanSpaceAsync(PlanSpaceViewModel? plan_space)
+    {
+        if (plan_space is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        // Si se hace doble clic en un espacio anidado (un mueble o un estante),
+        // el enfoque pasa a la habitación que lo contiene para poder seguir
+        // editando su contenido sin salir del nivel.
+        var focus_space = plan_space;
+        var visited = new HashSet<Guid>();
+        while (focus_space.IsNested
+            && visited.Add(focus_space.Id)
+            && focus_space.ParentId is Guid parent_id
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent)
+        {
+            focus_space = parent;
+        }
+
+        _focused_plan_space_id = focus_space.Id;
+        foreach (var candidate in PlanSpaces)
+        {
+            var is_descendant = candidate.IsNested
+                && HasAncestor(candidate, [_focused_plan_space_id.Value]);
+            candidate.IsEditEnabled = candidate.Id == _focused_plan_space_id || is_descendant;
+            candidate.IsNestedEditEnabled = is_descendant;
+        }
+
+        PlanZoom = Math.Max(PlanZoom, 1.5);
+        SelectPlanSpace(focus_space);
+        StatusMessage =
+            $"Enfoque en «{focus_space.Name}». Doble clic en otro espacio para cambiar de enfoque.";
+        return Task.CompletedTask;
+    }
+
+    private void ResetPlanView()
+    {
+        _focused_plan_space_id = null;
+        foreach (var candidate in PlanSpaces)
+        {
+            candidate.IsEditEnabled = true;
+            candidate.IsNestedEditEnabled = false;
+        }
+
+        PlanZoom = 1.0;
+        PlanRotation = 0;
+    }
+
+    private void RotatePlan(double delta_degrees) => PlanRotation += delta_degrees;
+
+    private static double NormalizePlanRotation(double degrees)
+    {
+        var normalized = degrees % 360;
+        return normalized < 0 ? normalized + 360 : normalized;
     }
 
     private void AddPlanSpace(PlanSpaceViewModel plan_space, Guid? search_highlight_space_id)
     {
-        plan_space.ApplyScale(PlanScale);
+        plan_space.ApplyScale(PlanScale, _plan_origin_x, _plan_origin_y);
         plan_space.IsSearchResult = plan_space.Id == search_highlight_space_id;
+        plan_space.IsDoorPlacementInvalid = ActivePlanTool == PlanToolKind.Door && !plan_space.IsNested;
         PlanSpaces.Add(plan_space);
     }
 
@@ -1065,7 +1730,11 @@ public sealed class MainViewModel : ObservableObject
             space.RotationYDegrees,
             0,
             space.ShapeKind,
-            space.ShapePoints);
+            space.ShapePoints,
+            space.ParentId)
+        {
+            Walls = space.Walls
+        };
 
     /// <summary>
     /// Calcula la posición de cada descendiente respecto del espacio que se
@@ -1135,18 +1804,498 @@ public sealed class MainViewModel : ObservableObject
     /// Marca un subespacio del plano como seleccionado (o quita la selección si
     /// recibe <c>null</c>) para resaltarlo sin cambiar de nivel.
     /// </summary>
-    public void SelectPlanSpace(PlanSpaceViewModel? plan_space)
+    public void SelectPlanSpace(PlanSpaceViewModel? plan_space, bool additive = false)
     {
         SelectedPlanSpace = plan_space;
 
         if (plan_space is null)
         {
+            foreach (var candidate in PlanSpaces)
+            {
+                candidate.IsSelected = false;
+            }
+
             StatusMessage = "Ningún espacio seleccionado.";
             return;
         }
 
+        if (!additive)
+        {
+            foreach (var candidate in PlanSpaces)
+            {
+                candidate.IsSelected = false;
+            }
+        }
+
+        plan_space.IsSelected = additive ? !plan_space.IsSelected : true;
         StatusMessage =
-            $"«{plan_space.Name}» seleccionado · {DisplayText.ForQuantity(plan_space.PositionX)} × {DisplayText.ForQuantity(plan_space.PositionZ)} cm · arrastra para mover.";
+            $"{PlanSpaces.Count(candidate => candidate.IsSelected)} espacio(s) seleccionado(s) · "
+            + $"{DisplayText.ForQuantity(plan_space.PositionX)} × {DisplayText.ForQuantity(plan_space.PositionZ)} cm · "
+            + "Ctrl + clic para seleccionar varios.";
+    }
+
+    public void ActivateSelectedPlanSpace(PlanSpaceViewModel plan_space)
+    {
+        ArgumentNullException.ThrowIfNull(plan_space);
+        SelectedPlanSpace = plan_space;
+    }
+
+    public void SelectPlanSpacesInRect(Rect selection_rect, bool additive = false)
+    {
+        if (!additive)
+        {
+            foreach (var candidate in PlanSpaces)
+            {
+                candidate.IsSelected = false;
+            }
+        }
+
+        foreach (var candidate in PlanSpaces.Where(plan_space => plan_space.IsInteractive))
+        {
+            var candidate_rect = new Rect(
+                candidate.Left,
+                candidate.Top,
+                candidate.Width,
+                candidate.Height);
+            if (selection_rect.IntersectsWith(candidate_rect))
+            {
+                candidate.IsSelected = true;
+            }
+        }
+
+        SelectedPlanSpace = PlanSpaces.LastOrDefault(candidate => candidate.IsSelected);
+        StatusMessage = $"{PlanSpaces.Count(candidate => candidate.IsSelected)} espacio(s) seleccionado(s).";
+    }
+
+    /// <summary>
+    /// Vuelve a armar la tabla plana con los elementos del espacio indicado.
+    /// Sin id usa la selección del plano y, si tampoco hay, el espacio visto.
+    /// </summary>
+    public async Task RefreshContentRowsAsync(
+        Guid? space_id = null,
+        CancellationToken cancellation_token = default)
+    {
+        var target_id = space_id ?? SelectedPlanSpace?.Id ?? SelectedSpace?.Id;
+        if (target_id is not Guid resolved_id)
+        {
+            ClearContentRows();
+            return;
+        }
+
+        SpaceDto target_space;
+        IReadOnlyList<SpaceDto> child_spaces;
+        IReadOnlyList<SpaceStockLotDto> lots;
+
+        if (resolved_id == SelectedSpace?.Id && SelectedSpace is { } viewed_space)
+        {
+            // El espacio visto ya está cargado: se reutilizan sus datos para no
+            // repetir la consulta cada vez que se quita la selección.
+            target_space = viewed_space;
+            child_spaces = _plan_child_spaces;
+            lots = SpaceLots
+                .Select(lot => new SpaceStockLotDto(
+                    lot.LotId,
+                    lot.ItemId,
+                    lot.ItemName,
+                    lot.Quantity,
+                    lot.Unit,
+                    lot.ExpiryDate,
+                    lot.Status))
+                .ToList();
+        }
+        else
+        {
+            var result = await _inventory_service.GetSpaceContentsAsync(resolved_id, cancellation_token);
+            if (result.IsFailure)
+            {
+                StatusMessage = result.Error!.Message;
+                ClearContentRows();
+                return;
+            }
+
+            target_space = result.Value!.Space;
+            child_spaces = result.Value.ChildSpaces;
+            lots = result.Value.StockLots;
+        }
+
+        // La ubicación debe ser la ruta completa del espacio, no solo las migas
+        // visibles, para que un mueble seleccionado muestre también su habitación.
+        var location = BuildLocationPathForSpaceId(target_space.Id);
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            location = target_space.Name;
+        }
+
+        var rows = child_spaces
+            .OrderBy(child => child.Name)
+            .Select(child =>
+            {
+                var child_location = BuildLocationPathForSpaceId(child.Id);
+                return SpaceContentRowViewModel.ForSpace(
+                    child,
+                    target_space.Name,
+                    string.IsNullOrWhiteSpace(child_location) ? child.Name : child_location);
+            })
+            .Concat(lots
+                .GroupBy(lot => lot.ItemId)
+                .OrderBy(group => group.First().ItemName)
+                .Select(group => SpaceContentRowViewModel.ForItem(
+                    group.Key,
+                    group.First().ItemName,
+                    group.ToList(),
+                    target_space.Name,
+                    location,
+                    Today)))
+            .ToList();
+
+        _content_space_id = target_space.Id;
+        _content_space_name = target_space.Name;
+        SelectedContentRow = null;
+        ContentRows.Clear();
+        foreach (var row in rows)
+        {
+            ContentRows.Add(row);
+        }
+
+        OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentTableSummary));
+        OnPropertyChanged(nameof(HasContentRows));
+    }
+
+    /// <summary>Actualiza la tabla según el subespacio seleccionado en el plano.</summary>
+    public Task RefreshPlanSelectionContentsAsync(CancellationToken cancellation_token = default) =>
+        RefreshContentRowsAsync(SelectedPlanSpace?.Id, cancellation_token);
+
+    /// <summary>
+    /// Aplica una selección hecha en la vista 3D sin cambiar de nivel: resalta
+    /// el subespacio equivalente del plano y actualiza la tabla inferior.
+    /// </summary>
+    public async Task SelectSharedSpaceAsync(
+        Guid? space_id,
+        CancellationToken cancellation_token = default)
+    {
+        if (space_id is Guid shared_id
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == shared_id) is { } plan_space)
+        {
+            SelectPlanSpace(plan_space);
+        }
+        else if (space_id is null)
+        {
+            SelectPlanSpace(null);
+        }
+        else
+        {
+            SelectedPlanSpace = null;
+            foreach (var candidate in PlanSpaces)
+            {
+                candidate.IsSelected = false;
+            }
+        }
+
+        await RefreshContentRowsAsync(space_id, cancellation_token);
+    }
+
+    /// <summary>
+    /// Selecciona una fila de la tabla. Las filas de artículo abren su detalle;
+    /// las de subespacio lo resaltan en el plano y muestran su contenido.
+    /// </summary>
+    public async Task SelectContentRowAsync(
+        SpaceContentRowViewModel? row,
+        CancellationToken cancellation_token = default)
+    {
+        SelectedContentRow = row;
+        if (row is null)
+        {
+            return;
+        }
+
+        if (row.ItemId is Guid item_id)
+        {
+            await LoadItemDetailAsync(item_id, string.Empty);
+            StatusMessage = $"{row.Name} · {row.LocationLabel}.";
+            return;
+        }
+
+        if (row.SpaceId is Guid space_id)
+        {
+            if (PlanSpaces.FirstOrDefault(candidate => candidate.Id == space_id) is { } plan_space)
+            {
+                SelectPlanSpace(plan_space);
+            }
+
+            await RefreshContentRowsAsync(space_id, cancellation_token);
+        }
+    }
+
+    private void ClearContentRows()
+    {
+        _content_space_id = null;
+        _content_space_name = string.Empty;
+        SelectedContentRow = null;
+        ContentRows.Clear();
+        OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentTableSummary));
+        OnPropertyChanged(nameof(HasContentRows));
+    }
+
+    public void MovePlanSpaceGroup(
+        PlanSpaceViewModel moving_space,
+        decimal position_x_centimeters,
+        decimal position_z_centimeters)
+    {
+        ArgumentNullException.ThrowIfNull(moving_space);
+
+        var delta_x = position_x_centimeters - moving_space.PositionX;
+        var delta_z = position_z_centimeters - moving_space.PositionZ;
+        var selected_spaces = PlanSpaces
+            .Where(candidate => candidate.IsSelected && candidate.IsInteractive)
+            .ToList();
+        if (!selected_spaces.Contains(moving_space))
+        {
+            selected_spaces = [moving_space];
+        }
+
+        var moving_ids = selected_spaces.Select(candidate => candidate.Id).ToHashSet();
+        var descendants = PlanSpaces
+            .Where(candidate => candidate.IsNested && HasAncestor(candidate, moving_ids))
+            .ToList();
+
+        foreach (var candidate in selected_spaces.Concat(descendants).Distinct())
+        {
+            candidate.MoveToCentimeters(
+                candidate.PositionX + delta_x,
+                candidate.PositionZ + delta_z);
+        }
+    }
+
+    public void RevertPlanSpaceGroup(PlanSpaceViewModel moving_space)
+    {
+        ArgumentNullException.ThrowIfNull(moving_space);
+
+        var selected_ids = PlanSpaces
+            .Where(candidate => candidate.IsSelected && candidate.IsInteractive)
+            .Select(candidate => candidate.Id)
+            .ToHashSet();
+        if (!selected_ids.Contains(moving_space.Id))
+        {
+            selected_ids.Add(moving_space.Id);
+        }
+
+        foreach (var candidate in PlanSpaces.Where(plan_space =>
+                     selected_ids.Contains(plan_space.Id)
+                     || (plan_space.IsNested && HasAncestor(plan_space, selected_ids))))
+        {
+            candidate.RevertPosition();
+        }
+    }
+
+    public async Task<bool> MovePlanSpacesAsync(
+        PlanSpaceViewModel moving_space,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(moving_space);
+
+        var spaces = PlanSpaces
+            .Where(candidate => candidate.IsSelected && candidate.IsInteractive)
+            .ToList();
+        if (!spaces.Contains(moving_space))
+        {
+            spaces = [moving_space];
+        }
+
+        foreach (var candidate in spaces)
+        {
+            if (!await MovePlanSpaceAsync(
+                    candidate,
+                    candidate.PositionX,
+                    candidate.PositionZ,
+                    cancellation_token))
+            {
+                RevertPlanSpaceGroup(moving_space);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Busca el espacio que está debajo del puntero y que puede contener al que
+    /// se arrastra. Se prefiere el más pequeño para que un mueble dentro de una
+    /// habitación gane frente a la habitación completa.
+    /// </summary>
+    public PlanSpaceViewModel? FindPlanReparentTarget(
+        PlanSpaceViewModel moving_space,
+        double position_x_pixels,
+        double position_y_pixels)
+    {
+        ArgumentNullException.ThrowIfNull(moving_space);
+        if (!moving_space.IsInteractive)
+        {
+            return null;
+        }
+
+        return PlanSpaces
+            .Where(candidate => candidate.IsInteractive
+                && candidate.Id != moving_space.Id
+                && candidate.ParentId != moving_space.Id
+                && candidate.Id != moving_space.ParentId
+                && Space.CanContain(candidate.Type, moving_space.Type)
+                && !HasAncestor(candidate, [moving_space.Id]))
+            .Where(candidate => new Rect(
+                    candidate.Left,
+                    candidate.Top,
+                    Math.Max(1, candidate.Width),
+                    Math.Max(1, candidate.Height))
+                .Contains(position_x_pixels, position_y_pixels))
+            .OrderBy(candidate => candidate.Width * candidate.Height)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Marca el espacio que recibirá al que se está arrastrando.</summary>
+    public void SetPlanReparentTarget(PlanSpaceViewModel? target)
+    {
+        foreach (var candidate in PlanSpaces)
+        {
+            candidate.IsReparentTarget = candidate == target;
+        }
+
+        if (target is not null)
+        {
+            StatusMessage = $"Suelta para mover el espacio dentro de «{target.Name}».";
+        }
+    }
+
+    public void ClearPlanReparentTarget() => SetPlanReparentTarget(null);
+
+    /// <summary>
+    /// Cambia el padre del espacio arrastrado conservando el punto donde se
+    /// soltó. El padre nuevo valida límites y colisiones. Los descendientes se
+    /// mueven con él porque sus posiciones son relativas. Si algo falla, el
+    /// espacio vuelve a su posición y padre anteriores.
+    /// </summary>
+    public async Task<bool> MovePlanSpaceToParentAsync(
+        PlanSpaceViewModel moving_space,
+        PlanSpaceViewModel new_parent,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(moving_space);
+        ArgumentNullException.ThrowIfNull(new_parent);
+
+        if (new_parent.Id == moving_space.ParentId)
+        {
+            return await MovePlanSpacesAsync(moving_space, cancellation_token);
+        }
+
+        var before = moving_space.CommittedLayout;
+        var parent_position_x = new_parent.PositionX;
+        var parent_position_z = new_parent.PositionZ;
+        var local_x = Math.Round(moving_space.PositionX - parent_position_x, 2);
+        var local_z = Math.Round(moving_space.PositionZ - parent_position_z, 2);
+
+        Result result;
+        try
+        {
+            result = await _inventory_service.MoveSpaceAsync(
+                new MoveSpaceCommand(
+                    moving_space.Id,
+                    new_parent.Id,
+                    moving_space.IsNested ? null : moving_space.Version,
+                    local_x,
+                    local_z),
+                cancellation_token);
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
+            RevertPlanSpaceGroup(moving_space);
+            return false;
+        }
+
+        if (result.IsFailure)
+        {
+            RevertPlanSpaceGroup(moving_space);
+            _dialog_service.ShowError(result.Error!.Message);
+            StatusMessage = result.Error.Message;
+            return false;
+        }
+
+        var viewed_space_id = SelectedSpace?.Id;
+        await RefreshTreeAsync(cancellation_token);
+        if (viewed_space_id is Guid viewed_id)
+        {
+            await SelectSpaceByIdInternalAsync(
+                viewed_id,
+                preserve_item: true,
+                cancellation_token,
+                preserve_plan_history: true);
+        }
+
+        var moved_space = PlanSpaces.FirstOrDefault(candidate => candidate.Id == moving_space.Id);
+        if (moved_space is null)
+        {
+            StatusMessage = "El espacio se movió, pero ya no está en el nivel actual.";
+            return true;
+        }
+
+        SelectPlanSpace(moved_space);
+        var after = moved_space.CommittedLayout;
+        if (before != after)
+        {
+            _plan_history.Record(new PlanLayoutCommand(before, after, ApplyPlanLayoutSnapshotAsync));
+            RaisePlanHistoryChanged();
+        }
+
+        await RefreshContentRowsAsync(moved_space.Id, cancellation_token);
+        StatusMessage =
+            $"Espacio «{moved_space.Name}» movido dentro de «{new_parent.Name}».";
+        return true;
+    }
+
+    private bool HasAncestor(PlanSpaceViewModel candidate, HashSet<Guid> ancestor_ids)
+    {
+        var visited = new HashSet<Guid>();
+        var parent_id = candidate.ParentId;
+        while (parent_id is Guid id && visited.Add(id))
+        {
+            if (ancestor_ids.Contains(id))
+            {
+                return true;
+            }
+
+            parent_id = PlanSpaces.FirstOrDefault(space => space.Id == id)?.ParentId;
+        }
+
+        return false;
+    }
+
+    public async Task EditPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    {
+        await SelectSpaceByIdInternalAsync(plan_space.Id, preserve_item: false, cancellation_token);
+        await EditSpaceAsync();
+    }
+
+    public async Task AddSubspaceToPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    {
+        // El subespacio se crea dentro del espacio elegido, pero el plano sigue
+        // mostrando el nivel actual: crear no debe cambiar el enfoque.
+        var viewed_space_id = SelectedSpace?.Id;
+        await AddSpaceAsync(
+            new SpaceParent(plan_space.Id, plan_space.Name, plan_space.Type),
+            viewed_space_id,
+            cancellation_token);
+    }
+
+    public async Task AddItemToPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    {
+        await SelectSpaceByIdInternalAsync(plan_space.Id, preserve_item: false, cancellation_token);
+        await AddItemAsync();
+    }
+
+    public async Task DeletePlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    {
+        await SelectSpaceByIdInternalAsync(plan_space.Id, preserve_item: false, cancellation_token);
+        await DeleteSpaceAsync();
     }
 
     /// <summary>
@@ -1190,7 +2339,7 @@ public sealed class MainViewModel : ObservableObject
         var allowed_types = SpaceOptionsBuilder.GetAllowedChildTypes(parent_space?.Type);
         if (allowed_types.Count == 0)
         {
-            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro nivel del árbol.");
+            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro espacio.");
             return null;
         }
 
@@ -1228,7 +2377,350 @@ public sealed class MainViewModel : ObservableObject
             return null;
         }
 
-        return await CreateSpaceFromEditorAsync(editor_result);
+        return await CreateSpaceFromEditorAsync(editor_result, parent_space?.Id);
+    }
+
+    /// <summary>
+    /// Crea un espacio con la geometría dibujada en el plano y abre el editor
+    /// para poner el nombre y ajustar las medidas.
+    /// </summary>
+    public async Task<Guid?> AddPlanSpaceWithGeometryAsync(
+        SpaceShapeKind shape_kind,
+        decimal position_x_centimeters,
+        decimal position_z_centimeters,
+        decimal width_centimeters,
+        decimal depth_centimeters,
+        string shape_points)
+    {
+        var viewed = GetViewedSpace();
+        var allowed_types = SpaceOptionsBuilder.GetAllowedChildTypes(
+            viewed?.Type ?? SelectedSpace?.Type);
+        if (allowed_types.Count == 0)
+        {
+            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro espacio.");
+            return null;
+        }
+
+        var (_, height, _) = SpaceOptionsBuilder.SuggestDimensions(allowed_types[0]);
+        var sibling_count = viewed is null
+            ? _space_tree_data.Count
+            : _space_index.TryGetValue(viewed.Id, out var viewed_node)
+                ? viewed_node.Children.Count
+                : 0;
+        var editor_result = _dialog_service.ShowSpaceEditor(new SpaceEditorContext(
+            allowed_types,
+            allowed_types[0],
+            viewed?.Id ?? SelectedSpace?.Id,
+            viewed?.Name ?? SelectedSpace?.Name ?? "Raíz",
+            sibling_count,
+            SuggestedPositionX: position_x_centimeters,
+            SuggestedPositionZ: position_z_centimeters,
+            SuggestedShapeKind: shape_kind,
+            SuggestedWidth: width_centimeters,
+            SuggestedHeight: height,
+            SuggestedDepth: depth_centimeters,
+            SuggestedShapePoints: shape_points));
+        if (editor_result is null)
+        {
+            return null;
+        }
+
+        return await CreateSpaceFromEditorAsync(editor_result, _plan_view_space_id);
+    }
+
+    /// <summary>Indica que hay un espacio en borrador esperando confirmación.</summary>
+    public bool IsSpaceDraftActive => _space_draft_shape is not null;
+
+    /// <summary>
+    /// Inicia el dibujo de un rectángulo u óvalo. El tamaño se define
+    /// arrastrando y el editor se abre al soltar el botón.
+    /// </summary>
+    public void BeginSpaceDraftAt(
+        double pointer_x,
+        double pointer_y,
+        SpaceShapeKind shape_kind)
+    {
+        if (shape_kind == SpaceShapeKind.Polygon)
+        {
+            return;
+        }
+
+        CancelSpaceDraft();
+        _space_draft_shape = shape_kind;
+        _space_draft_start = new Point(pointer_x, pointer_y);
+        _space_draft_current = _space_draft_start;
+        _space_draft_points.Clear();
+        _space_draft_points.Add(_space_draft_start);
+        UpdateSpaceDraftPreview();
+    }
+
+    /// <summary>Actualiza la figura mientras el puntero se mueve.</summary>
+    public void UpdateSpaceDraftAt(double pointer_x, double pointer_y)
+    {
+        if (_space_draft_shape is null)
+        {
+            return;
+        }
+
+        _space_draft_current = new Point(pointer_x, pointer_y);
+        UpdateSpaceDraftPreview();
+    }
+
+    /// <summary>
+    /// Cierra el rectángulo u óvalo y abre el editor para ponerle nombre.
+    /// </summary>
+    public async Task<Guid?> CompleteSpaceDraftAtAsync(
+        double pointer_x,
+        double pointer_y)
+    {
+        if (_space_draft_shape is not { } shape_kind
+            || shape_kind == SpaceShapeKind.Polygon)
+        {
+            return null;
+        }
+
+        _space_draft_current = new Point(pointer_x, pointer_y);
+        UpdateSpaceDraftPreview();
+        if (!_is_space_draft_valid)
+        {
+            CancelSpaceDraft();
+            SpaceDraftHint = "Arrastra para definir un tamaño mayor.";
+            return null;
+        }
+
+        var rect = NormalizeDraftRect();
+        var position_x = PlanLayoutCalculator.ToCentimeters(
+            rect.X,
+            PlanScale,
+            _plan_origin_x);
+        var position_z = PlanLayoutCalculator.ToCentimeters(
+            rect.Y,
+            PlanScale,
+            _plan_origin_y);
+        var width = (decimal)(rect.Width / PlanScale);
+        var depth = (decimal)(rect.Height / PlanScale);
+        CancelSpaceDraft();
+        return await AddPlanSpaceWithGeometryAsync(
+            shape_kind,
+            position_x,
+            position_z,
+            width,
+            depth,
+            string.Empty);
+    }
+
+    /// <summary>
+    /// Agrega un vértice al polígono. Si el clic cae sobre el primero y ya hay
+    /// tres puntos, cierra la figura y abre el editor.
+    /// </summary>
+    public async Task<Guid?> AddPolygonDraftPointAtAsync(
+        double pointer_x,
+        double pointer_y)
+    {
+        var point = new Point(pointer_x, pointer_y);
+        if (_space_draft_shape != SpaceShapeKind.Polygon)
+        {
+            CancelSpaceDraft();
+            _space_draft_shape = SpaceShapeKind.Polygon;
+            _space_draft_start = point;
+            _space_draft_current = point;
+            _space_draft_points.Clear();
+            _space_draft_points.Add(point);
+            UpdateSpaceDraftPreview();
+            return null;
+        }
+
+        if (IsNearFirstPolygonPoint(point))
+        {
+            return await CompletePolygonDraftAsync();
+        }
+
+        _space_draft_points.Add(point);
+        _space_draft_current = point;
+        UpdateSpaceDraftPreview();
+        return null;
+    }
+
+    /// <summary>Cierra el polígono actual y abre el editor del espacio.</summary>
+    public async Task<Guid?> CompletePolygonDraftAsync()
+    {
+        if (_space_draft_shape != SpaceShapeKind.Polygon
+            || _space_draft_points.Count < SpaceShape.minimum_points)
+        {
+            return null;
+        }
+
+        var points = _space_draft_points.ToList();
+        var min_x = points.Min(point => point.X);
+        var min_z = points.Min(point => point.Y);
+        var max_x = points.Max(point => point.X);
+        var max_z = points.Max(point => point.Y);
+        var width_pixels = max_x - min_x;
+        var depth_pixels = max_z - min_z;
+        if (width_pixels < 2
+            || depth_pixels < 2
+            || CalculatePixelPolygonArea(points) < 4)
+        {
+            CancelSpaceDraft();
+            SpaceDraftHint = "El polígono es demasiado pequeño.";
+            return null;
+        }
+
+        var position_x = PlanLayoutCalculator.ToCentimeters(
+            min_x,
+            PlanScale,
+            _plan_origin_x);
+        var position_z = PlanLayoutCalculator.ToCentimeters(
+            min_z,
+            PlanScale,
+            _plan_origin_y);
+        var width = (decimal)(width_pixels / PlanScale);
+        var depth = (decimal)(depth_pixels / PlanScale);
+        var shape_points = BuildNormalizedPolygon(points, min_x, min_z, width_pixels, depth_pixels);
+        CancelSpaceDraft();
+        return await AddPlanSpaceWithGeometryAsync(
+            SpaceShapeKind.Polygon,
+            position_x,
+            position_z,
+            width,
+            depth,
+            shape_points);
+    }
+
+    /// <summary>Descarta el espacio en borrador sin crear nada.</summary>
+    public void CancelSpaceDraft()
+    {
+        _space_draft_shape = null;
+        _space_draft_points.Clear();
+        HasSpaceDraft = false;
+        SpaceDraftGeometry = Geometry.Empty;
+        IsSpaceDraftValid = false;
+        SpaceDraftLabel = string.Empty;
+        SpaceDraftLabelX = 0;
+        SpaceDraftLabelY = 0;
+        SpaceDraftHint = string.Empty;
+    }
+
+    private void UpdateSpaceDraftPreview()
+    {
+        if (_space_draft_shape is not { } shape_kind)
+        {
+            return;
+        }
+
+        if (shape_kind == SpaceShapeKind.Polygon)
+        {
+            var preview_points = new List<Point>(_space_draft_points);
+            if (preview_points.Count == 0
+                || (preview_points[^1] - _space_draft_current).Length > 0.5)
+            {
+                preview_points.Add(_space_draft_current);
+            }
+
+            var closed = _space_draft_points.Count >= SpaceShape.minimum_points;
+            SpaceDraftGeometry = BuildPolygonDraftGeometry(preview_points, closed);
+            var bounds = SpaceDraftGeometry.Bounds;
+            SpaceDraftLabel = $"{_space_draft_points.Count} punto(s)";
+            SpaceDraftLabelX = bounds.X + (bounds.Width / 2) - 48;
+            SpaceDraftLabelY = Math.Max(0, bounds.Y - 30);
+            IsSpaceDraftValid = _space_draft_points.Count >= SpaceShape.minimum_points
+                && CalculatePixelPolygonArea(_space_draft_points) >= 4;
+            HasSpaceDraft = true;
+            SpaceDraftHint = IsSpaceDraftValid
+                ? "Doble clic o clic en el primer punto para cerrar el polígono; Esc cancela."
+                : "Haz clic para agregar al menos tres vértices; Esc cancela.";
+            return;
+        }
+
+        var rect = NormalizeDraftRect();
+        Geometry geometry = shape_kind == SpaceShapeKind.Ellipse
+            ? new EllipseGeometry(rect)
+            : new RectangleGeometry(rect);
+        geometry.Freeze();
+        SpaceDraftGeometry = geometry;
+        var width_centimeters = rect.Width / PlanScale;
+        var depth_centimeters = rect.Height / PlanScale;
+        SpaceDraftLabel =
+            $"{width_centimeters.ToString("0.#", CultureInfo.CurrentCulture)} × "
+            + $"{depth_centimeters.ToString("0.#", CultureInfo.CurrentCulture)} cm";
+        SpaceDraftLabelX = rect.X + (rect.Width / 2) - 48;
+        SpaceDraftLabelY = Math.Max(0, rect.Y - 30);
+        IsSpaceDraftValid = width_centimeters >= 10 && depth_centimeters >= 10;
+        HasSpaceDraft = true;
+        SpaceDraftHint = IsSpaceDraftValid
+            ? "Suelta el botón o haz clic en la esquina opuesta para crear el espacio y ponerle nombre."
+            : "Arrastra o haz clic en la esquina opuesta para definir el tamaño; Esc cancela.";
+    }
+
+    private Rect NormalizeDraftRect()
+    {
+        var left = Math.Min(_space_draft_start.X, _space_draft_current.X);
+        var top = Math.Min(_space_draft_start.Y, _space_draft_current.Y);
+        return new Rect(
+            left,
+            top,
+            Math.Abs(_space_draft_current.X - _space_draft_start.X),
+            Math.Abs(_space_draft_current.Y - _space_draft_start.Y));
+    }
+
+    private bool IsNearFirstPolygonPoint(Point point) =>
+        _space_draft_points.Count >= SpaceShape.minimum_points
+        && (point - _space_draft_points[0]).Length <= 14;
+
+    private static Geometry BuildPolygonDraftGeometry(
+        IReadOnlyList<Point> points,
+        bool closed)
+    {
+        if (points.Count == 0)
+        {
+            return Geometry.Empty;
+        }
+
+        var figure = new PathFigure
+        {
+            StartPoint = points[0],
+            IsClosed = closed,
+            IsFilled = closed
+        };
+        for (var index = 1; index < points.Count; index++)
+        {
+            figure.Segments.Add(new LineSegment(points[index], isStroked: true));
+        }
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private static double CalculatePixelPolygonArea(IReadOnlyList<Point> points)
+    {
+        var area = 0.0;
+        for (var index = 0; index < points.Count; index++)
+        {
+            var next = points[(index + 1) % points.Count];
+            area += (points[index].X * next.Y) - (next.X * points[index].Y);
+        }
+
+        return Math.Abs(area) / 2;
+    }
+
+    private static string BuildNormalizedPolygon(
+        IReadOnlyList<Point> points,
+        double min_x,
+        double min_z,
+        double width,
+        double depth)
+    {
+        var coordinates = points.Select(point =>
+        {
+            var x = Math.Clamp((point.X - min_x) / width, 0, 1);
+            var z = Math.Clamp((point.Y - min_z) / depth, 0, 1);
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Math.Round(x, 4)},{Math.Round(z, 4)}");
+        });
+        return string.Join(';', coordinates);
     }
 
     /// <summary>
@@ -1237,7 +2729,16 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     public void EnsurePlanCanvasFits()
     {
-        var (canvas_width, canvas_height) = PlanLayoutCalculator.CalculateCanvasSize(BuildPlanRectangles());
+        UpdatePlanOrigin();
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.ApplyScale(PlanScale, _plan_origin_x, _plan_origin_y);
+        }
+
+        var (canvas_width, canvas_height) = PlanLayoutCalculator.CalculateCanvasSize(
+            BuildPlanRectangles(),
+            _plan_origin_x,
+            _plan_origin_y);
         var width = Math.Max(600, canvas_width);
         var height = Math.Max(360, canvas_height);
         if (width <= PlanCanvasWidth && height <= PlanCanvasHeight)
@@ -1258,7 +2759,8 @@ public sealed class MainViewModel : ObservableObject
     public Task<bool> MovePlanSpaceAsync(
         PlanSpaceViewModel plan_space,
         decimal position_x_centimeters,
-        decimal position_z_centimeters)
+        decimal position_z_centimeters,
+        CancellationToken cancellation_token = default)
     {
         ArgumentNullException.ThrowIfNull(plan_space);
         return SavePlanLayoutAsync(
@@ -1268,7 +2770,8 @@ public sealed class MainViewModel : ObservableObject
             plan_space.WidthCentimeters,
             plan_space.DepthCentimeters,
             plan_space.RotationYDegrees,
-            $"movido a {DisplayText.ForQuantity(position_x_centimeters)} × {DisplayText.ForQuantity(position_z_centimeters)} cm");
+            $"movido a {DisplayText.ForQuantity(position_x_centimeters)} × {DisplayText.ForQuantity(position_z_centimeters)} cm",
+            cancellation_token: cancellation_token);
     }
 
     /// <summary>
@@ -1293,12 +2796,24 @@ public sealed class MainViewModel : ObservableObject
             $"redimensionado a {DisplayText.ForQuantity(width_centimeters)} × {DisplayText.ForQuantity(depth_centimeters)} cm");
     }
 
-    /// <summary>Guarda el giro del espacio redondeado a los pasos del plano.</summary>
+    /// <summary>
+    /// Guarda el giro del espacio redondeado a los pasos del plano. Si tiene
+    /// espacios contenidos, giran con él alrededor de su centro.
+    /// </summary>
     public Task<bool> RotatePlanSpaceAsync(
         PlanSpaceViewModel plan_space,
         decimal rotation_y_degrees)
     {
         ArgumentNullException.ThrowIfNull(plan_space);
+
+        var descendants = PlanSpaces
+            .Where(candidate => candidate.IsNested && HasAncestor(candidate, [plan_space.Id]))
+            .ToList();
+        if (descendants.Count > 0)
+        {
+            return RotatePlanSpaceWithChildrenAsync(plan_space, rotation_y_degrees, descendants);
+        }
+
         return SavePlanLayoutAsync(
             plan_space,
             plan_space.PositionX,
@@ -1309,6 +2824,75 @@ public sealed class MainViewModel : ObservableObject
             $"rotado a {DisplayText.ForQuantity(rotation_y_degrees)}°");
     }
 
+    private async Task<bool> RotatePlanSpaceWithChildrenAsync(
+        PlanSpaceViewModel plan_space,
+        decimal rotation_y_degrees,
+        IReadOnlyList<PlanSpaceViewModel> descendants)
+    {
+        var delta = PlanRotationCalculator.ShortestDelta(
+            plan_space.RotationYDegrees,
+            rotation_y_degrees);
+        var center_x = plan_space.PositionX + (plan_space.WidthCentimeters / 2);
+        var center_z = plan_space.PositionZ + (plan_space.DepthCentimeters / 2);
+        var targets = new List<(PlanSpaceViewModel Space, decimal X, decimal Z, decimal Rotation)>
+        {
+            (plan_space, plan_space.PositionX, plan_space.PositionZ, rotation_y_degrees)
+        };
+
+        foreach (var descendant in descendants)
+        {
+            var descendant_center_x = descendant.PositionX + (descendant.WidthCentimeters / 2);
+            var descendant_center_z = descendant.PositionZ + (descendant.DepthCentimeters / 2);
+            var (rotated_x, rotated_z) = PlanRotationCalculator.RotatePoint(
+                descendant_center_x,
+                descendant_center_z,
+                center_x,
+                center_z,
+                delta);
+            targets.Add((
+                descendant,
+                rotated_x - (descendant.WidthCentimeters / 2),
+                rotated_z - (descendant.DepthCentimeters / 2),
+                PlanRotationCalculator.NormalizeAngle(descendant.RotationYDegrees + delta)));
+        }
+
+        var before = targets.Select(target => target.Space.CommittedLayout).ToList();
+        foreach (var target in targets)
+        {
+            if (!await SavePlanLayoutAsync(
+                    target.Space,
+                    target.X,
+                    target.Z,
+                    target.Space.WidthCentimeters,
+                    target.Space.DepthCentimeters,
+                    target.Rotation,
+                    "rotado con su contenido",
+                    record_history: false))
+            {
+                foreach (var candidate in targets.Select(target => target.Space))
+                {
+                    candidate.RevertLayout();
+                }
+
+                return false;
+            }
+        }
+
+        var changes = targets
+            .Select((target, index) => new PlanLayoutChange(before[index], target.Space.CommittedLayout))
+            .Where(change => change.Before != change.After)
+            .ToList();
+        if (changes.Count > 0)
+        {
+            _plan_history.Record(new PlanLayoutCommand(changes, ApplyPlanLayoutSnapshotAsync));
+            RaisePlanHistoryChanged();
+        }
+
+        StatusMessage =
+            $"Espacio «{plan_space.Name}» rotado a {DisplayText.ForQuantity(plan_space.RotationYDegrees)}° con {descendants.Count} espacio(s) contenido(s).";
+        return true;
+    }
+
     private async Task<bool> SavePlanLayoutAsync(
         PlanSpaceViewModel plan_space,
         decimal position_x_centimeters,
@@ -1317,21 +2901,33 @@ public sealed class MainViewModel : ObservableObject
         decimal depth_centimeters,
         decimal rotation_y_degrees,
         string action_description,
-        bool record_history = true)
+        bool record_history = true,
+        CancellationToken cancellation_token = default)
     {
         var previous_layout = plan_space.CommittedLayout;
         Result<long> result;
+        var persisted_position_x = position_x_centimeters;
+        var persisted_position_z = position_z_centimeters;
+        if (plan_space.IsNested
+            && plan_space.ParentId is Guid parent_id
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent)
+        {
+            persisted_position_x -= parent.PositionX;
+            persisted_position_z -= parent.PositionZ;
+        }
+
         try
         {
             result = await _inventory_service.UpdateSpaceAsync(new UpdateSpaceCommand(
                 plan_space.Id,
                 plan_space.Name,
-                PositionX: Math.Round(position_x_centimeters, 2),
-                PositionZ: Math.Round(position_z_centimeters, 2),
+                PositionX: Math.Round(persisted_position_x, 2),
+                PositionZ: Math.Round(persisted_position_z, 2),
                 Width: Math.Round(width_centimeters, 2),
                 Depth: Math.Round(depth_centimeters, 2),
                 RotationYDegrees: rotation_y_degrees,
-                ExpectedVersion: plan_space.Version));
+                ExpectedVersion: plan_space.IsNested ? null : plan_space.Version),
+                cancellation_token);
         }
         catch (Exception exception)
         {
@@ -1355,7 +2951,7 @@ public sealed class MainViewModel : ObservableObject
             depth_centimeters,
             rotation_y_degrees);
         plan_space.MarkLayoutCommitted();
-        UpdatePlanCanvasSize();
+        ApplyPlanScale();
         StatusMessage = $"Espacio «{plan_space.Name}» {action_description}.";
 
         if (record_history)
@@ -1392,7 +2988,8 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// Aplica un diseño guardado desde la pila de deshacer o rehacer, sin
-    /// volver a registrar el cambio en el historial.
+    /// volver a registrar el cambio en el historial. Si cambió el padre, primero
+    /// reparenta con la posición restaurada y recarga el plano.
     /// </summary>
     private async Task<bool> ApplyPlanLayoutSnapshotAsync(PlanLayoutSnapshot snapshot)
     {
@@ -1401,6 +2998,55 @@ public sealed class MainViewModel : ObservableObject
         {
             StatusMessage = "El espacio ya no está en el nivel actual.";
             return false;
+        }
+
+        if (plan_space.ParentId != snapshot.ParentId)
+        {
+            var new_parent = snapshot.ParentId is Guid parent_id
+                ? PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id)
+                : null;
+            var target_x = snapshot.PositionX - (new_parent?.PositionX ?? 0);
+            var target_z = snapshot.PositionZ - (new_parent?.PositionZ ?? 0);
+            var move_result = await _inventory_service.MoveSpaceAsync(new MoveSpaceCommand(
+                plan_space.Id,
+                snapshot.ParentId,
+                plan_space.IsNested ? null : plan_space.Version,
+                target_x,
+                target_z));
+            if (move_result.IsFailure)
+            {
+                StatusMessage = move_result.Error!.Message;
+                return false;
+            }
+
+            var viewed_space_id = SelectedSpace?.Id;
+            await RefreshTreeAsync();
+            if (viewed_space_id is Guid viewed_id)
+            {
+                await SelectSpaceByIdInternalAsync(
+                    viewed_id,
+                    preserve_item: true,
+                    preserve_plan_history: true);
+            }
+
+            plan_space = PlanSpaces.FirstOrDefault(candidate => candidate.Id == snapshot.SpaceId);
+            if (plan_space is null)
+            {
+                StatusMessage = "El espacio ya no está en el nivel actual.";
+                return false;
+            }
+
+            // La posición definitiva puede haber cambiado para no invadir a un
+            // vecino; se usa la que quedó guardada al reparentar.
+            return await SavePlanLayoutAsync(
+                plan_space,
+                plan_space.PositionX,
+                plan_space.PositionZ,
+                snapshot.Width,
+                snapshot.Depth,
+                snapshot.RotationYDegrees,
+                $"restaurado a {DisplayText.ForQuantity(plan_space.PositionX)} × {DisplayText.ForQuantity(plan_space.PositionZ)} cm",
+                record_history: false);
         }
 
         return await SavePlanLayoutAsync(
@@ -1422,13 +3068,992 @@ public sealed class MainViewModel : ObservableObject
 
     private void ApplyPlanScale()
     {
+        UpdatePlanOrigin();
         foreach (var plan_space in PlanSpaces)
         {
-            plan_space.ApplyScale(PlanScale);
+            plan_space.ApplyScale(PlanScale, _plan_origin_x, _plan_origin_y);
         }
 
+        RebuildPlanOpenings();
+        UpdateViewedDoorInvalidArea();
+        ClearDoorPlacementPreview();
+        ClearWallPlacementPreview();
+        UpdateWallStartMarker();
         UpdatePlanCanvasSize();
         RaisePlanContainerChanged();
+    }
+
+    /// <summary>
+    /// Recalcula las paredes del espacio visto con el zoom y el origen vigentes.
+    /// Las paredes se guardan en coordenadas locales, así que comparten el
+    /// sistema de los subespacios que dibuja el plano.
+    /// </summary>
+    private void RebuildPlanOpenings()
+    {
+        PlanWalls.Clear();
+        PlanDoors.Clear();
+
+        var viewed = _plan_layout.FirstOrDefault(item => item.Id == _plan_view_space_id);
+        if (viewed is null || viewed.Walls.Count == 0)
+        {
+            return;
+        }
+
+        var geometry = PlanOpeningsBuilder.Build(
+            viewed.Walls,
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+
+        foreach (var wall in geometry.Walls)
+        {
+            PlanWalls.Add(wall);
+        }
+
+        foreach (var door in geometry.Doors)
+        {
+            PlanDoors.Add(door);
+        }
+    }
+
+    /// <summary>
+    /// El origen del lienzo incluye el margen y el espacio que necesita la
+    /// rotación de las figuras. Así el plano nunca recorta un espacio girado.
+    /// </summary>
+    private void UpdatePlanOrigin()
+    {
+        var rotated_rectangles = PlanSpaces.Select(plan_space => new PlanPixelRect(
+            0,
+            0,
+            (double)plan_space.WidthCentimeters * PlanScale,
+            (double)plan_space.DepthCentimeters * PlanScale,
+            plan_space.RotationAngle));
+        var (padding_x, padding_y) = PlanLayoutCalculator.CalculateRotationPadding(rotated_rectangles);
+
+        // Una pared puede empezar en coordenadas negativas del espacio; el
+        // origen se corre para que esa parte no quede recortada.
+        var wall_padding_x = 0.0;
+        var wall_padding_y = 0.0;
+        foreach (var wall in GetViewedWalls())
+        {
+            wall_padding_x = Math.Max(
+                wall_padding_x,
+                Math.Max(0, -(double)Math.Min(wall.StartX, wall.EndX) * PlanScale));
+            wall_padding_y = Math.Max(
+                wall_padding_y,
+                Math.Max(0, -(double)Math.Min(wall.StartZ, wall.EndZ) * PlanScale));
+        }
+
+        _plan_origin_x = PlanLayoutCalculator.margin + padding_x + wall_padding_x;
+        _plan_origin_y = PlanLayoutCalculator.margin + padding_y + wall_padding_y;
+        OnPropertyChanged(nameof(PlanOriginX));
+        OnPropertyChanged(nameof(PlanOriginY));
+    }
+
+    private SpaceLayoutItemDto? GetViewedSpace() =>
+        _plan_layout.FirstOrDefault(item => item.Id == _plan_view_space_id);
+
+    private IReadOnlyList<SpaceWallDto> GetViewedWalls() =>
+        GetViewedSpace()?.Walls ?? [];
+
+    /// <summary>
+    /// Activa o desactiva el sombreado de las zonas no válidas de la
+    /// herramienta de puertas. Solo se marcan las habitaciones del nivel;
+    /// los espacios anidados (muebles y estantes) no son destinos.
+    /// </summary>
+    private void UpdateDoorToolMode(PlanToolKind tool)
+    {
+        var is_door = tool == PlanToolKind.Door;
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.IsDoorPlacementTarget = false;
+            plan_space.IsDoorPlacementInvalid = is_door && !plan_space.IsNested;
+        }
+
+        ClearDoorPlacementPreview();
+        UpdateViewedDoorInvalidArea();
+    }
+
+    /// <summary>
+    /// Al salir de la herramienta de paredes se descarta el inicio pendiente.
+    /// Al entrar, el mensaje recuerda cómo se dibuja.
+    /// </summary>
+    private void UpdateWallToolMode(PlanToolKind tool)
+    {
+        if (tool != PlanToolKind.Wall)
+        {
+            ResetWallChain();
+        }
+
+        ClearWallPlacementPreview();
+        WallPlacementHint = tool == PlanToolKind.Wall
+            ? "Haz clic para fijar el inicio de la pared."
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// Al salir de una herramienta de figura se descarta el borrador. Al entrar
+    /// se explica cómo definir el tamaño o cerrar el polígono.
+    /// </summary>
+    private void UpdateSpaceToolMode(PlanToolKind tool)
+    {
+        var is_shape = tool.TryGetShapeKind(out var shape_kind);
+        if (!is_shape || (_space_draft_shape is { } current && current != shape_kind))
+        {
+            CancelSpaceDraft();
+        }
+
+        if (is_shape && !_has_space_draft)
+        {
+            SpaceDraftHint = shape_kind switch
+            {
+                SpaceShapeKind.Polygon =>
+                    "Haz clic para agregar vértices del polígono; doble clic o clic en el primero para cerrar.",
+                SpaceShapeKind.Ellipse =>
+                    "Arrastra o haz clic en la esquina opuesta para dibujar el óvalo; Esc cancela.",
+                _ => "Arrastra o haz clic en la esquina opuesta para dibujar el rectángulo; Esc cancela."
+            };
+        }
+    }
+
+    /// <summary>
+    /// Marca en rojo el interior del espacio visto cuando tiene paredes
+    /// visibles. Las puertas solo se colocan sobre sus bordes.
+    /// </summary>
+    private void UpdateViewedDoorInvalidArea()
+    {
+        var viewed = ActivePlanTool == PlanToolKind.Door
+            ? _plan_layout.FirstOrDefault(item => item.Id == _plan_view_space_id)
+            : null;
+
+        if (viewed is null || viewed.Walls.Count == 0)
+        {
+            HasDoorInvalidArea = false;
+            DoorInvalidAreaGeometry = Geometry.Empty;
+            return;
+        }
+
+        DoorInvalidAreaGeometry = PlanShapeGeometryBuilder.Build(
+            viewed.ShapeKind,
+            viewed.ShapePoints,
+            Math.Max(1, (double)viewed.Width * PlanScale),
+            Math.Max(1, (double)viewed.Depth * PlanScale));
+        HasDoorInvalidArea = true;
+    }
+
+    private List<PlanDoorRoom> BuildDoorRooms()
+    {
+        var rooms = PlanSpaces
+            .Where(plan_space => !plan_space.IsNested)
+            .Select(plan_space => new PlanDoorRoom(
+                plan_space.Id,
+                plan_space.Name,
+                plan_space.Type,
+                plan_space.PositionX,
+                plan_space.PositionZ,
+                plan_space.WidthCentimeters,
+                plan_space.DepthCentimeters,
+                plan_space.RotationYDegrees,
+                plan_space.ShapeKind,
+                plan_space.ShapePoints,
+                plan_space.Walls))
+            .ToList();
+
+        // La habitación que se está viendo no forma parte de PlanSpaces, pero
+        // sus paredes se dibujan sobre el origen del nivel y también admiten
+        // puertas manuales.
+        var viewed = _plan_layout.FirstOrDefault(item => item.Id == _plan_view_space_id);
+        if (viewed is not null && viewed.Walls.Count > 0)
+        {
+            rooms.Add(new PlanDoorRoom(
+                viewed.Id,
+                viewed.Name,
+                viewed.Type,
+                0,
+                0,
+                viewed.Width,
+                viewed.Depth,
+                0,
+                viewed.ShapeKind,
+                viewed.ShapePoints,
+                viewed.Walls));
+        }
+
+        return rooms;
+    }
+
+    /// <summary>
+    /// Muestra la línea de vista previa y el mensaje de la puerta que se
+    /// colocaría en el punto indicado del lienzo.
+    /// </summary>
+    public void PreviewDoorPlacementAt(double pointer_x, double pointer_y)
+    {
+        if (ActivePlanTool != PlanToolKind.Door)
+        {
+            return;
+        }
+
+        ApplyDoorPlacement(CalculateDoorPlacement(pointer_x, pointer_y));
+    }
+
+    /// <summary>Oculta la vista previa y deja de resaltar el borde apuntado.</summary>
+    public void ClearDoorPlacementPreview()
+    {
+        HasDoorPreview = false;
+        IsDoorPreviewValid = false;
+        IsDoorPreviewRemoval = false;
+        DoorPreviewX1 = 0;
+        DoorPreviewY1 = 0;
+        DoorPreviewX2 = 0;
+        DoorPreviewY2 = 0;
+
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.IsDoorPlacementTarget = false;
+        }
+
+        DoorPlacementHint = ActivePlanTool == PlanToolKind.Door
+            ? "Coloca una puerta en el borde o haz clic en una existente para quitarla."
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// Coloca una puerta en el borde apuntado. Si la habitación ya tiene una
+    /// pared sobre ese borde se le añade el hueco; si no, se crea la pared.
+    /// Apuntar a una puerta existente la elimina. Cada cambio se puede deshacer
+    /// con Ctrl+Z.
+    /// </summary>
+    public async Task PlaceDoorAtAsync(double pointer_x, double pointer_y)
+    {
+        if (ActivePlanTool != PlanToolKind.Door || _is_placing_door)
+        {
+            return;
+        }
+
+        var placement = CalculateDoorPlacement(pointer_x, pointer_y);
+        ApplyDoorPlacement(placement);
+        if (!placement.IsValid)
+        {
+            StatusMessage = placement.Hint;
+            return;
+        }
+
+        if (placement.Removal is { } removal)
+        {
+            await RemoveDoorAsync(removal);
+            return;
+        }
+
+        if (placement.Target is { } target)
+        {
+            await AddDoorAsync(target);
+        }
+    }
+
+    private async Task AddDoorAsync(PlanDoorTarget target)
+    {
+        _is_placing_door = true;
+        try
+        {
+            var before = ToWallInputs(target.Room.Walls);
+            var walls = ToWallInputs(target.Room.Walls);
+            var door = new SpaceDoorInput(
+                target.DoorOffset,
+                target.DoorWidth,
+                target.DoorHeight);
+
+            if (target.ExistingWallIndex >= 0 && target.ExistingWallIndex < walls.Count)
+            {
+                var existing = walls[target.ExistingWallIndex];
+                var doors = (existing.Doors ?? []).Append(door).ToList();
+                walls[target.ExistingWallIndex] = existing with { Doors = doors };
+            }
+            else
+            {
+                walls.Add(new SpaceWallInput(
+                    target.WallStartX,
+                    target.WallStartZ,
+                    target.WallEndX,
+                    target.WallEndZ,
+                    target.WallThickness,
+                    target.WallHeight,
+                    [door]));
+            }
+
+            await SaveDoorChangeAsync(
+                target.Room.SpaceId,
+                before,
+                walls,
+                $"Puerta colocada en «{target.Room.Name}».",
+                "Puerta colocada. Haz clic en otro borde para colocar otra; Ctrl+Z deshace.");
+        }
+        finally
+        {
+            _is_placing_door = false;
+        }
+    }
+
+    /// <summary>
+    /// Quita la puerta apuntada. Si la pared solo tenía esa puerta también se
+    /// elimina, para volver al estado anterior a colocarla.
+    /// </summary>
+    private async Task RemoveDoorAsync(PlanDoorRemoval removal)
+    {
+        _is_placing_door = true;
+        try
+        {
+            var before = ToWallInputs(removal.Room.Walls);
+            var walls = ToWallInputs(removal.Room.Walls);
+            if (removal.ExistingWallIndex < 0 || removal.ExistingWallIndex >= walls.Count)
+            {
+                return;
+            }
+
+            var wall = walls[removal.ExistingWallIndex];
+            var doors = (wall.Doors ?? []).ToList();
+            if (removal.DoorIndex < 0 || removal.DoorIndex >= doors.Count)
+            {
+                return;
+            }
+
+            doors.RemoveAt(removal.DoorIndex);
+            if (doors.Count == 0)
+            {
+                walls.RemoveAt(removal.ExistingWallIndex);
+            }
+            else
+            {
+                walls[removal.ExistingWallIndex] = wall with { Doors = doors };
+            }
+
+            await SaveDoorChangeAsync(
+                removal.Room.SpaceId,
+                before,
+                walls,
+                $"Puerta quitada de «{removal.Room.Name}».",
+                "Puerta eliminada. Ctrl+Z la restaura.");
+        }
+        finally
+        {
+            _is_placing_door = false;
+        }
+    }
+
+    private async Task SaveDoorChangeAsync(
+        Guid space_id,
+        IReadOnlyList<SpaceWallInput> before,
+        IReadOnlyList<SpaceWallInput> after,
+        string status_message,
+        string hint)
+    {
+        if (await SaveOpeningsChangeAsync(space_id, before, after, status_message))
+        {
+            DoorPlacementHint = hint;
+        }
+    }
+
+    /// <summary>
+    /// Guarda un conjunto de paredes y puertas, registra el cambio en el
+    /// historial y recarga el nivel. Devuelve <c>false</c> si el guardado falla.
+    /// </summary>
+    private async Task<bool> SaveOpeningsChangeAsync(
+        Guid space_id,
+        IReadOnlyList<SpaceWallInput> before,
+        IReadOnlyList<SpaceWallInput> after,
+        string status_message)
+    {
+        var save_result = await _inventory_service.SaveSpaceOpeningsAsync(
+            new SaveSpaceOpeningsCommand(space_id, after));
+        if (save_result.IsFailure)
+        {
+            _dialog_service.ShowError(save_result.Error!.Message);
+            StatusMessage = save_result.Error.Message;
+            return false;
+        }
+
+        _plan_history.Record(new PlanOpeningsCommand(
+            new PlanOpeningsSnapshot(space_id, before),
+            new PlanOpeningsSnapshot(space_id, after),
+            ApplyPlanOpeningsSnapshotAsync));
+        RaisePlanHistoryChanged();
+
+        await ReloadPlanLevelAfterDoorAsync();
+        StatusMessage = status_message;
+        return true;
+    }
+
+    /// <summary>
+    /// Restaura un conjunto de paredes y puertas desde la pila de deshacer o
+    /// rehacer, sin volver a registrar el cambio.
+    /// </summary>
+    private async Task<bool> ApplyPlanOpeningsSnapshotAsync(PlanOpeningsSnapshot snapshot)
+    {
+        try
+        {
+            var save_result = await _inventory_service.SaveSpaceOpeningsAsync(
+                new SaveSpaceOpeningsCommand(snapshot.SpaceId, snapshot.Walls));
+            if (save_result.IsFailure)
+            {
+                StatusMessage = save_result.Error!.Message;
+                return false;
+            }
+
+            await ReloadPlanLevelAfterDoorAsync();
+            ResetWallChain();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
+            return false;
+        }
+    }
+
+    private PlanDoorPlacement CalculateDoorPlacement(double pointer_x, double pointer_y) =>
+        PlanDoorPlacementCalculator.Calculate(
+            pointer_x,
+            pointer_y,
+            BuildDoorRooms(),
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+
+    private void ApplyDoorPlacement(PlanDoorPlacement placement)
+    {
+        DoorPreviewX1 = placement.Preview.X1;
+        DoorPreviewY1 = placement.Preview.Y1;
+        DoorPreviewX2 = placement.Preview.X2;
+        DoorPreviewY2 = placement.Preview.Y2;
+        IsDoorPreviewValid = placement.IsValid;
+        IsDoorPreviewRemoval = placement.Removal is not null;
+        HasDoorPreview = true;
+        DoorPlacementHint = placement.Hint;
+
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.IsDoorPlacementTarget =
+                placement.IsValid && plan_space.Id == placement.RoomId;
+        }
+    }
+
+    /// <summary>
+    /// Actualiza la vista previa de la pared mientras el puntero se mueve.
+    /// Antes del primer clic solo muestra el mensaje; después dibuja la línea
+    /// y las medidas hasta el puntero.
+    /// </summary>
+    public void PreviewWallAt(double pointer_x, double pointer_y)
+    {
+        if (ActivePlanTool != PlanToolKind.Wall)
+        {
+            return;
+        }
+
+        if (_wall_start is not { } start)
+        {
+            var point = ResolveWallPoint(pointer_x, pointer_y);
+            HasWallPreview = false;
+            WallPlacementHint = point.IsSnapped
+                ? "Inicio sobre una pared existente. Haz clic para fijarlo."
+                : "Haz clic para fijar el inicio de la pared.";
+            return;
+        }
+
+        var end = ResolveWallEndPoint(start, pointer_x, pointer_y);
+        ApplyWallDraft(PlanWallPlacementCalculator.CalculateDraft(
+            start,
+            end,
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y));
+    }
+
+    /// <summary>
+    /// Primer clic: fija el inicio. Segundo clic: crea la pared recta entre los
+    /// dos puntos y la guarda con deshacer. Ambos clics se unen a las paredes
+    /// existentes cuando caen cerca de ellas.
+    /// </summary>
+    public async Task PlaceWallAtAsync(double pointer_x, double pointer_y)
+    {
+        if (ActivePlanTool != PlanToolKind.Wall || _is_placing_wall)
+        {
+            return;
+        }
+
+        if (_wall_start is not { } start)
+        {
+            var point = ResolveWallPoint(pointer_x, pointer_y);
+            _wall_start = point;
+            _wall_direction = null;
+            _wall_chain_points.Clear();
+            _wall_chain_points.Add(point);
+            _wall_chain_segments.Clear();
+            HasWallStart = true;
+            UpdateWallStartMarker();
+            HasWallPreview = false;
+            WallPlacementHint = point.IsSnapped
+                ? "Inicio unido a una pared existente. Haz clic en el final; Esc cancela."
+                : "Inicio fijado. Haz clic en el final de la pared; Esc cancela.";
+            return;
+        }
+
+        var end = ResolveWallEndPoint(start, pointer_x, pointer_y);
+        var draft = PlanWallPlacementCalculator.CalculateDraft(
+            start,
+            end,
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+        ApplyWallDraft(draft);
+        if (!draft.IsValid)
+        {
+            StatusMessage = draft.Hint;
+            return;
+        }
+
+        await AddWallAsync(draft);
+    }
+
+    /// <summary>
+    /// Descarta el inicio pendiente, la cadena de paredes y la vista previa.
+    /// Se usa con Esc y al cambiar a otra herramienta.
+    /// </summary>
+    public void CancelWallDraft() => ResetWallChain();
+
+    private void ResetWallChain()
+    {
+        _wall_start = null;
+        _wall_direction = null;
+        _wall_chain_points.Clear();
+        _wall_chain_segments.Clear();
+        HasWallStart = false;
+        ClearWallPlacementPreview();
+    }
+
+    /// <summary>Oculta la línea de vista previa y mantiene el inicio si existe.</summary>
+    public void ClearWallPlacementPreview()
+    {
+        HasWallPreview = false;
+        IsWallPreviewValid = false;
+        WallPreviewX1 = 0;
+        WallPreviewY1 = 0;
+        WallPreviewX2 = 0;
+        WallPreviewY2 = 0;
+        WallPreviewLengthLabel = string.Empty;
+        WallPreviewAngleLabel = string.Empty;
+        WallPlacementHint = ActivePlanTool == PlanToolKind.Wall
+            ? _wall_start is null
+                ? "Haz clic para fijar el inicio de la pared."
+                : "Inicio fijado. Haz clic en el final de la pared; Esc cancela."
+            : string.Empty;
+    }
+
+    private PlanWallPoint ResolveWallPoint(double pointer_x, double pointer_y) =>
+        PlanWallPlacementCalculator.ResolvePoint(
+            pointer_x,
+            pointer_y,
+            GetViewedWalls(),
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+
+    /// <summary>
+    /// Resuelve el final de la pared. Los extremos y el cuerpo de otras paredes
+    /// tienen prioridad. Si no hay imán, la pared conserva la dirección que ya
+    /// tenía y solo cambia cuando el puntero se aparta dos cuadrículas o más.
+    /// </summary>
+    private PlanWallPoint ResolveWallEndPoint(
+        PlanWallPoint start,
+        double pointer_x,
+        double pointer_y)
+    {
+        var raw = ResolveWallPoint(pointer_x, pointer_y);
+        var delta_x = (double)(raw.X - start.X);
+        var delta_z = (double)(raw.Z - start.Z);
+        var length = Math.Sqrt((delta_x * delta_x) + (delta_z * delta_z));
+        if (length < 0.001)
+        {
+            return raw;
+        }
+
+        var unit_x = delta_x / length;
+        var unit_z = delta_z / length;
+        if (raw.IsSnapped)
+        {
+            // El imán manda: la pared se une al extremo o al cuerpo elegido.
+            _wall_direction = (unit_x, unit_z);
+            return raw;
+        }
+
+        var threshold = Math.Max(1, PlanGridStepCentimeters) * 2;
+        if (_wall_direction is not { } direction)
+        {
+            direction = (unit_x, unit_z);
+            _wall_direction = direction;
+        }
+        else
+        {
+            var perpendicular = Math.Abs((delta_x * direction.Z) - (delta_z * direction.X));
+            if (perpendicular >= threshold)
+            {
+                direction = (unit_x, unit_z);
+                _wall_direction = direction;
+            }
+        }
+
+        var projection = (delta_x * direction.X) + (delta_z * direction.Z);
+        if (projection <= 0)
+        {
+            // El puntero pasó detrás del inicio: la pared cambia de sentido.
+            direction = (unit_x, unit_z);
+            _wall_direction = direction;
+            projection = length;
+        }
+
+        var end_x = Math.Round((double)start.X + (direction.X * projection), 1);
+        var end_z = Math.Round((double)start.Z + (direction.Z * projection), 1);
+        var (pixel_x, pixel_y) = PlanWallPlacementCalculator.ToPixels(
+            (decimal)end_x,
+            (decimal)end_z,
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+        return new PlanWallPoint(
+            (decimal)end_x,
+            (decimal)end_z,
+            pixel_x,
+            pixel_y,
+            IsSnapped: false,
+            IsEndpoint: false);
+    }
+
+    private static bool SamePoint(PlanWallPoint left, PlanWallPoint right) =>
+        Math.Abs(left.X - right.X) < 0.05m
+        && Math.Abs(left.Z - right.Z) < 0.05m;
+
+    private void ApplyWallDraft(PlanWallDraft draft)
+    {
+        HasWallPreview = true;
+        WallPreviewX1 = draft.Preview.X1;
+        WallPreviewY1 = draft.Preview.Y1;
+        WallPreviewX2 = draft.Preview.X2;
+        WallPreviewY2 = draft.Preview.Y2;
+        WallPreviewThickness = draft.Preview.Thickness;
+        WallPreviewLabelX = draft.Preview.LabelX;
+        WallPreviewLabelY = draft.Preview.LabelY;
+        WallPreviewLengthLabel = draft.LengthLabel;
+        WallPreviewAngleLabel = draft.AngleLabel;
+        IsWallPreviewValid = draft.IsValid;
+        WallPlacementHint = draft.Hint;
+    }
+
+    private void UpdateWallStartMarker()
+    {
+        if (_wall_start is not { } start)
+        {
+            HasWallStart = false;
+            WallStartMarkerX = 0;
+            WallStartMarkerY = 0;
+            return;
+        }
+
+        var (pixel_x, pixel_y) = PlanWallPlacementCalculator.ToPixels(
+            start.X,
+            start.Z,
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y);
+        WallStartMarkerX = pixel_x - 5;
+        WallStartMarkerY = pixel_y - 5;
+        HasWallStart = true;
+    }
+
+    private async Task AddWallAsync(PlanWallDraft draft)
+    {
+        if (_plan_view_space_id is not Guid space_id || GetViewedSpace() is not { } viewed)
+        {
+            return;
+        }
+
+        _is_placing_wall = true;
+        try
+        {
+            var before = ToWallInputs(viewed.Walls);
+            var walls = ToWallInputs(viewed.Walls);
+            walls.Add(new SpaceWallInput(
+                draft.Start.X,
+                draft.Start.Z,
+                draft.End.X,
+                draft.End.Z,
+                PlanWallPlacementCalculator.default_wall_thickness_centimeters,
+                PlanWallPlacementCalculator.default_wall_height_centimeters));
+
+            ClearWallPlacementPreview();
+
+            if (!await SaveOpeningsChangeAsync(
+                    space_id,
+                    before,
+                    walls,
+                    $"Pared de {draft.LengthLabel} creada."))
+            {
+                return;
+            }
+
+            _wall_chain_segments.Add((draft.Start, draft.End));
+            var closes_loop = draft.End.IsSnapped
+                && _wall_chain_points.Count >= 3
+                && SamePoint(draft.End, _wall_chain_points[0]);
+            if (closes_loop)
+            {
+                await CreateRoomFromClosedWallsAsync();
+                return;
+            }
+
+            if (draft.End.IsSnapped)
+            {
+                ResetWallChain();
+                WallPlacementHint = "Pared creada y unida. Haz clic para empezar otra; Ctrl+Z deshace.";
+                return;
+            }
+
+            // Sin unión: el dibujo continúa desde el final de la pared creada.
+            _wall_start = draft.End;
+            _wall_chain_points.Add(draft.End);
+            _wall_direction = null;
+            UpdateWallStartMarker();
+            HasWallPreview = false;
+            WallPlacementHint = "Pared creada. El dibujo continúa desde el final; Esc cancela.";
+        }
+        finally
+        {
+            _is_placing_wall = false;
+        }
+    }
+
+    /// <summary>
+    /// Convierte un contorno de paredes cerrado en una habitación hija del
+    /// espacio que se está viendo. Las paredes del contorno se trasladan a la
+    /// nueva habitación con coordenadas relativas a su posición.
+    /// </summary>
+    private async Task CreateRoomFromClosedWallsAsync()
+    {
+        if (_is_creating_room_from_walls || _wall_chain_points.Count < 3)
+        {
+            ResetWallChain();
+            return;
+        }
+
+        var points = _wall_chain_points.ToList();
+        var segments = _wall_chain_segments.ToList();
+        var min_x = points.Min(point => point.X);
+        var min_z = points.Min(point => point.Z);
+        var max_x = points.Max(point => point.X);
+        var max_z = points.Max(point => point.Z);
+        var width = max_x - min_x;
+        var depth = max_z - min_z;
+        if (width < SpaceOpeningRules.minimum_wall_length_centimeters
+            || depth < SpaceOpeningRules.minimum_wall_length_centimeters
+            || CalculatePolygonArea(points) < 1)
+        {
+            ResetWallChain();
+            StatusMessage = "El contorno es demasiado pequeño para crear una habitación.";
+            return;
+        }
+
+        var viewed = GetViewedSpace();
+        var allowed_types = SpaceOptionsBuilder.GetAllowedChildTypes(viewed?.Type);
+        if (allowed_types.Count == 0)
+        {
+            ResetWallChain();
+            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro espacio.");
+            return;
+        }
+
+        var room_type = allowed_types.Contains(SpaceType.Room)
+            ? SpaceType.Room
+            : allowed_types[0];
+        var (_, room_height, _) = SpaceOptionsBuilder.SuggestDimensions(room_type);
+        var sibling_count = viewed is null
+            ? _space_tree_data.Count
+            : _space_index.TryGetValue(viewed.Id, out var viewed_node)
+                ? viewed_node.Children.Count
+                : 0;
+        var normalized_points = BuildNormalizedPolygon(points, min_x, min_z, width, depth);
+
+        var editor_result = _dialog_service.ShowSpaceEditor(new SpaceEditorContext(
+            allowed_types,
+            room_type,
+            viewed?.Id,
+            viewed?.Name ?? "Raíz",
+            sibling_count,
+            SuggestedPositionX: min_x,
+            SuggestedPositionZ: min_z,
+            SuggestedShapeKind: SpaceShapeKind.Polygon,
+            SuggestedWidth: width,
+            SuggestedHeight: room_height,
+            SuggestedDepth: depth,
+            SuggestedShapePoints: normalized_points));
+        if (editor_result is null)
+        {
+            ResetWallChain();
+            return;
+        }
+
+        _is_creating_room_from_walls = true;
+        try
+        {
+            var room_id = await CreateSpaceFromEditorAsync(editor_result, _plan_view_space_id);
+            if (room_id is null)
+            {
+                ResetWallChain();
+                return;
+            }
+
+            var scale_x = width > 0 ? editor_result.Width / width : 1;
+            var scale_z = depth > 0 ? editor_result.Depth / depth : 1;
+            var room_walls = segments
+                .Select(segment => new SpaceWallInput(
+                    (segment.Start.X - min_x) * scale_x,
+                    (segment.Start.Z - min_z) * scale_z,
+                    (segment.End.X - min_x) * scale_x,
+                    (segment.End.Z - min_z) * scale_z,
+                    PlanWallPlacementCalculator.default_wall_thickness_centimeters,
+                    PlanWallPlacementCalculator.default_wall_height_centimeters))
+                .ToList();
+
+            if (GetViewedSpace() is { } current_view)
+            {
+                var remaining = ToWallInputs(current_view.Walls);
+                foreach (var segment in segments)
+                {
+                    remaining.RemoveAll(wall => IsSameWall(wall, segment));
+                }
+
+                await _inventory_service.SaveSpaceOpeningsAsync(
+                    new SaveSpaceOpeningsCommand(current_view.Id, remaining));
+            }
+
+            var child_result = await _inventory_service.SaveSpaceOpeningsAsync(
+                new SaveSpaceOpeningsCommand(room_id.Value, room_walls));
+            if (child_result.IsFailure)
+            {
+                StatusMessage = child_result.Error!.Message;
+            }
+
+            await ReloadPlanLevelAfterDoorAsync();
+            StatusMessage = $"Habitación «{editor_result.Name}» creada con las paredes del contorno.";
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
+        }
+        finally
+        {
+            _is_creating_room_from_walls = false;
+            ResetWallChain();
+        }
+    }
+
+    private static bool IsSameWall(
+        SpaceWallInput wall,
+        (PlanWallPoint Start, PlanWallPoint End) segment) =>
+        Math.Abs(wall.StartX - segment.Start.X) < 0.05m
+        && Math.Abs(wall.StartZ - segment.Start.Z) < 0.05m
+        && Math.Abs(wall.EndX - segment.End.X) < 0.05m
+        && Math.Abs(wall.EndZ - segment.End.Z) < 0.05m;
+
+    private static double CalculatePolygonArea(IReadOnlyList<PlanWallPoint> points)
+    {
+        var area = 0.0;
+        for (var index = 0; index < points.Count; index++)
+        {
+            var next = points[(index + 1) % points.Count];
+            area += ((double)points[index].X * (double)next.Z)
+                - ((double)next.X * (double)points[index].Z);
+        }
+
+        return Math.Abs(area) / 2;
+    }
+
+    private static string BuildNormalizedPolygon(
+        IReadOnlyList<PlanWallPoint> points,
+        decimal min_x,
+        decimal min_z,
+        decimal width,
+        decimal depth)
+    {
+        var coordinates = points.Select(point =>
+        {
+            var x = Math.Clamp((point.X - min_x) / width, 0, 1);
+            var z = Math.Clamp((point.Z - min_z) / depth, 0, 1);
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Math.Round(x, 4)},{Math.Round(z, 4)}");
+        });
+        return string.Join(';', coordinates);
+    }
+
+    private static List<SpaceWallInput> ToWallInputs(IReadOnlyList<SpaceWallDto> walls)
+    {
+        var inputs = new List<SpaceWallInput>(walls.Count);
+        foreach (var wall in walls)
+        {
+            var doors = wall.Doors
+                .Select(door => new SpaceDoorInput(
+                    door.OffsetCentimeters,
+                    door.Width,
+                    door.Height))
+                .ToList();
+            inputs.Add(new SpaceWallInput(
+                wall.StartX,
+                wall.StartZ,
+                wall.EndX,
+                wall.EndZ,
+                wall.Thickness,
+                wall.Height,
+                doors));
+        }
+
+        return inputs;
+    }
+
+    private async Task ReloadPlanLevelAfterDoorAsync()
+    {
+        if (_plan_view_space_id is not Guid viewed_id)
+        {
+            return;
+        }
+
+        await SelectSpaceByIdInternalAsync(
+            viewed_id,
+            preserve_item: true,
+            preserve_plan_history: true);
+    }
+
+    /// <summary>
+    /// Ajusta el zoom para que todo el plano entre en la ventana sin recortes.
+    /// Nunca supera el 100 %; devuelve el zoom aplicado.
+    /// </summary>
+    public double FitPlanToViewport(double viewport_width, double viewport_height)
+    {
+        var content_width = PlanZoom > 0 ? PlanCanvasWidth / PlanZoom : PlanCanvasWidth;
+        var content_height = PlanZoom > 0 ? PlanCanvasHeight / PlanZoom : PlanCanvasHeight;
+        PlanZoom = PlanViewportCalculator.CalculateFitZoom(
+            content_width,
+            content_height,
+            viewport_width,
+            viewport_height,
+            PlanViewportCalculator.minimum_zoom,
+            1.0);
+        return PlanZoom;
+    }
+
+    private void ActivatePlanTool(string tool)
+    {
+        if (Enum.TryParse<PlanToolKind>(tool, ignoreCase: true, out var parsed_tool)
+            && Enum.IsDefined(parsed_tool))
+        {
+            ActivePlanTool = parsed_tool;
+        }
     }
 
     private void RaisePlanContainerChanged()
@@ -1444,7 +4069,10 @@ public sealed class MainViewModel : ObservableObject
 
     private void UpdatePlanCanvasSize()
     {
-        var (canvas_width, canvas_height) = PlanLayoutCalculator.CalculateCanvasSize(BuildPlanRectangles());
+        var (canvas_width, canvas_height) = PlanLayoutCalculator.CalculateCanvasSize(
+            BuildPlanRectangles(),
+            _plan_origin_x,
+            _plan_origin_y);
         PlanCanvasWidth = Math.Max(600, canvas_width);
         PlanCanvasHeight = Math.Max(360, canvas_height);
         UpdatePlanGrid();
@@ -1453,16 +4081,23 @@ public sealed class MainViewModel : ObservableObject
     private List<PlanPixelRect> BuildPlanRectangles()
     {
         var rectangles = PlanSpaces
-            .Select(plan_space => new PlanPixelRect(plan_space.Left, plan_space.Top, plan_space.Width, plan_space.Height))
+            .Select(plan_space => new PlanPixelRect(
+                plan_space.Left,
+                plan_space.Top,
+                plan_space.Width,
+                plan_space.Height,
+                plan_space.RotationAngle))
             .ToList();
 
-        if (HasPlanContainer)
+        // Las paredes también definen el tamaño del lienzo: un espacio grande y
+        // vacío no debe recortar su perímetro.
+        foreach (var wall in PlanWalls)
         {
             rectangles.Add(new PlanPixelRect(
-                PlanContainerLeft,
-                PlanContainerTop,
-                PlanContainerWidth,
-                PlanContainerHeight));
+                Math.Min(wall.X1, wall.X2),
+                Math.Min(wall.Y1, wall.Y2),
+                Math.Abs(wall.X2 - wall.X1),
+                Math.Abs(wall.Y2 - wall.Y1)));
         }
 
         return rectangles;
@@ -1820,13 +4455,46 @@ public sealed class MainViewModel : ObservableObject
     /// Mueve todos los lotes activos de un artículo al espacio del plano donde
     /// se ha soltado, sin cambiar el nivel que se está viendo.
     /// </summary>
-    public async Task<bool> MoveItemToPlanSpaceAsync(PlanSpaceViewModel target_space, Guid item_id)
+    public Task<bool> MoveItemToPlanSpaceAsync(PlanSpaceViewModel target_space, Guid item_id)
     {
         ArgumentNullException.ThrowIfNull(target_space);
+        return MoveItemToSpaceAsync(
+            target_space.Id,
+            target_space.Name,
+            target_space.AcceptsItems,
+            item_id);
+    }
 
-        if (!target_space.AcceptsItems)
+    /// <summary>Mueve un artículo al espacio que muestra la tabla inferior.</summary>
+    public async Task<bool> MoveItemToContentSpaceAsync(Guid item_id)
+    {
+        if (_content_space_id is not Guid space_id || string.IsNullOrWhiteSpace(_content_space_name))
         {
-            StatusMessage = $"«{target_space.Name}» no puede almacenar artículos.";
+            StatusMessage = "No hay un espacio de destino en la tabla.";
+            return false;
+        }
+
+        var accepts_items = PlanSpaces
+            .FirstOrDefault(candidate => candidate.Id == space_id)?.AcceptsItems
+            ?? (space_id == SelectedSpace?.Id
+                && SelectedSpace is { } space
+                && SpaceOptionsBuilder.IsStorable(space.Type));
+        return await MoveItemToSpaceAsync(
+            space_id,
+            _content_space_name,
+            accepts_items,
+            item_id);
+    }
+
+    private async Task<bool> MoveItemToSpaceAsync(
+        Guid target_space_id,
+        string target_space_name,
+        bool accepts_items,
+        Guid item_id)
+    {
+        if (!accepts_items)
+        {
+            StatusMessage = $"«{target_space_name}» no puede almacenar artículos.";
             return false;
         }
 
@@ -1847,15 +4515,15 @@ public sealed class MainViewModel : ObservableObject
             return false;
         }
 
-        if (active_lots.All(lot => lot.SpaceId == target_space.Id))
+        if (active_lots.All(lot => lot.SpaceId == target_space_id))
         {
-            StatusMessage = $"«{detail.Item.Name}» ya está en «{target_space.Name}».";
+            StatusMessage = $"«{detail.Item.Name}» ya está en «{target_space_name}».";
             return false;
         }
 
         if (!_dialog_service.Confirm(
                 "Mover artículo",
-                $"¿Mover todos los lotes de «{detail.Item.Name}» a «{target_space.Name}»?"))
+                $"¿Mover todos los lotes de «{detail.Item.Name}» a «{target_space_name}»?"))
         {
             StatusMessage = "Movimiento cancelado.";
             return false;
@@ -1863,7 +4531,7 @@ public sealed class MainViewModel : ObservableObject
 
         var result = await _inventory_service.MoveItemAsync(new MoveItemCommand(
             item_id,
-            target_space.Id));
+            target_space_id));
         if (result.IsFailure)
         {
             _dialog_service.ShowError(result.Error!.Message);
@@ -1873,7 +4541,7 @@ public sealed class MainViewModel : ObservableObject
 
         IsSearchOpen = false;
         await ReloadAfterPlanDropAsync(item_id);
-        StatusMessage = $"«{detail.Item.Name}» movido a «{target_space.Name}».";
+        StatusMessage = $"«{detail.Item.Name}» movido a «{target_space_name}».";
         return true;
     }
 
@@ -1890,13 +4558,22 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private async Task AddSpaceAsync()
+    private Task AddSpaceAsync() =>
+        AddSpaceAsync(
+            SelectedSpace is { } space
+                ? new SpaceParent(space.Id, space.Name, space.Type)
+                : null,
+            SelectedSpace?.Id);
+
+    private async Task AddSpaceAsync(
+        SpaceParent? parent_space,
+        Guid? viewed_space_id,
+        CancellationToken cancellation_token = default)
     {
-        var parent_space = SelectedSpace;
         var allowed_types = SpaceOptionsBuilder.GetAllowedChildTypes(parent_space?.Type);
         if (allowed_types.Count == 0)
         {
-            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro nivel del árbol.");
+            _dialog_service.ShowError("Este espacio no admite subespacios. Selecciona otro espacio.");
             return;
         }
 
@@ -1918,10 +4595,13 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        await CreateSpaceFromEditorAsync(editor_result);
+        await CreateSpaceFromEditorAsync(editor_result, viewed_space_id, cancellation_token);
     }
 
-    private async Task<Guid?> CreateSpaceFromEditorAsync(SpaceEditorResult editor_result)
+    private async Task<Guid?> CreateSpaceFromEditorAsync(
+        SpaceEditorResult editor_result,
+        Guid? viewed_space_id,
+        CancellationToken cancellation_token = default)
     {
         var result = await _inventory_service.CreateSpaceAsync(new CreateSpaceCommand(
             editor_result.Type,
@@ -1946,11 +4626,29 @@ public sealed class MainViewModel : ObservableObject
             return null;
         }
 
-        await RefreshTreeAsync();
-        await SelectSpaceByIdInternalAsync(result.Value, preserve_item: false);
+        await RefreshTreeAsync(cancellation_token);
+
+        // Se vuelve a cargar el nivel que se estaba viendo, no el espacio
+        // creado. Así crear una habitación no cambia el plano ni el enfoque.
+        if (viewed_space_id is Guid current_space_id)
+        {
+            await SelectSpaceByIdInternalAsync(
+                current_space_id,
+                preserve_item: true,
+                cancellation_token);
+
+            var created_space = PlanSpaces.FirstOrDefault(candidate => candidate.Id == result.Value);
+            if (created_space is not null)
+            {
+                SelectPlanSpace(created_space);
+            }
+        }
+
         StatusMessage = $"Espacio «{editor_result.Name}» creado.";
         return result.Value;
     }
+
+    private sealed record SpaceParent(Guid Id, string Name, SpaceType Type);
 
     private async Task EditSpaceAsync()
     {
@@ -1987,13 +4685,15 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
+        var parent_changed = editor_result.ParentId != current_space.ParentId;
+        var should_move = parent_changed || editor_result.PlaceAutomatically;
         var update_result = await _inventory_service.UpdateSpaceAsync(new UpdateSpaceCommand(
             current_space.Id,
             editor_result.Name,
             editor_result.Description,
-            editor_result.PositionX,
+            should_move ? null : editor_result.PositionX,
             null,
-            editor_result.PositionZ,
+            should_move ? null : editor_result.PositionZ,
             editor_result.Width,
             editor_result.Height,
             editor_result.Depth,
@@ -2010,10 +4710,15 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var moved = false;
-        if (editor_result.ParentId != current_space.ParentId)
+        if (should_move)
         {
             var move_result = await _inventory_service.MoveSpaceAsync(
-                new MoveSpaceCommand(current_space.Id, editor_result.ParentId));
+                new MoveSpaceCommand(
+                    current_space.Id,
+                    editor_result.ParentId,
+                    PositionX: editor_result.PlaceAutomatically ? null : editor_result.PositionX,
+                    PositionZ: editor_result.PlaceAutomatically ? null : editor_result.PositionZ,
+                    PlaceAutomatically: editor_result.PlaceAutomatically));
 
             if (move_result.IsFailure)
             {

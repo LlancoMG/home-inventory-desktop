@@ -32,14 +32,18 @@
       <Grid Margin="0,0,0,12">
         <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" />
         <TextBox x:Name="PasswordTextBox" Visibility="Collapsed" TextChanged="OnPasswordTextChanged" />
-        <Button x:Name="TogglePasswordButton" Content="Ver" Style="{StaticResource GhostButton}" Width="58" Height="30" Margin="0,3,3,3" HorizontalAlignment="Right" Click="OnTogglePasswordClick" AutomationProperties.Name="Mostrar contraseña" />
+        <Button x:Name="TogglePasswordButton" Style="{StaticResource PasswordIconButton}" Margin="0,0,3,0" HorizontalAlignment="Right" Click="OnTogglePasswordClick" AutomationProperties.Name="Mostrar contraseña" ToolTip="Mostrar u ocultar contraseña">
+          <Path Data="M 2,12 C 6,4 18,4 22,12 C 18,20 6,20 2,12 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+        </Button>
       </Grid>
 
       <TextBlock Text="REPETIR CONTRASEÑA *" Style="{StaticResource SectionTitle}" />
       <Grid Margin="0,0,0,12">
         <PasswordBox x:Name="ConfirmPasswordBox" PasswordChanged="OnConfirmPasswordChanged" />
         <TextBox x:Name="ConfirmPasswordTextBox" Visibility="Collapsed" TextChanged="OnConfirmPasswordTextChanged" />
-        <Button x:Name="ToggleConfirmPasswordButton" Content="Ver" Style="{StaticResource GhostButton}" Width="58" Height="30" Margin="0,3,3,3" HorizontalAlignment="Right" Click="OnToggleConfirmPasswordClick" AutomationProperties.Name="Mostrar confirmación de contraseña" />
+        <Button x:Name="ToggleConfirmPasswordButton" Style="{StaticResource PasswordIconButton}" Margin="0,0,3,0" HorizontalAlignment="Right" Click="OnToggleConfirmPasswordClick" AutomationProperties.Name="Mostrar confirmación de contraseña" ToolTip="Mostrar u ocultar contraseña">
+          <Path Data="M 2,12 C 6,4 18,4 22,12 C 18,20 6,20 2,12 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" />
+        </Button>
       </Grid>
 
       <TextBlock Text="Mínimo 8 caracteres, con al menos una letra y un número."

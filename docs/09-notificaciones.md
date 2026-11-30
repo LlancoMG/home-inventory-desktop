@@ -23,13 +23,15 @@ Define qué avisos genera la app, cuándo, cómo se configuran y cómo se muestr
 
 Prioridad, de más a menos específica: **artículo → categoría → hogar**. El valor por defecto del hogar es de **2 semanas (14 días)**. Cada usuario puede desactivar tipos para sí mismo.
 
+Implementado en `T-8.06`: `AlertSettings` guarda `ExpiryAlertDays`, `WarrantyAlertDays` y `LoanDueSoonDays` por hogar, con valores por defecto 14, 14 y 3 y rango 0–365. Sin fila se usan esos valores sin crearla; `CU-65` permite consultarlos y actualizarlos. La garantía y el préstamo usan el umbral del hogar, y el vencimiento respeta la prioridad artículo → categoría → hogar. El filtro `ExpiringSoon` de la búsqueda aplica el mismo umbral.
+
 ## 4. Cómo se calculan
 
 1. Un `NotificationEvaluator` (caso de uso `EvaluateAlerts`) revisa lotes, artículos y préstamos con el reloj `IClock`.
-2. Un `BackgroundService` con `PeriodicTimer` lo ejecuta al iniciar la aplicación y luego cada hora; también se dispara tras cambios relevantes de stock.
-3. Cada notificación tiene una **clave de deduplicación** (`tipo + entidad + periodo`), para no repetirla en cada evaluación.
-4. Si la condición deja de cumplirse (se repuso el stock, se devolvió el préstamo), la notificación se marca como **resuelta**.
-5. Las notificaciones `ChangedByOther` nacen de eventos de dominio en el momento del cambio y se agrupan para no saturar.
+2. Un `BackgroundService` con `PeriodicTimer` lo ejecuta al iniciar la aplicación y luego cada hora (intervalo configurable con `AlertEvaluationOptions`). Un fallo puntual se registra y no detiene la aplicación.
+3. Cada notificación tiene una **clave de deduplicación** (`tipo + entidad + periodo`), para no repetirla en cada evaluación. El periodo es la fecha del vencimiento, la garantía o la devolución (`yyyyMMdd`) y `current` para el stock.
+4. Si la condición deja de cumplirse (se repuso el stock, se devolvió el préstamo), la notificación se marca como **resuelta**; si vuelve a cumplirse, se **reabre** salvo que el usuario la haya descartado.
+5. Las notificaciones `ChangedByOther` se generan en la capa de aplicación antes de guardar el cambio: una por cada miembro del hogar distinto del autor, agrupadas por artículo, autor y día (`yyyyMMdd`) para no saturar.
 
 ## 5. Ciclo de vida
 
@@ -40,6 +42,8 @@ Nueva → Leída → (Pospuesta hasta una fecha) → Descartada o Resuelta autom
 - **Escritorio:** icono de campana con contador en la barra superior; al abrirlo, lista ordenada por severidad y fecha; clic lleva al artículo o espacio y lo resalta en el plano. Aviso emergente discreto dentro de la ventana para las críticas.
 - **Móvil:** pantalla de notificaciones y contador en la barra; se actualiza al abrir la app y cada pocos segundos mientras está en primer plano (sin servicios en segundo plano en Android).
 - Solo se ven cuando la app está abierta; se acumulan mientras tanto.
+
+Implementado en `T-8.07`: la campana de la barra superior muestra el número de avisos sin leer y abre `NotificationsWindow`. La ventana presenta la lista ordenada, marca uno o todos como leídos, pospone 1, 3 o 7 días y descarta. El contador se refresca al iniciar, al actualizar la pantalla y al cerrar el centro de notificaciones. La navegación al artículo o espacio desde la lista queda para una tarea posterior. En la corrección del 2026-11-21 la lista vuelve a mostrarse (el estilo global de `ListViewItem` usaba un presentador de `GridView`), con título de 16 px, mensaje de 13 px y la entidad afectada («Artículo», «Lote de stock» o «Préstamo») junto al tipo y la fecha.
 
 ## 7. Reglas de calidad
 

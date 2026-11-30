@@ -108,6 +108,8 @@ public partial class RegisterWindow : Window
         var show_password = password_box.Visibility == Visibility.Visible;
         password_box.Visibility = show_password ? Visibility.Collapsed : Visibility.Visible;
         text_box.Visibility = show_password ? Visibility.Visible : Visibility.Collapsed;
-        toggle_button.Content = show_password ? "Ocultar" : "Ver";
+        toggle_button.SetValue(
+            System.Windows.Automation.AutomationProperties.NameProperty,
+            show_password ? "Ocultar contraseña" : "Mostrar contraseña");
     }
 }

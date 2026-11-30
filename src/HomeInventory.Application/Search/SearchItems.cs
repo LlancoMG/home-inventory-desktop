@@ -1,5 +1,6 @@
 ﻿using HomeInventory.Application.Common;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
@@ -88,6 +89,12 @@ public sealed class SearchItemsHandler
             .AsNoTracking()
             .ToDictionaryAsync(s => s.Id, cancellation_token);
 
+        var settings = await _db_context.AlertSettings
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellation_token);
+        var household_alert_days =
+            settings?.ExpiryAlertDays ?? AlertSettings.default_expiry_alert_days;
+
         var item_order = item_ids
             .Select((id, index) => (id, index))
             .ToDictionary(x => x.id, x => x.index);
@@ -127,7 +134,7 @@ public sealed class SearchItemsHandler
                 var alert_days = item.ExpiryAlertDaysOverride
                     ?? (categories.TryGetValue(item.CategoryId, out var category) && category.ExpiryAlertDays.HasValue
                         ? category.ExpiryAlertDays.Value
-                        : 14);
+                        : household_alert_days);
 
                 var is_expiring = item_lots.Any(l => l.ExpiryDate.HasValue && l.ExpiryDate.Value <= today.AddDays(alert_days));
                 if (!is_expiring)

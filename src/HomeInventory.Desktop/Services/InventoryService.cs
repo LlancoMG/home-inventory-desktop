@@ -3,12 +3,15 @@ using HomeInventory.Application.Attachments;
 using HomeInventory.Application.Categories;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
+using HomeInventory.Application.Loans;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Application.Stock;
 using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Data;
 using HomeInventory.Domain.Attachments;
+using HomeInventory.Domain.Loans;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
 using HomeInventory.Infrastructure.Persistence;
@@ -65,6 +68,33 @@ public sealed class InventoryService : IInventoryService
         await using var db_context = _database.CreateContext(_current_user.UserId);
         return await new GetSpaceLayoutHandler(db_context, new SpaceLayoutService())
             .HandleAsync(new GetSpaceLayoutQuery(root_space_id), cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<SpaceWallDto>>> GetSpaceOpeningsAsync(
+        Guid space_id,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new GetSpaceOpeningsHandler(db_context)
+            .HandleAsync(new GetSpaceOpeningsQuery(space_id), cancellation_token);
+    }
+
+    public async Task<Result> SaveSpaceOpeningsAsync(
+        SaveSpaceOpeningsCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new SaveSpaceOpeningsHandler(db_context)
+            .HandleAsync(command, cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<SpaceItemCountDto>>> GetSpaceItemCountsAsync(
+        IReadOnlyCollection<Guid> space_ids,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new GetSpaceItemCountsHandler(db_context)
+            .HandleAsync(new GetSpaceItemCountsQuery(space_ids), cancellation_token);
     }
 
     public async Task<Result<IReadOnlyList<CategoryDto>>> GetCategoriesAsync(
@@ -156,7 +186,7 @@ public sealed class InventoryService : IInventoryService
     public async Task<Result> DeleteItemAsync(Guid item_id, CancellationToken cancellation_token = default)
     {
         await using var db_context = _database.CreateContext(_current_user.UserId);
-        return await new DeleteItemHandler(db_context, _clock)
+        return await new DeleteItemHandler(db_context, _current_user, _clock)
             .HandleAsync(new DeleteItemCommand(item_id), cancellation_token);
     }
 
@@ -267,6 +297,105 @@ public sealed class InventoryService : IInventoryService
                 ResolveContentType(file_path),
                 IsPrimary: true),
             cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<LoanDto>>> GetLoansAsync(
+        LoanStatus? status = null,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ListLoansHandler(db_context, _clock)
+            .HandleAsync(new ListLoansQuery(status), cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<ContactDto>>> GetContactsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ListContactsHandler(db_context)
+            .HandleAsync(new ListContactsQuery(), cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<LendableLotDto>>> GetLendableLotsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ListLendableLotsHandler(db_context)
+            .HandleAsync(new ListLendableLotsQuery(), cancellation_token);
+    }
+
+    public async Task<Result<ContactDto>> CreateContactAsync(
+        CreateContactCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new CreateContactHandler(db_context)
+            .HandleAsync(command, cancellation_token);
+    }
+
+    public async Task<Result<Guid>> LendItemAsync(
+        LendItemCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new LendItemHandler(db_context, _current_user, _clock)
+            .HandleAsync(command, cancellation_token);
+    }
+
+    public async Task<Result<Guid>> ReturnLoanAsync(
+        ReturnLoanCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ReturnLoanHandler(db_context, _current_user, _clock)
+            .HandleAsync(command, cancellation_token);
+    }
+
+    public async Task<Result<IReadOnlyList<NotificationDto>>> GetNotificationsAsync(
+        bool only_unread = false,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ListNotificationsHandler(db_context, _current_user, _clock)
+            .HandleAsync(new ListNotificationsQuery(only_unread), cancellation_token);
+    }
+
+    public async Task<Result<int>> MarkAllNotificationsAsReadAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new MarkAllNotificationsAsReadHandler(db_context, _current_user, _clock)
+            .HandleAsync(cancellation_token);
+    }
+
+    public async Task<Result> MarkNotificationAsReadAsync(
+        Guid notification_id,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new MarkNotificationAsReadHandler(db_context, _current_user, _clock)
+            .HandleAsync(new MarkNotificationAsReadCommand(notification_id), cancellation_token);
+    }
+
+    public async Task<Result> SnoozeNotificationAsync(
+        Guid notification_id,
+        DateTimeOffset snoozed_until_utc,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new SnoozeNotificationHandler(db_context, _current_user, _clock)
+            .HandleAsync(
+                new SnoozeNotificationCommand(notification_id, snoozed_until_utc),
+                cancellation_token);
+    }
+
+    public async Task<Result> DismissNotificationAsync(
+        Guid notification_id,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new DismissNotificationHandler(db_context, _current_user, _clock)
+            .HandleAsync(new DismissNotificationCommand(notification_id), cancellation_token);
     }
 
     public async Task<Result<PhotoContentDto>> GetPrimaryItemPhotoAsync(

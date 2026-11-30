@@ -98,7 +98,6 @@ public partial class LoginWindow : Window
         var show_password = PasswordBox.Visibility == Visibility.Visible;
         PasswordBox.Visibility = show_password ? Visibility.Collapsed : Visibility.Visible;
         PasswordTextBox.Visibility = show_password ? Visibility.Visible : Visibility.Collapsed;
-        TogglePasswordButton.Content = show_password ? "Ocultar" : "Ver";
         TogglePasswordButton.SetValue(AutomationProperties.NameProperty, show_password ? "Ocultar contraseña" : "Mostrar contraseña");
     }
 

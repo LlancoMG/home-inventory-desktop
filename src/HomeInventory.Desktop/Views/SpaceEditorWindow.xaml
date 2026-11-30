@@ -80,6 +80,15 @@
           <TextBox x:Name="PositionZBox" Grid.Column="2" Text="0" />
         </Grid>
 
+        <CheckBox x:Name="AutoPlaceCheck"
+                  Content="Colocar automáticamente sin invadir otros espacios"
+                  ToolTip="Busca el primer hueco libre dentro del espacio elegido."
+                  AutomationProperties.Name="Colocar automáticamente"
+                  Margin="0,-4,0,12"
+                  Visibility="Collapsed"
+                  Checked="OnAutoPlaceChanged"
+                  Unchecked="OnAutoPlaceChanged" />
+
         <TextBlock Text="FORMA EN EL PLANO" Style="{StaticResource SectionTitle}" />
         <ComboBox x:Name="ShapeCombo"
                   Margin="0,0,0,6"
@@ -116,20 +125,37 @@
           </StackPanel>
         </StackPanel>
 
-        <TextBlock Text="COLOR (HEXADECIMAL)" Style="{StaticResource SectionTitle}" />        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="10" />
-            <ColumnDefinition Width="48" />
-          </Grid.ColumnDefinitions>
-          <TextBox x:Name="ColorBox" Grid.Column="0" Text="#4F8CFF" TextChanged="OnColorTextChanged" />
-          <Border x:Name="ColorPreview"
-                  Grid.Column="2"
-                  Background="#4F8CFF"
-                  CornerRadius="6"
-                  BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="1" />
-        </Grid>
+        <TextBlock Text="COLOR" Style="{StaticResource SectionTitle}" />
+        <ItemsControl x:Name="ColorPalette" Margin="0,0,0,8">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Width="42"
+                      Height="34"
+                      Margin="3"
+                      Padding="0"
+                      Background="{Binding Brush}"
+                      Style="{StaticResource BaseButton}"
+                      Click="OnPaletteColorClick"
+                      ToolTip="{Binding Name}"
+                      AutomationProperties.Name="{Binding Name}">
+                <Border BorderBrush="White"
+                        BorderThickness="1"
+                        CornerRadius="5" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border x:Name="ColorPreview"
+                Height="28"
+                CornerRadius="6"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                ToolTip="Color seleccionado" />
       </StackPanel>
     </ScrollViewer>
 

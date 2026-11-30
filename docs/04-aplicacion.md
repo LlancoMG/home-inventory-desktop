@@ -148,8 +148,47 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 ### Préstamos
 `CU-50` CreateContact · `CU-51` LendItem · `CU-52` ReturnLoan · `CU-53` ListLoans
 
+Implementados en `T-8.01` dentro de `HomeInventory.Application.Loans`:
+
+- `CreateContactHandler` valida y normaliza el contacto; devuelve `ContactDto`.
+- `LendItemHandler` comprueba lote y contacto, descuenta la cantidad del lote y registra el movimiento `Loan`, todo en un único `SaveChangesAsync`. Devuelve el identificador del préstamo. Si la cantidad supera el stock falla con `Loan.InvalidQuantity` sin tocar la base.
+- `ReturnLoanHandler` devuelve el préstamo completo: repone la cantidad en el espacio destino con movimiento `LoanReturn` y, si existe un lote activo del mismo artículo, espacio y vencimiento, se fusiona con él. Devuelve el identificador del lote destino.
+- `ListLoansHandler` proyecta `LoanDto` con los nombres de artículo y contacto, calcula el estado efectivo con `IClock` (incluido `Overdue`) y ordena los vencidos primero y los devueltos al final. El filtro `Status` se aplica sobre ese estado calculado.
+- `ListContactsHandler` y `ListLendableLotsHandler` alimentan la pantalla de escritorio: el segundo devuelve solo lotes activos con stock, con unidad y ruta de ubicación (`Casa › Cocina › Alacena`). `T-8.02` los usa para el alta de préstamos y la devolución elige el espacio destino entre los contenedores válidos.
+
 ### Notificaciones
 `CU-60` EvaluateAlerts · `CU-61` ListNotifications · `CU-62` MarkAsRead · `CU-63` SnoozeNotification · `CU-64` DismissNotification · `CU-65` UpdateAlertSettings
+
+Implementados en `T-8.03` dentro de `HomeInventory.Application.Notifications`:
+
+- `ListNotificationsHandler` devuelve los avisos visibles para la cuenta (los suyos y los del hogar), excluye descartados, resueltos y pospuestos hasta una fecha futura, y ordena por severidad y fecha descendente. `OnlyUnread` permite alimentar el contador de la campana.
+- `MarkNotificationAsReadHandler` y `MarkAllNotificationsAsReadHandler` marcan como leídas una o todas las notificaciones activas; son idempotentes.
+- `SnoozeNotificationHandler` pospone hasta una fecha futura y `DismissNotificationHandler` descarta. Las notificaciones ajenas se tratan como inexistentes (`Notification.NotFound`).
+
+Implementado en `T-8.04`:
+
+- `EvaluateAlertsHandler` (`CU-60`) revisa lotes activos, artículos y préstamos con `IClock`. Genera `Expired` o `ExpiryApproaching` según el umbral `Item.ExpiryAlertDaysOverride ?? Category.ExpiryAlertDays ?? AlertSettings.ExpiryAlertDays ?? 14`; `OutOfStock` o `LowStock` solo si `MinimumStock > 0`; `WarrantyExpiring` dentro del umbral del hogar (14 por defecto); `LoanOverdue` o `LoanDueSoon` con 3 días de antelación por defecto. Los avisos son del hogar (`UserId = null`) y llevan la ruta de ubicación en el mensaje.
+- La clave de deduplicación es estable: `tipo:entidad:Guid:fecha` (`yyyyMMdd` del vencimiento, garantía o devolución) o `current` para stock. Una segunda evaluación no duplica avisos.
+- Si la condición desaparece, el aviso activo se resuelve; si reaparece, un aviso resuelto se reabre. Los descartados por el usuario y `ChangedByOther` nunca se resuelven automáticamente. Devuelve `AlertEvaluationResult` con los contadores de creados, reabiertos y resueltos.
+
+Implementado en `T-8.05`:
+
+- `AlertEvaluationBackgroundService` (Api) ejecuta `EvaluateAlertsHandler` en un ámbito propio al arrancar y después cada hora, con `PeriodicTimer` y cancelación limpia. El host lo activa con `AddHomeInventoryAlertEvaluation`; los errores se registran sin detener el servicio.
+
+Implementado en `T-8.06`:
+
+- `GetAlertSettingsHandler` y `UpdateAlertSettingsHandler` (`CU-65`) leen y guardan los umbrales del hogar. Sin fila devuelven los valores por defecto (14, 14 y 3) sin crearla; la primera actualización hace upsert y las siguientes modifican la misma fila. Los valores deben estar entre 0 y 365.
+- `EvaluateAlertsHandler` aplica la prioridad artículo → categoría → hogar para el vencimiento, y toma del hogar los umbrales de garantía y préstamo.
+- `SearchItemsHandler` usa el mismo umbral del hogar en el filtro `ExpiringSoon`.
+
+Implementado en `T-8.07`:
+
+- La fachada de escritorio `IInventoryService`/`InventoryService` expone `GetNotificationsAsync` (con `only_unread`), `MarkNotificationAsReadAsync`, `MarkAllNotificationsAsReadAsync`, `SnoozeNotificationAsync` y `DismissNotificationAsync`, reutilizando `CU-61` a `CU-64` con el usuario y el reloj de la app. `MainViewModel` usa el listado filtrado para el contador de la campana.
+
+Implementado en `T-8.08`:
+
+- `ChangedByOtherNotifications.NotifyItemChangedAsync` genera avisos `ChangedByOther` (tipo `Info`) para todos los miembros del hogar excepto el autor. Se invoca antes del `SaveChangesAsync` de `MoveItem`, `DeleteItem`, `AddStock`, `RemoveStock`, `AdjustStock` y `TransferLot`, de modo que el cambio y el aviso se guardan en la misma transacción.
+- La clave de deduplicación `ChangedByOther:Item:{artículo}:{autor}:{destinatario}:{yyyyMMdd}` agrupa los cambios del mismo artículo, autor y día. El aviso guarda el nombre del artículo (incluso si ya se eliminó lógicamente) y el nombre visible del autor. `EvaluateAlertsHandler` no resuelve ni reabre estos avisos.
 
 ### Cuentas
 `CU-70` Register · `CU-71` Login · `CU-72` RefreshToken · `CU-73` ChangePassword · `CU-74` ListHouseholdMembers · `CU-75` UpdatePreferences
@@ -161,7 +200,7 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 - Los errores se devuelven como `Result`; no se lanzan excepciones por reglas de negocio.
 - Las consultas de lectura usan proyecciones a DTO (`AsNoTracking`) para ser rápidas.
 - Los DTO son `record` inmutables, separados de las entidades. El mapeo se escribe a mano (sin AutoMapper, que pasó a licencia comercial); si crece mucho se evalúa Mapperly (generador de código gratuito).
-- Los eventos de dominio se procesan al guardar para generar notificaciones y autoría.
+- La autoría se sella al guardar; los avisos de cambios de otros usuarios se generan en la capa de aplicación antes del mismo `SaveChangesAsync`, sin infraestructura de eventos de dominio.
 
 ## 6. Pruebas
 

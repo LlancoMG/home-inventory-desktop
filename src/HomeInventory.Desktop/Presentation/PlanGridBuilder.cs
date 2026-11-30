@@ -85,6 +85,48 @@ public static class PlanGridBuilder
         return new PlanGridDefinition(step_centimeters, step_pixels, minor_lines, major_lines);
     }
 
+    public static PlanGridDefinition BuildLocal(double width, double height, double scale)
+    {
+        if (width <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "El ancho debe ser mayor que cero.");
+        }
+
+        if (height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), "El alto debe ser mayor que cero.");
+        }
+
+        var step_centimeters = ChooseStepCentimeters(scale);
+        var step_pixels = step_centimeters * scale;
+        var minor_lines = new List<PlanGridLine>();
+        var major_lines = new List<PlanGridLine>();
+
+        for (var index = 0; ; index++)
+        {
+            var x = index * step_pixels;
+            if (x > width)
+            {
+                break;
+            }
+
+            AddLine(index, new PlanGridLine(x, 0, x, height), minor_lines, major_lines);
+        }
+
+        for (var index = 0; ; index++)
+        {
+            var y = index * step_pixels;
+            if (y > height)
+            {
+                break;
+            }
+
+            AddLine(index, new PlanGridLine(0, y, width, y), minor_lines, major_lines);
+        }
+
+        return new PlanGridDefinition(step_centimeters, step_pixels, minor_lines, major_lines);
+    }
+
     private static void AddLine(
         int index,
         PlanGridLine line,

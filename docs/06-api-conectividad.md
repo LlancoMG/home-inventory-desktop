@@ -38,9 +38,9 @@ Define cómo el celular se comunica con la PC: servidor HTTP, contrato, autentic
 | Fotos | `POST /attachments` (multipart: `file`, `ownerType`, `ownerId`, `isPrimary`), `GET /attachments/{id}`, `GET /attachments/{id}/thumbnail` |
 | Código de barras | `GET /lookup/barcode/{code}` (el servidor consulta Open Food Facts y guarda el resultado en caché en memoria 24 h) |
 | Préstamos | `GET /loans`, `POST /loans`, `POST /loans/{id}/return` |
-| Notificaciones | `GET /notifications?since=`, `POST /notifications/{id}/read` |
+| Notificaciones | `GET /notifications?onlyUnread=&since=`, `POST /notifications/{id}/read` |
 
-Estado actual: autenticación (`T-5.02`), espacios, categorías, artículos, búsqueda y stock (`T-5.03`), fotos (`T-5.04`), concurrencia optimista (`T-5.06`) y códigos de barras (`T-6.10`, ADR-021). Préstamos y notificaciones (`F8`) todavía no tienen casos de uso en Application.
+Estado actual: autenticación (`T-5.02`), espacios, categorías, artículos, búsqueda, stock, préstamos y notificaciones (`T-5.03`), fotos (`T-5.04`), concurrencia optimista (`T-5.06`) y códigos de barras (`T-6.10`, ADR-021).
 
 `GET /api/v1/lookup/barcode/{code}` exige autenticación; devuelve `400` con `Barcode.InvalidFormat` si el código no tiene entre 6 y 14 dígitos, `404` con `Barcode.NotFound` si Open Food Facts no conoce el producto y `503` con `Barcode.Unavailable` si el servicio externo falla o tarda más de 10 s. Los aciertos se cachean 24 h y los códigos desconocidos 1 h (máximo 500 entradas).
 
@@ -202,7 +202,7 @@ Se usan reintentos con espera creciente (`Microsoft.Extensions.Http.Resilience`)
 
 ## 8. Tiempo real (opcional)
 
-En el MVP el celular consulta `/notifications?since=` cada cierto tiempo mientras la app está abierta. Más adelante puede reemplazarse por SignalR si hace falta.
+En el MVP el celular consulta `/notifications?since=` cada cierto tiempo mientras la app está abierta (implementado en `T-5.03`). Más adelante puede reemplazarse por SignalR si hace falta.
 
 ## 9. Sincronización sin conexión (fase posterior, F13)
 
@@ -265,7 +265,11 @@ En `T-5.03` se agregaron los endpoints de negocio:
 - Rutas: `/api/v1/spaces/tree`, `/layout` y `/{id}`; `/api/v1/categories`; `/api/v1/items` (búsqueda y CRUD), `/{id}/move`, `/{id}/stock` y `/{id}/movements`; `/api/v1/stock-lots/{id}/transfer`, `/adjust` y `/remove`.
 - `HttpCurrentUser` toma `sub` y `household_id` de los claims. `HouseholdAccessFilter` devuelve 403 si el hogar del token no coincide con `IAppDbContext.HouseholdId`.
 - `IItemSearchIndexer` actualiza FTS5 al crear o editar un artículo. El host de `T-5.05` registra `IAppDbContext`, `ISearchService` e `IItemSearchIndexer`, y deja que `AddHomeInventoryAuthentication` registre `ICurrentUser` como `HttpCurrentUser` (no reutiliza la sesión de escritorio para la API).
-- Préstamos y notificaciones no se montan todavía: no existen dominio ni casos de uso; se implementarán en `F8`.
+
+En `T-5.03` (cierre 2026-11-15) se completaron préstamos y notificaciones:
+
+- `GET /api/v1/loans?status=open|returned|overdue` lista los préstamos con el nombre del artículo y del contacto; `POST /api/v1/loans` crea el préstamo y responde `201` con `CreatedResponse`; `POST /api/v1/loans/{id}/return` repone la cantidad en el espacio indicado y responde `204`. Errores estables: `Api.InvalidLoanStatus`, `Loan.InvalidQuantity`, `Loan.InvalidExpectedReturnDate`, `Loan.AlreadyReturned`, `Loan.LotNotFound`, `Loan.ContactNotFound`, `Loan.NotFound` y `Loan.SpaceNotFound`.
+- `GET /api/v1/notifications?onlyUnread=&since=` filtra por no leídas y por fecha de creación (`CreatedAtUtc > since`); `POST /api/v1/notifications/{id}/read` marca como leída una notificación de la cuenta o del hogar. Errores: `Notification.NotFound` y `Notification.NotActive` (`409`).
 
 En `T-5.04` se agregaron los endpoints de fotos:
 

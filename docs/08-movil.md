@@ -181,6 +181,30 @@ El resultado del segundo comando se guarda como secreto `ANDROID_KEYSTORE_BASE64
 - Los botones «Hacer foto» y «Elegir de galería» siguen disponibles para añadir o reemplazar la foto; al subir una nueva se actualiza la vista previa.
 - 2 pruebas nuevas (347 móviles, 0 errores) para la precarga y el fallo de descarga. Cobertura móvil global 96,41 % de líneas y 84,64 % de ramas; build Android 0 errores y APK instalado en el moto g32. Comprobación visual pendiente a cargo del usuario.
 
+### 3.17 Resultado de T-8.09 (2026-11-15)
+
+- La app móvil pasa a cinco pestañas: **Buscar**, **Espacios**, **Préstamos**, **Avisos** y **Ajustes**. `LoansPage`/`LoansViewModel` implementan «Lo que presté» con filtros **Pendientes**, **Devueltos** y **Todos**, listado con artículo, contacto, cantidad y fecha, y devolución eligiendo el espacio de destino; `NotificationsPage`/`NotificationsViewModel` muestran el contador de no leídos, alternan **Solo sin leer / Ver todos** y permiten **Marcar leída**.
+- Los ViewModels consumen los endpoints de `T-5.03`: `GET /api/v1/loans?status=`, `POST /api/v1/loans/{id}/return`, `GET /api/v1/notifications?onlyUnread=` y `POST /api/v1/notifications/{id}/read`. Los errores 404, 400/409 y de red se traducen a mensajes en `LoanMessages` y `NotificationMessages`; `ConfirmReturnAsync` libera `IsBusy` antes de recargar para no bloquearse con el guard.
+- `LoanRow` y `NotificationRow` concentran el formato en español (estado, vencimiento, severidad, tipo y fecha) y la lógica de habilitar acciones; las vistas XAML solo enlazan propiedades y comandos.
+- El contrato se exportó con `scripts/export-openapi.ps1` y se copió a `contract/openapi.json`; Kiota 1.37.0 regeneró los modelos `LoanDto`, `LoanStatus`, `NotificationDto`, `NotificationSeverity`, `NotificationType`, `CreateLoanRequest` y `ReturnLoanRequest`, más los builders de `Loans` y `Notifications`. No se editó el cliente a mano ni se agregaron paquetes.
+- 32 pruebas móviles nuevas (379 en total, 0 errores) y cobertura global **95,65 % de líneas / 82,59 % de ramas**: `LoanRow` 100 % de líneas, `LoansViewModel` 97,3 %, `NotificationRow` 87,7 % y `NotificationsViewModel` 97,7 %. Build Android 0 advertencias/0 errores y `dotnet format --verify-no-changes` limpio en ambos repositorios.
+- APK Debug generado en `src/HomeInventory.Mobile/bin/Debug/net10.0-android/com.homeinventory.mobile-Signed.apk`. La instalación y la comprobación visual en el teléfono quedan a cargo del usuario.
+
+### 3.18 Instalación del APK desde el agente (2026-11-15)
+
+- El usuario autorizó que el agente **instale o actualice el APK** en el teléfono conectado, siempre que haya una versión nueva disponible. La comprobación visual de la app sigue siendo del usuario; el agente no usa la app, no toma capturas ni maneja la pantalla.
+- ADB: `C:\Users\LlNMe\AppData\Local\Android\Sdk\platform-tools\adb.exe`. Antes de instalar se comprueba `adb devices -l`; si el teléfono aparece como `unauthorized`, se le pide al usuario que acepte el aviso de depuración USB.
+- Instalación: `adb install -r "src\HomeInventory.Mobile\bin\Debug\net10.0-android\com.homeinventory.mobile-Signed.apk"` desde `home-inventory-mobile`, y después `adb shell dumpsys package com.homeinventory.mobile` para confirmar `versionName` y la fecha de instalación.
+- Primera instalación con este permiso (2026-11-15): `adb install -r` sobre el moto g32 (`ZY22HF53BR`) terminó en `Success`; `dumpsys package com.homeinventory.mobile` confirma `versionName=1.0` y `lastUpdateTime` del 2026-11-15 12:07. La comprobación visual de las pestañas **Préstamos** y **Avisos** queda a cargo del usuario.
+
+### 3.19 Corrección del arranque tras instalar el APK (2026-11-15)
+
+- Al abrir el APK instalado a las 12:07 la app se cerraba con `XamlParseException` «StaticResource not found for key Button» al cargar `Resources/Styles/Styles.xaml` (línea 51).
+- Causa: `SecondaryButton` usaba `BasedOn="{StaticResource Button}"`, pero el estilo base de los botones era implícito (sin `x:Key`), así que la clave «Button» no existía cuando el diccionario se resolvía en el teléfono. Las pruebas portables no cargan XAML, por eso el fallo llegó hasta el dispositivo.
+- Corrección: el estilo base pasa a `x:Key="Button"` y se agrega un estilo implícito `TargetType="Button"` basado en él; todos los botones conservan su aspecto y `SecondaryButton` resuelve la clave de forma determinista.
+- Pruebas nuevas `StyleDictionaryTests` (2): verifican que todo `BasedOn="{StaticResource X}"` de `Styles.xaml` apunte a una clave definida y que existan el estilo base con clave y el implícito. Total **381 pruebas móviles** correctas, build Android 0 advertencias/0 errores y `dotnet format` limpio.
+- APK regenerado a las 12:17 con `-p:EmbedAssembliesIntoApk=true` e instalado a las 22:08 (hora del teléfono) al reconectarse el moto g32. Verificación automática: `monkey` abrió `MainActivity`, el proceso siguió vivo y `logcat` no mostró `FATAL` ni `XamlParseException`; la comprobación visual de las pestañas **Préstamos** y **Avisos** queda a cargo del usuario.
+
 ## 4. Pantallas (MVP)
 
 | Pantalla | Función |
@@ -207,7 +231,7 @@ No hay plano 2D ni vista 3D en el MVP. Una vista 2D sencilla podría sumarse lue
 3. El usuario confirma, elige ubicación, cantidad y vencimiento, y opcionalmente toma una foto.
 4. Se guarda; si el código ya existe, se ofrece sumar un lote al artículo existente.
 
-Estado actual: `T-6.09` implementa el escaneo; `T-6.10` completa el paso 2 (nombre, marca e imagen desde Open Food Facts) y el formulario queda listo para que el usuario confirme los pasos 3 y 4. Al crear, la app confirma el guardado con «Aceptar» y vuelve a Buscar. La suma automática de un lote al artículo existente sigue pendiente.
+Estado actual: `T-6.09` implementa el escaneo; `T-6.10` completa el paso 2 (nombre, marca e imagen desde Open Food Facts) y el formulario queda listo para que el usuario confirme los pasos 3 y 4. Al crear, la app confirma el guardado con «Aceptar» y vuelve a Buscar. La suma automática de un lote al artículo existente sigue pendiente. `T-8.09` implementa las pestañas de «Préstamos» (`LoansPage`/`LoansViewModel`) y «Avisos» (`NotificationsPage`/`NotificationsViewModel`) con sincronización API, devolución de préstamos a espacio destino y marcado de avisos leídos.
 
 **PC no disponible:** pantalla de error con mensaje claro y botón para reintentar. Nada se pierde porque en el MVP no se guarda nada sin conexión.
 

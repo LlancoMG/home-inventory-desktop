@@ -1,6 +1,7 @@
-<Window x:Class="HomeInventory.Desktop.MainWindow"
+﻿<Window x:Class="HomeInventory.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HomeInventory.Desktop.Views"
         Title="Inventario del Hogar"
         Width="1440"
         Height="840"
@@ -9,7 +10,47 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}"
         PreviewKeyDown="OnWindowPreviewKeyDown"
+        PreviewKeyUp="OnWindowPreviewKeyUp"
         Deactivated="OnWindowDeactivated">
+  <Window.Resources>
+    <!-- Botón de la paleta de herramientas: se comporta como opción única y
+         muestra el estado activo con el color de selección del tema. -->
+    <Style x:Key="PlanToolButton" TargetType="RadioButton">
+      <Setter Property="Margin" Value="0,0,0,6" />
+      <Setter Property="Padding" Value="6,6" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="ToolBorder"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
   <Grid Margin="16">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -154,6 +195,33 @@
                   Style="{StaticResource BaseButton}"
                   Command="{Binding AddSpaceCommand}"
                   ToolTip="Nuevo espacio (Ctrl+Shift+N)" />
+          <Button Content="Préstamos"
+                  Style="{StaticResource BaseButton}"
+                  Command="{Binding OpenLoansCommand}"
+                  ToolTip="Lo que presté"
+                  AutomationProperties.Name="Lo que presté" />
+          <Grid VerticalAlignment="Center">
+            <Button Content="🔔"
+                    Style="{StaticResource IconButton}"
+                    Command="{Binding OpenNotificationsCommand}"
+                    ToolTip="Notificaciones"
+                    AutomationProperties.Name="Notificaciones" />
+            <Border Background="{DynamicResource DangerBrush}"
+                    CornerRadius="8"
+                    MinWidth="16"
+                    Height="16"
+                    Padding="3,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,-4,-4,0"
+                    Visibility="{Binding HasUnreadNotifications, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{Binding NotificationBadgeText}"
+                         FontSize="9"
+                         Foreground="White"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Border>
+          </Grid>
           <Button Content="⟳"
                   Style="{StaticResource GhostButton}"
                   Command="{Binding RefreshCommand}"
@@ -178,15 +246,16 @@
     <!-- Contenido principal -->
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="300" />
-        <ColumnDefinition Width="8" />
+        <ColumnDefinition Width="110" />
+        <ColumnDefinition Width="0" />
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="8" />
         <ColumnDefinition Width="370" />
       </Grid.ColumnDefinitions>
 
-      <!-- Árbol de espacios -->
-      <Border Grid.Column="0" Style="{StaticResource PanelBorder}">
+      <!-- El árbol ya no se muestra: la navegación es el plano y las migas.
+           Esta columna se libera para la futura paleta de herramientas. -->
+      <Border Grid.Column="0" Style="{StaticResource PanelBorder}" Visibility="Collapsed">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -222,8 +291,13 @@
                       ItemsSource="{Binding SpaceTree}"
                       SelectedItemChanged="OnSpaceSelectionChanged"
                       VirtualizingPanel.IsVirtualizing="False">
+              <TreeView.Resources>
+                <Style TargetType="ScrollViewer"
+                       BasedOn="{StaticResource LeftScrollViewer}" />
+              </TreeView.Resources>
               <TreeView.ItemContainerStyle>
-                <Style TargetType="TreeViewItem">
+                <Style TargetType="TreeViewItem"
+                       BasedOn="{StaticResource {x:Type TreeViewItem}}">
                   <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                   <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                   <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
@@ -234,6 +308,13 @@
                   <Setter Property="BorderThickness" Value="0" />
                   <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                   <EventSetter Event="Selected" Handler="OnTreeItemSelected" />
+                  <Style.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                      <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+                      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                      <Setter Property="BorderThickness" Value="1" />
+                    </Trigger>
+                  </Style.Triggers>
                 </Style>
               </TreeView.ItemContainerStyle>
               <TreeView.ItemTemplate>
@@ -268,10 +349,10 @@
 
           <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0">
             <Button Content="＋ Espacio"
-                    Style="{StaticResource BaseButton}"
+                    Style="{StaticResource PrimaryButton}"
                     Command="{Binding AddSpaceCommand}" />
             <Button Content="Editar"
-                    Style="{StaticResource BaseButton}"
+                    Style="{StaticResource EditButton}"
                     Command="{Binding EditSpaceCommand}" />
             <Button Content="Eliminar"
                     Style="{StaticResource DangerButton}"
@@ -280,10 +361,93 @@
         </Grid>
       </Border>
 
+      <!-- Paleta de herramientas del plano 2D. El árbol sigue oculto: la
+           navegación jerárquica es el plano, la vista 3D y las migas. -->
+      <Border Grid.Column="0"
+              Style="{StaticResource PanelBorder}"
+              Margin="0,0,8,0"
+              IsEnabled="{Binding IsPlan2DMode}">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0"
+                     Text="HERRAMIENTAS"
+                     Style="{StaticResource SectionTitle}"
+                     HorizontalAlignment="Center"
+                     FontSize="10"
+                     Margin="0,0,0,8" />
+
+          <StackPanel Grid.Row="1">
+            <RadioButton Content="Seleccionar"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsSelectToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Select"
+                         ToolTip="Seleccionar y mover espacios (V)" />
+            <RadioButton Content="Rectángulo"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsRectangleToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Rectangle"
+                         ToolTip="Crear un rectángulo (R)" />
+            <RadioButton Content="Óvalo"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsEllipseToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Ellipse"
+                         ToolTip="Crear un óvalo (O)" />
+            <RadioButton Content="Polígono"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsPolygonToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Polygon"
+                         ToolTip="Dibujar un polígono libre (P)" />
+            <RadioButton Content="Puerta"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsDoorToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Door"
+                         ToolTip="Colocar o quitar una puerta en el borde de una habitación (Mayús+P)" />
+            <RadioButton Content="Paredes"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsWallToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Wall"
+                         ToolTip="Dibujar una pared con dos clics (M)" />
+
+            <Separator Margin="0,8" />
+
+            <Button Content="Ajustar"
+                    Style="{StaticResource BaseButton}"
+                    HorizontalAlignment="Stretch"
+                    Click="OnPlanFitClick"
+                    ToolTip="Ajustar todo el plano a la ventana (F)" />
+          </StackPanel>
+
+          <TextBlock Grid.Row="2"
+                     Text="{Binding PlanToolHint}"
+                     Style="{StaticResource MutedText}"
+                     FontSize="10"
+                     TextWrapping="Wrap"
+                     Margin="0,10,0,0" />
+        </Grid>
+      </Border>
+
       <GridSplitter Grid.Column="1"
-                    Width="8"
+                    Width="0"
                     HorizontalAlignment="Stretch"
                     Background="Transparent"
+                    Visibility="Collapsed"
                     ResizeBehavior="PreviousAndNext" />
 
       <!-- Plano y contenido -->
@@ -298,37 +462,76 @@
 
           <DockPanel Grid.Row="0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button Content="↶"
-                      Style="{StaticResource GhostButton}"
-                      Command="{Binding UndoPlanCommand}"
-                      ToolTip="Deshacer (Ctrl+Z)"
-                      AutomationProperties.Name="Deshacer" />
-              <Button Content="↷"
-                      Style="{StaticResource GhostButton}"
-                      Command="{Binding RedoPlanCommand}"
-                      ToolTip="Rehacer (Ctrl+Y)"
-                      AutomationProperties.Name="Rehacer" />
-              <Button Content="Subir"
-                      Style="{StaticResource GhostButton}"
+              <StackPanel Orientation="Horizontal"
+                          Visibility="{Binding IsPlan2DMode, Converter={StaticResource BoolToVisibility}}">
+                <Button Content="↶"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding UndoPlanCommand}"
+                        ToolTip="Deshacer (Ctrl+Z)"
+                        AutomationProperties.Name="Deshacer" />
+                <Button Content="↷"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding RedoPlanCommand}"
+                        ToolTip="Rehacer (Ctrl+Y)"
+                        AutomationProperties.Name="Rehacer" />
+                <Button Content="⟲"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding RotatePlanLeftCommand}"
+                        ToolTip="Girar el plano a la izquierda (Q)"
+                        AutomationProperties.Name="Girar plano a la izquierda" />
+                <Button Content="⟳"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding RotatePlanRightCommand}"
+                        ToolTip="Girar el plano a la derecha (E)"
+                        AutomationProperties.Name="Girar plano a la derecha" />
+                <Button Content="−"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding ZoomOutCommand}"
+                        ToolTip="Alejar" />
+                <TextBlock Text="{Binding PlanZoomLabel}"
+                           VerticalAlignment="Center"
+                           Margin="4,0"
+                           Style="{StaticResource MutedText}"
+                           FontSize="11" />
+                <Button Content="+"
+                        Style="{StaticResource IconButton}"
+                        Command="{Binding ZoomInCommand}"
+                        ToolTip="Acercar" />
+                <Button Content="100 %"
+                        Style="{StaticResource BaseButton}"
+                        Command="{Binding ResetZoomCommand}"
+                        ToolTip="Restablecer zoom y orientación" />
+              </StackPanel>
+              <Button Content="↑"
+                      Style="{StaticResource IconButton}"
                       Command="{Binding GoUpCommand}"
                       ToolTip="Ir al espacio padre (Alt+← o Retroceso)" />
-              <Button Content="−"
-                      Style="{StaticResource GhostButton}"
-                      Command="{Binding ZoomOutCommand}"
-                      ToolTip="Alejar" />
-              <TextBlock Text="{Binding PlanZoomLabel}"
-                         VerticalAlignment="Center"
-                         Margin="4,0"
-                         Style="{StaticResource MutedText}"
-                         FontSize="11" />
-              <Button Content="+"
-                      Style="{StaticResource GhostButton}"
-                      Command="{Binding ZoomInCommand}"
-                      ToolTip="Acercar" />
-              <Button Content="100 %"
-                      Style="{StaticResource GhostButton}"
-                      Command="{Binding ResetZoomCommand}"
-                      ToolTip="Restablecer zoom" />
+              <Button Content="2D"
+                      Style="{StaticResource BaseButton}"
+                      Command="{Binding ShowPlan2DCommand}"
+                      IsEnabled="{Binding IsScene3DMode}"
+                      Margin="8,0,0,0"
+                      ToolTip="Ver el plano 2D"
+                      AutomationProperties.Name="Ver plano 2D" />
+              <Button Content="3D"
+                      Style="{StaticResource BaseButton}"
+                      Command="{Binding OpenScene3DCommand}"
+                      IsEnabled="{Binding IsPlan2DMode}"
+                      Margin="4,0,0,0"
+                      ToolTip="Ver la vista 3D del espacio actual"
+                      AutomationProperties.Name="Ver vista 3D" />
+              <Button Content="Editar"
+                      Style="{StaticResource EditButton}"
+                      Command="{Binding EditSpaceCommand}"
+                      Margin="8,0,0,0"
+                      ToolTip="Editar el espacio actual"
+                      AutomationProperties.Name="Editar espacio" />
+              <Button Content="Eliminar"
+                      Style="{StaticResource DangerButton}"
+                      Command="{Binding DeleteSpaceCommand}"
+                      Margin="4,0,0,0"
+                      ToolTip="Eliminar el espacio actual"
+                      AutomationProperties.Name="Eliminar espacio" />
             </StackPanel>
 
             <ScrollViewer HorizontalScrollBarVisibility="Auto"
@@ -372,7 +575,7 @@
           </DockPanel>
 
           <Grid Grid.Row="1" Margin="0,10,0,6">
-            <TextBlock Text="PLANO 2D"
+            <TextBlock Text="{Binding PlanAreaTitle}"
                        Style="{StaticResource SectionTitle}"
                        HorizontalAlignment="Left" />
             <TextBlock Text="{Binding PlanLevelLabel}"
@@ -388,9 +591,11 @@
                   BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="1"
                   CornerRadius="0"
-                  ClipToBounds="True">
+                  ClipToBounds="True"
+                  Visibility="{Binding IsPlan2DMode, Converter={StaticResource BoolToVisibility}}">
             <Grid>
               <ScrollViewer x:Name="PlanScrollViewer"
+                            Style="{StaticResource LeftScrollViewer}"
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Auto"
                             PreviewMouseWheel="OnPlanMouseWheel"
@@ -403,16 +608,22 @@
                       Height="{Binding PlanCanvasHeight}"
                       Background="Transparent"
                       MouseLeftButtonDown="OnPlanCanvasMouseDown"
+                      MouseMove="OnPlanCanvasMouseMove"
+                      MouseLeftButtonUp="OnPlanCanvasMouseUp"
+                      MouseLeave="OnPlanCanvasMouseLeave"
                       MouseRightButtonDown="OnPlanCanvasRightButtonDown">
+                  <Grid.LayoutTransform>
+                    <RotateTransform Angle="{Binding PlanRotation}" />
+                  </Grid.LayoutTransform>
                   <Grid.ContextMenu>
                     <ContextMenu>
-                      <MenuItem Header="Agregar espacio rectangular aquí"
+                      <MenuItem Header="Agregar espacio rectangular"
                                 Tag="Rectangle"
                                 Click="OnPlanAddSpaceClick" />
-                      <MenuItem Header="Agregar espacio ovalado aquí"
+                      <MenuItem Header="Agregar espacio ovalado"
                                 Tag="Ellipse"
                                 Click="OnPlanAddSpaceClick" />
-                      <MenuItem Header="Agregar espacio poligonal aquí"
+                      <MenuItem Header="Agregar espacio poligonal"
                                 Tag="Polygon"
                                 Click="OnPlanAddSpaceClick" />
                     </ContextMenu>
@@ -455,24 +666,6 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                  <!-- Contorno del espacio padre: muestra su forma y tamaño reales. -->
-                  <Canvas IsHitTestVisible="False"
-                          Visibility="{Binding HasPlanContainer, Converter={StaticResource BoolToVisibility}}">
-                    <Path Canvas.Left="{Binding PlanContainerLeft}"
-                          Canvas.Top="{Binding PlanContainerTop}"
-                          Data="{Binding PlanContainerGeometry}"
-                          Fill="Transparent"
-                          Stroke="{DynamicResource PlanContainerBrush}"
-                          StrokeThickness="2"
-                          StrokeDashArray="4 3"
-                          Opacity="0.9" />
-                    <TextBlock Canvas.Left="{Binding PlanContainerLabelLeft}"
-                               Canvas.Top="{Binding PlanContainerLabelTop}"
-                               Text="{Binding PlanContainerLabel}"
-                               FontSize="10"
-                               Style="{StaticResource MutedText}" />
-                  </Canvas>
-
                   <ItemsControl ItemsSource="{Binding PlanSpaces}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -483,6 +676,7 @@
                       <Style TargetType="ContentPresenter">
                         <Setter Property="Canvas.Left" Value="{Binding Left}" />
                         <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                        <Setter Property="Panel.ZIndex" Value="{Binding NestingLevel}" />
                       </Style>
                     </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemTemplate>
@@ -505,15 +699,30 @@
                                 Stretch="None"
                                 Cursor="Hand"
                                 ToolTip="{Binding ToolTipText}"
+                                ToolTipService.InitialShowDelay="450"
+                                ToolTipService.ShowDuration="10000"
                                 AutomationProperties.Name="{Binding AccessibleName}"
-                                IsHitTestVisible="{Binding IsInteractive}"
                                 MouseLeftButtonDown="OnPlanSpaceMouseDown"
                                 MouseMove="OnPlanSpaceMouseMove"
                                 MouseLeftButtonUp="OnPlanSpaceMouseUp"
                                 LostMouseCapture="OnPlanSpaceLostMouseCapture">
+                            <Path.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Editar espacio"
+                                          Click="OnPlanEditSpaceClick" />
+                                <MenuItem Header="Crear subespacio"
+                                          Click="OnPlanAddSubspaceClick" />
+                                <MenuItem Header="Agregar artículo"
+                                          Click="OnPlanAddItemClick" />
+                                <Separator />
+                                <MenuItem Header="Eliminar espacio"
+                                          Click="OnPlanDeleteSpaceClick"
+                                          Foreground="{DynamicResource DangerBrush}" />
+                              </ContextMenu>
+                            </Path.ContextMenu>
                             <Path.Style>
                               <Style TargetType="Path">
-                                <Setter Property="Stroke" Value="#66FFFFFF" />
+                                <Setter Property="Stroke" Value="{DynamicResource PlanSpaceBorderBrush}" />
                                 <Setter Property="StrokeThickness" Value="1" />
                                 <Style.Triggers>
                                   <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -528,54 +737,111 @@
                                     <Setter Property="Stroke" Value="{DynamicResource PlanDropBrush}" />
                                     <Setter Property="StrokeThickness" Value="3" />
                                   </DataTrigger>
+                                  <DataTrigger Binding="{Binding IsReparentTarget}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource PlanDropBrush}" />
+                                    <Setter Property="StrokeThickness" Value="4" />
+                                    <Setter Property="StrokeDashArray" Value="4 2" />
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding IsDoorPlacementTarget}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource PlanDropBrush}" />
+                                    <Setter Property="StrokeThickness" Value="3" />
+                                  </DataTrigger>
                                   <DataTrigger Binding="{Binding IsNested}" Value="True">
-                                    <Setter Property="Opacity" Value="0.55" />
-                                    <Setter Property="StrokeDashArray" Value="3 2" />
+                                    <Setter Property="StrokeThickness" Value="1" />
                                   </DataTrigger>
                                 </Style.Triggers>
                               </Style>
                             </Path.Style>
                           </Path>
 
-                          <Grid Margin="8"
+                          <!-- Interior no válido mientras se colocan puertas. -->
+                          <Path Data="{Binding ShapeGeometry}"
+                                Fill="{DynamicResource DangerBrush}"
+                                Opacity="0.16"
                                 IsHitTestVisible="False"
-                                ClipToBounds="True">
-                            <Grid.RowDefinitions>
-                              <RowDefinition Height="Auto" />
-                              <RowDefinition Height="Auto" />
-                              <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid Grid.Row="0">
-                              <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                              </Grid.ColumnDefinitions>
-                              <TextBlock Grid.Column="0"
-                                         Text="{Binding Icon}"
-                                         Margin="0,0,4,0"
-                                         FontSize="12"
-                                         VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="1"
-                                         Text="{Binding Name}"
-                                         Foreground="{Binding ForegroundColor}"
-                                         FontWeight="SemiBold"
-                                         FontSize="12"
-                                         VerticalAlignment="Center"
-                                         TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                            <TextBlock Grid.Row="1"
-                                       Text="{Binding TypeLabel}"
-                                       Foreground="{Binding ForegroundColor}"
-                                       FontSize="10"
-                                       Opacity="0.85"
-                                       Visibility="{Binding ShowDetails, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock Grid.Row="2"
-                                       Text="{Binding SizeLabel}"
-                                       Foreground="{Binding ForegroundColor}"
-                                       FontSize="10"
-                                       Opacity="0.75"
-                                       Visibility="{Binding ShowDetails, Converter={StaticResource BoolToVisibility}}" />
-                          </Grid>
+                                Visibility="{Binding IsDoorPlacementInvalid, Converter={StaticResource BoolToVisibility}}" />
+
+                          <Canvas Width="{Binding Width}"
+                                  Height="{Binding Height}"
+                                  Clip="{Binding ShapeGeometry}"
+                                  IsHitTestVisible="False">
+                            <ItemsControl ItemsSource="{Binding InteriorMinorGridLines}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <Canvas />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Line X1="{Binding X1}"
+                                        Y1="{Binding Y1}"
+                                        X2="{Binding X2}"
+                                        Y2="{Binding Y2}"
+                                        Stroke="{DynamicResource GridMinorBrush}"
+                                        StrokeThickness="1" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding InteriorMajorGridLines}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <Canvas />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Line X1="{Binding X1}"
+                                        Y1="{Binding Y1}"
+                                        X2="{Binding X2}"
+                                        Y2="{Binding Y2}"
+                                        Stroke="{DynamicResource GridMajorBrush}"
+                                        StrokeThickness="1" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Canvas>
+
+                          <!-- Paredes y puertas guardadas de esta habitación. -->
+                          <ItemsControl ItemsSource="{Binding WallLines}"
+                                        IsHitTestVisible="False">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <Canvas />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Line X1="{Binding X1}"
+                                      Y1="{Binding Y1}"
+                                      X2="{Binding X2}"
+                                      Y2="{Binding Y2}"
+                                      Stroke="{DynamicResource PlanWallBrush}"
+                                      StrokeThickness="{Binding Thickness}"
+                                      StrokeStartLineCap="Square"
+                                      StrokeEndLineCap="Square" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+
+                          <ItemsControl ItemsSource="{Binding Doors}"
+                                        IsHitTestVisible="False">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <Canvas />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Line X1="{Binding X1}"
+                                      Y1="{Binding Y1}"
+                                      X2="{Binding X2}"
+                                      Y2="{Binding Y2}"
+                                      Stroke="{DynamicResource PlanDoorBrush}"
+                                      StrokeThickness="1.5"
+                                      StrokeDashArray="3 2" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
 
                           <Grid Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}"
                                 IsHitTestVisible="{Binding IsInteractive}">
@@ -649,9 +915,9 @@
                                     MouseMove="OnPlanHandleMouseMove"
                                     MouseLeftButtonUp="OnPlanHandleMouseUp"
                                     LostMouseCapture="OnPlanHandleLostMouseCapture">
-                              <TextBlock Text="⟳"
+                              <TextBlock Text="↻"
                                          FontSize="10"
-                                         Foreground="#1B2330"
+                                        Foreground="{DynamicResource TextBrush}"
                                          HorizontalAlignment="Center"
                                          VerticalAlignment="Center" />
                             </Border>
@@ -660,6 +926,209 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+
+                  <!-- Paredes y puertas persistidas del espacio que se está viendo. -->
+                  <ItemsControl ItemsSource="{Binding PlanWalls}"
+                                IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <Canvas />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Line X1="{Binding X1}"
+                              Y1="{Binding Y1}"
+                              X2="{Binding X2}"
+                              Y2="{Binding Y2}"
+                              Stroke="{DynamicResource PlanWallBrush}"
+                              StrokeThickness="{Binding Thickness}"
+                              StrokeStartLineCap="Square"
+                              StrokeEndLineCap="Square" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <ItemsControl ItemsSource="{Binding PlanDoors}"
+                                IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <Canvas />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Line X1="{Binding X1}"
+                              Y1="{Binding Y1}"
+                              X2="{Binding X2}"
+                              Y2="{Binding Y2}"
+                              Stroke="{DynamicResource PlanDoorBrush}"
+                              StrokeThickness="1.5"
+                              StrokeDashArray="3 2" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- Zona no válida del espacio visto mientras se colocan puertas. -->
+                  <Path Data="{Binding DoorInvalidAreaGeometry}"
+                        Fill="{DynamicResource DangerBrush}"
+                        Opacity="0.16"
+                        IsHitTestVisible="False"
+                        Visibility="{Binding HasDoorInvalidArea, Converter={StaticResource BoolToVisibility}}">
+                    <Path.RenderTransform>
+                      <TranslateTransform X="{Binding PlanOriginX}"
+                                          Y="{Binding PlanOriginY}" />
+                    </Path.RenderTransform>
+                  </Path>
+
+                  <!-- Vista previa de la puerta: verde si cabe, roja si no. -->
+                  <Line X1="{Binding DoorPreviewX1}"
+                        Y1="{Binding DoorPreviewY1}"
+                        X2="{Binding DoorPreviewX2}"
+                        Y2="{Binding DoorPreviewY2}"
+                        StrokeThickness="4"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round"
+                        IsHitTestVisible="False"
+                        Visibility="{Binding HasDoorPreview, Converter={StaticResource BoolToVisibility}}">
+                    <Line.Style>
+                      <Style TargetType="Line">
+                        <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsDoorPreviewValid}" Value="True">
+                            <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding IsDoorPreviewRemoval}" Value="True">
+                            <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                            <Setter Property="StrokeDashArray" Value="2 1" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Line.Style>
+                  </Line>
+
+                  <!-- Vista previa del espacio que se dibuja con el mouse. -->
+                  <Canvas IsHitTestVisible="False">
+                    <Path Data="{Binding SpaceDraftGeometry}"
+                          Fill="{DynamicResource PlanSelectionBrush}"
+                          Opacity="0.24"
+                          StrokeThickness="1.5"
+                          StrokeDashArray="4 2"
+                          Visibility="{Binding HasSpaceDraft, Converter={StaticResource BoolToVisibility}}">
+                      <Path.Style>
+                        <Style TargetType="Path">
+                          <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSpaceDraftValid}" Value="True">
+                              <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Path.Style>
+                    </Path>
+
+                    <Border Width="96"
+                            Height="26"
+                            Canvas.Left="{Binding SpaceDraftLabelX}"
+                            Canvas.Top="{Binding SpaceDraftLabelY}"
+                            Visibility="{Binding HasSpaceDraft, Converter={StaticResource BoolToVisibility}}">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                          <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                          <Setter Property="BorderThickness" Value="1" />
+                          <Setter Property="CornerRadius" Value="6" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSpaceDraftValid}" Value="True">
+                              <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                      <TextBlock Text="{Binding SpaceDraftLabel}"
+                                 FontSize="10"
+                                 FontWeight="SemiBold"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource TextBrush}" />
+                    </Border>
+                  </Canvas>
+
+                  <!-- Vista previa de la pared: línea, medidas y marca del inicio. -->
+                  <Canvas IsHitTestVisible="False">
+                    <Line X1="{Binding WallPreviewX1}"
+                          Y1="{Binding WallPreviewY1}"
+                          X2="{Binding WallPreviewX2}"
+                          Y2="{Binding WallPreviewY2}"
+                          StrokeThickness="{Binding WallPreviewThickness}"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          Visibility="{Binding HasWallPreview, Converter={StaticResource BoolToVisibility}}">
+                      <Line.Style>
+                        <Style TargetType="Line">
+                          <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsWallPreviewValid}" Value="True">
+                              <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Line.Style>
+                    </Line>
+
+                    <Border Width="96"
+                            Height="30"
+                            Canvas.Left="{Binding WallPreviewLabelX}"
+                            Canvas.Top="{Binding WallPreviewLabelY}"
+                            Visibility="{Binding HasWallPreview, Converter={StaticResource BoolToVisibility}}">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+                          <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                          <Setter Property="BorderThickness" Value="1" />
+                          <Setter Property="CornerRadius" Value="6" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsWallPreviewValid}" Value="True">
+                              <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                      <StackPanel Orientation="Horizontal"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center">
+                        <TextBlock Text="{Binding WallPreviewLengthLabel}"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text=" · "
+                                   FontSize="10"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="{Binding WallPreviewAngleLabel}"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                      </StackPanel>
+                    </Border>
+
+                    <Ellipse Width="10"
+                             Height="10"
+                             Canvas.Left="{Binding WallStartMarkerX}"
+                             Canvas.Top="{Binding WallStartMarkerY}"
+                             Fill="{DynamicResource SuccessBrush}"
+                             Stroke="{DynamicResource PanelBrush}"
+                             StrokeThickness="1"
+                             Visibility="{Binding HasWallStart, Converter={StaticResource BoolToVisibility}}" />
+                  </Canvas>
+
+                  <Rectangle x:Name="PlanSelectionRectangle"
+                             Visibility="Collapsed"
+                             Fill="{DynamicResource PlanSelectionBrush}"
+                             Opacity="0.15"
+                             Stroke="{DynamicResource PlanSelectionBrush}"
+                             StrokeDashArray="4 2"
+                             StrokeThickness="1"
+                             IsHitTestVisible="False" />
                 </Grid>
               </ScrollViewer>
 
@@ -671,6 +1140,38 @@
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center"
                          Visibility="{Binding HasPlanSpaces, Converter={StaticResource InverseBoolToVisibility}}" />
+
+              <Border HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      Margin="12"
+                      Padding="9,6"
+                      MaxWidth="420"
+                      Background="{DynamicResource PanelBrush}"
+                      BorderBrush="{DynamicResource PlanDropBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6"
+                      Visibility="{Binding IsDoorToolActive, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding DoorPlacementHint}"
+                           FontSize="10"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource MutedText}" />
+              </Border>
+
+              <Border HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      Margin="12"
+                      Padding="9,6"
+                      MaxWidth="420"
+                      Background="{DynamicResource PanelBrush}"
+                      BorderBrush="{DynamicResource PlanDropBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6"
+                      Visibility="{Binding IsWallToolActive, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding WallPlacementHint}"
+                           FontSize="10"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource MutedText}" />
+              </Border>
 
               <Border HorizontalAlignment="Left"
                       VerticalAlignment="Bottom"
@@ -702,47 +1203,72 @@
             </Grid>
           </Border>
 
+          <Border Grid.Row="2"
+                  Background="{DynamicResource CanvasBrush}"
+                  BorderBrush="{DynamicResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="0"
+                  ClipToBounds="True"
+                  Visibility="{Binding IsScene3DMode, Converter={StaticResource BoolToVisibility}}">
+            <views:Scene3DView x:Name="SceneView" Margin="12" />
+          </Border>
+
           <Grid Grid.Row="3" Margin="0,10,0,0">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
-              <RowDefinition Height="150" />
+              <RowDefinition Height="170" />
             </Grid.RowDefinitions>
 
             <DockPanel Grid.Row="0">
-              <TextBlock Text="CONTENIDO DEL ESPACIO"
+              <TextBlock Text="{Binding ContentTableTitle}"
                          Style="{StaticResource SectionTitle}"
                          Margin="0" />
-              <TextBlock Text="{Binding SelectedSpaceLotCount}"
+              <TextBlock Text="{Binding ContentTableSummary}"
                          Style="{StaticResource MutedText}"
                          FontSize="11"
                          HorizontalAlignment="Right" />
             </DockPanel>
 
-            <ListView x:Name="SpaceLotsList"
+            <ListView x:Name="ContentTable"
                       Grid.Row="1"
                       Margin="0,4,0,0"
-                      ItemsSource="{Binding SpaceLots}"
-                      SelectedItem="{Binding SelectedSpaceLot}"
-                      PreviewMouseLeftButtonDown="OnItemDragPreviewMouseLeftButtonDown"
-                      PreviewMouseMove="OnItemDragPreviewMouseMove"
-                      PreviewMouseLeftButtonUp="OnItemDragPreviewMouseLeftButtonUp"
-                      MouseDoubleClick="OnSpaceLotDoubleClick">
+                      ItemsSource="{Binding ContentRows}"
+                      SelectionChanged="OnContentRowSelectionChanged"
+                      AllowDrop="True"
+                      DragOver="OnContentTableDragOver"
+                      Drop="OnContentTableDrop">
               <ListView.View>
                 <GridView>
-                  <GridViewColumn Header="Artículo" Width="230" DisplayMemberBinding="{Binding ItemName}" />
-                  <GridViewColumn Header="Cantidad" Width="90" DisplayMemberBinding="{Binding QuantityLabel}" />
-                  <GridViewColumn Header="Unidad" Width="80" DisplayMemberBinding="{Binding UnitLabel}" />
-                  <GridViewColumn Header="Vencimiento" Width="180" DisplayMemberBinding="{Binding ExpiryLabel}" />
+                  <GridViewColumn Header="Espacio"
+                                  Width="140"
+                                  DisplayMemberBinding="{Binding SpaceName}" />
+                  <GridViewColumn Header="Elemento"
+                                  Width="220"
+                                  DisplayMemberBinding="{Binding Name}" />
+                  <GridViewColumn Header="Tipo"
+                                  Width="110"
+                                  DisplayMemberBinding="{Binding TypeLabel}" />
+                  <GridViewColumn Header="Cantidad"
+                                  Width="110"
+                                  DisplayMemberBinding="{Binding QuantityLabel}" />
+                  <GridViewColumn Header="Ubicación"
+                                  Width="200"
+                                  DisplayMemberBinding="{Binding LocationLabel}" />
+                  <GridViewColumn Header="Estado"
+                                  Width="110"
+                                  DisplayMemberBinding="{Binding StatusLabel}" />
                 </GridView>
               </ListView.View>
             </ListView>
 
             <TextBlock Grid.Row="1"
-                       Text="No hay artículos en este espacio."
+                       Text="{Binding ContentTableEmptyMessage}"
                        Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
-                       Visibility="{Binding HasSpaceLots, Converter={StaticResource InverseBoolToVisibility}}" />
+                       Visibility="{Binding HasContentRows, Converter={StaticResource InverseBoolToVisibility}}" />
           </Grid>
         </Grid>
       </Border>
@@ -768,7 +1294,7 @@
                         HorizontalAlignment="Center"
                         MaxWidth="290"
                         Visibility="{Binding IsDetailEmpty, Converter={StaticResource BoolToVisibility}}">
-              <TextBlock Text="Selecciona un espacio del árbol o busca un artículo."
+              <TextBlock Text="Selecciona un espacio en el plano o en la vista 3D, o busca un artículo."
                          Style="{StaticResource MutedText}"
                          TextWrapping="Wrap"
                          TextAlignment="Center" />
@@ -861,8 +1387,8 @@
                 </Grid>
 
                 <WrapPanel Margin="0,10,0,0">
-                  <Button Content="Editar" Style="{StaticResource BaseButton}" Command="{Binding EditItemCommand}" />
-                  <Button Content="Foto" Style="{StaticResource BaseButton}" Command="{Binding AttachPhotoCommand}" />
+                  <Button Content="Editar" Style="{StaticResource EditButton}" Command="{Binding EditItemCommand}" />
+                  <Button Content="Foto" Style="{StaticResource SecondaryButton}" Command="{Binding AttachPhotoCommand}" />
                   <Button Content="Eliminar" Style="{StaticResource DangerButton}" Command="{Binding DeleteItemCommand}" />
                 </WrapPanel>
 
@@ -876,7 +1402,7 @@
                             SelectedItem="{Binding MoveTargetSpace}"
                             DisplayMemberPath="DisplayName" />
                   <Button Content="Mover"
-                          Style="{StaticResource BaseButton}"
+                          Style="{StaticResource PrimaryButton}"
                           Command="{Binding MoveItemCommand}" />
                 </StackPanel>
 
@@ -966,14 +1492,14 @@
                            Margin="0,2,0,0" />
 
                 <WrapPanel Margin="0,10,0,0">
-                  <Button Content="Editar / mover"
-                          Style="{StaticResource BaseButton}"
+                  <Button Content="Editar"
+                          Style="{StaticResource EditButton}"
                           Command="{Binding EditSpaceCommand}" />
                   <Button Content="＋ Subespacio"
                           Style="{StaticResource PrimaryButton}"
                           Command="{Binding AddSpaceCommand}" />
                   <Button Content="＋ Artículo"
-                          Style="{StaticResource BaseButton}"
+                          Style="{StaticResource PrimaryButton}"
                           Command="{Binding AddItemCommand}" />
                   <Button Content="Eliminar"
                           Style="{StaticResource DangerButton}"
@@ -1036,6 +1562,51 @@
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
       </DockPanel>
+    </Border>
+
+    <Border Grid.RowSpan="4"
+            Panel.ZIndex="20"
+            Background="{DynamicResource WindowBrush}"
+            Opacity="0.97"
+            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+      <Grid Margin="12">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="58" />
+          <RowDefinition Height="12" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" Style="{StaticResource SkeletonBlock}" />
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="280" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0">
+            <Border Height="34" Style="{StaticResource SkeletonBlock}" />
+            <Border Height="260" Style="{StaticResource SkeletonBlock}" />
+          </StackPanel>
+          <Border Grid.Column="2" Style="{StaticResource SkeletonBlock}" />
+          <StackPanel Grid.Column="4">
+            <Border Height="54" Style="{StaticResource SkeletonBlock}" />
+            <Border Height="180" Style="{StaticResource SkeletonBlock}" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Grid.RowSpan="3"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+          <ProgressBar Width="120"
+                       Height="5"
+                       IsIndeterminate="True"
+                       Foreground="{DynamicResource AccentBrush}" />
+          <TextBlock Text="Cargando inventario..."
+                     Style="{StaticResource MutedText}"
+                     HorizontalAlignment="Center"
+                     Margin="0,10,0,0" />
+        </StackPanel>
+      </Grid>
     </Border>
   </Grid>
 </Window>

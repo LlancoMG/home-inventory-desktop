@@ -80,6 +80,10 @@ En `T-4.05` se añadió `user_preferences` (`Id`, `UserId`, `Theme`, `Language`,
 
 En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc`, `ReplacedByTokenHash` y las columnas comunes de auditoría). `TokenHash` es único y guarda SHA-256; el token original nunca se persiste. `ReplacedByTokenHash` permite auditar la rotación. La migración `AddRefreshTokens` es incremental y no destructiva.
 
+En `T-8.01` se añadieron `contacts` (`Name`, `Phone`, `Notes`) y `loans` (`ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAtUtc`, `ExpectedReturnDate`, `ReturnedAtUtc`, `Status`, `Notes`). `Status` se guarda como texto (`Open`/`Returned`; el vencido se calcula) e incluye los índices `(Status, ExpectedReturnDate)`, `ItemId` y `ContactId`. Las migraciones `AddContacts` y `AddLoans` son incrementales y no destructivas.
+
+En `T-8.06` se añadió `alert_settings` (`Id`, `ExpiryAlertDays`, `WarrantyAlertDays`, `LoanDueSoonDays` y las columnas comunes de auditoría). `Id` coincide con `HouseholdId`, de modo que existe como máximo una configuración por hogar; el filtro global limita las consultas al hogar actual. La migración `AddAlertSettings` es incremental y no destructiva.
+
 ## 7. Índices sugeridos
 
 | Tabla | Índice | Para qué |
@@ -92,7 +96,8 @@ En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresA
 | `user_accounts` | `(household_id, normalized_username)` único | Inicio de sesión y unicidad de cuentas |
 | `user_preferences` | `(user_id)` único | Una preferencia por cuenta |
 | `refresh_tokens` | `(token_hash)` único, `(user_id, expires_at_utc)` | Validación y limpieza de sesiones |
-| `notifications` | `(user_id, read_at_utc)`, `(dedupe_key)` | Bandeja y deduplicación |
+| `notifications` | `(dedupe_key)` único, `(user_id, read_at_utc)` | Bandeja y deduplicación |
+| `alert_settings` | `(id)` PK (= `household_id`) | Una configuración de umbrales por hogar |
 | `loans` | `(status, expected_return_date)` | Préstamos vencidos |
 
 ## 8. Búsqueda de texto completo (FTS5)

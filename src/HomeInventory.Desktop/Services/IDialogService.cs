@@ -39,7 +39,11 @@ public sealed record SpaceEditorContext(
     IReadOnlyList<SpaceOption>? MoveTargets = null,
     decimal? SuggestedPositionX = null,
     decimal? SuggestedPositionZ = null,
-    SpaceShapeKind SuggestedShapeKind = SpaceShapeKind.Rectangle);
+    SpaceShapeKind SuggestedShapeKind = SpaceShapeKind.Rectangle,
+    decimal? SuggestedWidth = null,
+    decimal? SuggestedHeight = null,
+    decimal? SuggestedDepth = null,
+    string SuggestedShapePoints = "");
 
 public sealed record SpaceEditorResult(
     SpaceType Type,
@@ -53,7 +57,8 @@ public sealed record SpaceEditorResult(
     decimal PositionZ,
     Guid? ParentId = null,
     SpaceShapeKind ShapeKind = SpaceShapeKind.Rectangle,
-    string ShapePoints = "");
+    string ShapePoints = "",
+    bool PlaceAutomatically = false);
 
 public interface IDialogService
 {
@@ -72,4 +77,18 @@ public interface IDialogService
     bool ShowChangePassword();
 
     bool ShowPreferences();
+
+    bool ShowLoans();
+
+    bool ShowNotifications();
+
+    /// <summary>
+    /// Abre la vista 3D del espacio indicado a partir de su diseño completo
+    /// (posiciones absolutas). Si hay un resultado de búsqueda, se resalta y la
+    /// cámara vuela hasta él.
+    /// </summary>
+    void ShowScene3D(
+        IReadOnlyList<SpaceLayoutItemDto> layout,
+        Guid viewed_space_id,
+        Guid? highlight_space_id = null);
 }

@@ -1,0 +1,13 @@
+﻿<Window x:Class="HomeInventory.Desktop.Views.Scene3DWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HomeInventory.Desktop.Views"
+        Title="Vista 3D"
+        Width="1100"
+        Height="760"
+        MinWidth="820"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBrush}">
+  <views:Scene3DView x:Name="SceneView" Margin="16" />
+</Window>

@@ -122,8 +122,9 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 - [x] **T-5.01** Proyecto `Api`: Minimal APIs, OpenAPI, `ProblemDetails` y versionado `/api/v1` · 5 h · M · Claude (2026-10-28)
 - [x] **T-5.02** Autenticación JWT con token de refresco rotativo y limitación de tasa en `/auth` · 6 h · M · Claude (2026-10-28)
-- [ ] **T-5.03** Endpoints de espacios, artículos, stock, búsqueda, préstamos y notificaciones · 10 h · M · Claude
-  - 2026-10-29: implementados espacios, categorías, artículos, búsqueda y stock con pruebas de integración. Pendiente: préstamos y notificaciones, que requieren el dominio y los casos de uso de F8.
+- [x] **T-5.03** Endpoints de espacios, artículos, stock, búsqueda, préstamos y notificaciones · 10 h · M · Claude (2026-11-15)
+  - 2026-10-29: implementados espacios, categorías, artículos, búsqueda y stock con pruebas de integración.
+  - 2026-11-15: completados préstamos (`GET /loans`, `POST /loans`, `POST /loans/{id}/return`) y notificaciones (`GET /notifications?onlyUnread=&since=`, `POST /notifications/{id}/read`) con pruebas de integración.
 - [x] **T-5.04** Endpoints de fotos (subida, descarga y miniaturas) · 4 h · M · Claude (2026-10-30)
 - [x] **T-5.05** Hospedar Kestrel dentro de la app de escritorio e icono en la bandeja del sistema · 5 h · M · Claude (2026-10-30)
 - [x] **T-5.06** Concurrencia con `ETag` y `If-Match` (409 en conflicto) · 3 h · M · Claude (2026-10-30)
@@ -205,26 +206,32 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 ### F8 · Préstamos y notificaciones (50 h)
 
-- [ ] **T-8.01** Contactos y préstamos: dominio y casos de uso CU-50 a CU-53 · 6 h · S · Claude
-- [ ] **T-8.02** Pantalla «Lo que presté» y devoluciones en el escritorio · 6 h · S · Copilot
-- [ ] **T-8.03** Entidad `Notification` y su ciclo de vida · 4 h · M · Claude
-- [ ] **T-8.04** Evaluador de alertas: vencimiento, stock bajo, garantía y préstamos · 8 h · M · Claude
-- [ ] **T-8.05** `BackgroundService` con `PeriodicTimer` y deduplicación · 4 h · M · Claude
-- [ ] **T-8.06** Configuración de umbrales por hogar, categoría y artículo (14 días por defecto) · 5 h · M · Claude
-- [ ] **T-8.07** Centro de notificaciones del escritorio (campana, lista, leer, posponer, descartar) · 6 h · M · Copilot
-- [ ] **T-8.08** Notificación de cambios hechos por otro usuario · 4 h · S · Claude
-- [ ] **T-8.09** Préstamos y notificaciones en la app móvil · 7 h · S · Claude
+- [x] **T-8.01** Contactos y préstamos: dominio y casos de uso CU-50 a CU-53 · 6 h · S · Claude (2026-11-12)
+- [x] **T-8.02** Pantalla «Lo que presté» y devoluciones en el escritorio · 6 h · S · Copilot (2026-11-12)
+- [x] **T-8.03** Entidad `Notification` y su ciclo de vida · 4 h · M · Claude (2026-11-12)
+- [x] **T-8.04** Evaluador de alertas: vencimiento, stock bajo, garantía y préstamos · 8 h · M · Claude (2026-11-12)
+- [x] **T-8.05** `BackgroundService` con `PeriodicTimer` y deduplicación · 4 h · M · Claude (2026-11-12)
+- [x] **T-8.06** Configuración de umbrales por hogar, categoría y artículo (14 días por defecto) · 5 h · M · Claude (2026-11-14)
+- [x] **T-8.07** Centro de notificaciones del escritorio (campana, lista, leer, posponer, descartar) · 6 h · M · Copilot (2026-11-14)
+- [x] **T-8.08** Notificación de cambios hechos por otro usuario · 4 h · S · Claude (2026-11-14)
+- [x] **T-8.09** Préstamos y notificaciones en la app móvil · 7 h · S · Claude (2026-11-15)
 
 **Resultado de M3:** el plano está vivo y la app avisa de lo importante.
 
 ### F9 · Vista 3D (32 h)
 
-- [ ] **T-9.01** Spike de HelixToolkit.Wpf con .NET 10 (cajas, cámara, selección) · 4 h · M · Claude
-- [ ] **T-9.02** Escena 3D de espacios como cajas de colores desde el servicio de diseño · 8 h · M · Claude
-- [ ] **T-9.03** Cámara orbital, selección, resaltado de búsqueda y vuelo hasta el objeto · 8 h · M · Claude
-- [ ] **T-9.04** Alternar 2D y 3D en el área central · 4 h · M · Copilot
-- [ ] **T-9.05** Marcadores de artículos dentro de contenedores · 4 h · C · Copilot
+- [x] **T-9.01** Spike de HelixToolkit.Wpf con .NET 10 (cajas, cámara, selección) · 4 h · M · Claude (2026-11-15)
+- [x] **T-9.02** Escena 3D de espacios como cajas de colores desde el servicio de diseño · 8 h · M · Claude (2026-11-15)
+- [x] **T-9.03** Cámara orbital, selección, resaltado de búsqueda y vuelo hasta el objeto · 8 h · M · Claude (2026-11-15)
+- [x] **T-9.04** Alternar 2D y 3D en el área central · 4 h · M · Claude (2026-11-16)
+- [x] **T-9.05** Marcadores de artículos dentro de contenedores · 4 h · C · Copilot (2026-11-16)
 - [ ] **T-9.06** Rendimiento con 300 o más cajas · 4 h · S · Claude
+- [x] **T-9.07** Rediseño, fase 1: árbol oculto, selección compartida 2D/3D, tabla plana de contenido y herramientas en la cabecera · 6 h · M · Claude (2026-11-16)
+- [x] **T-9.08** Rediseño, fase 2: transformaciones jerárquicas, reparentado manual y desde el editor · 8 h · M · Claude (2026-11-17)
+- [x] **T-9.09** Rediseño, fase 3: zoom sin recorte, WASD/QE y paleta de herramientas en 2D · 8 h · M · Claude (2026-11-18)
+- [x] **T-9.10** Rediseño, fase 4: cámara 3D con botón izquierdo, WASD/QE y paredes posteriores sin ejes ni ViewCube · 6 h · M · Claude (2026-11-18)
+- [x] **T-9.11** Rediseño, fase 5: paredes y puertas persistentes, migraciones aditivas y dibujo 2D/3D · 14 h · L · Claude (2026-11-18)
+- [ ] **T-9.12** Rediseño, fase 6: pruebas integrales y estabilización del editor · 6 h · M · Claude
 
 ### F10 · Editor 3D (34 h)
 
@@ -287,7 +294,7 @@ Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo loc
 | Alcance enorme para empezar sin experiencia | Alta | F0 de aprendizaje, una tarea por vez, recalibrar horas tras F1, posponer F9 a F14 |
 | SQLCipher sin FTS5 o con problemas de compatibilidad | Media | Spike T-1.08 antes de construir encima; alternativa con índice propio |
 | MAUI inestable o difícil de depurar en Android | Media | Spike T-6.01, dispositivo real, plan B documentado |
-| HelixToolkit con .NET 10 | Baja a media | Spike T-9.01 antes de la fase 3D |
+| HelixToolkit con .NET 10 | Baja | T-9.01 a T-9.05 y T-9.10 superados: HelixToolkit.Wpf 3.1.2 compila, dibuja la escena del layout, anima la cámara, se embebe en el área central, muestra marcadores y navega con teclado en `net10.0-windows` |
 | Perder la clave de cifrado = perder los datos | Media | Clave de recuperación exportable y respaldos probados |
 | Dependencia de agentes sin entender el código | Media | Reglas del documento 14, informes por tarea y repasar cada cambio importante |
 | Tailscale y plan gratuito con límites de usuarios | Baja | Verificar condiciones vigentes; alternativas en el documento 06 |
@@ -296,7 +303,17 @@ Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo loc
 
 | Fecha | Tarea | Horas reales | Notas |
 |---|---|---|---|
-| | | | |
+| 2026-11-16 | T-9.07 | 6 h | Fase 1 del rediseño del editor: árbol oculto, selección compartida 2D/3D y tabla plana de contenido con arrastre. |
+| 2026-11-17 | T-9.08 | 8 h | Fase 2: reparentado por arrastre y desde el editor, colocación automática sin solapes, descendientes solidarios y rotación de hijos con undo/redo agrupado. |
+| 2026-11-18 | T-9.09 | 8 h | Fase 3: paleta de herramientas 2D, WASD/QE, ajuste a la ventana, zoom mínimo del 10 % y lienzo que incluye la rotación de los espacios. |
+| 2026-11-18 | T-9.10 | 6 h | Fase 4: órbita con botón izquierdo, WASD/QE en 3D, sin ejes ni ViewCube y paredes traseras de referencia. |
+| 2026-11-18 | T-9.11 | 14 h | Fase 5: paredes y puertas persistentes con migración aditiva, editor numérico y dibujo con huecos en 2D y 3D. |
+| 2026-11-21 | Corrección | 3 h | Notificaciones visibles con texto ampliado y entidad afectada; cambio de enfoque con doble clic entre espacios; `Q`/`E` rotan la vista 2D y orbitan la cámara 3D; movimiento 3D continuo y suave con `WASD`/`Q`/`E`. |
+| 2026-11-22 | Corrección | 4 h | Crear espacios ya no cambia de nivel; herramienta manual de puertas con vista previa válida/no válida, reutilización de paredes y recarga inmediata del plano. |
+| 2026-11-23 | Corrección | 4 h | Se retira el editor de paredes y el perímetro de referencia; la herramienta Puerta elimina puertas con deshacer y rehacer, y las puertas se dibujan en 3D en todo el nivel. |
+| 2026-11-25 | Corrección | 3 h | Vista 3D estilo Sims: las paredes cercanas se ocultan según la cámara real, el piso queda siempre visible y no se dibuja techo; el corte se actualiza al orbitar, con `WASD` o durante los vuelos. |
+| 2026-11-27 | Corrección | 5 h | Herramienta Paredes con dos clics, vista previa, longitud/ángulo y unión automática a extremos o tramos; el corte 3D usa una prueba de interior y funciona en rectángulos, óvalos y polígonos cóncavos. |
+| 2026-11-30 | Corrección | 4 h | Paredes encadenadas desde el último extremo con cancelación por `Esc` o cambio de herramienta, dirección recta pegajosa con umbral de dos cuadrículas, creación de espacios por arrastre o polígono con nombre al soltar, y contorno cerrado de paredes que genera una habitación con esas paredes. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

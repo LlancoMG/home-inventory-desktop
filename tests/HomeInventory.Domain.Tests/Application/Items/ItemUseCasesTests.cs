@@ -274,7 +274,7 @@ public sealed class ItemUseCasesTests : IDisposable
         var category_id = await CreateCategory("Comida");
         var item_id = await CreateItem(category_id, "Arroz", space_id, 0);
 
-        var handler = new DeleteItemHandler(_db_context, _clock);
+        var handler = new DeleteItemHandler(_db_context, _current_user, _clock);
         var result = await handler.HandleAsync(new DeleteItemCommand(item_id));
 
         Assert.True(result.IsSuccess);
@@ -292,7 +292,7 @@ public sealed class ItemUseCasesTests : IDisposable
         var category_id = await CreateCategory("Comida");
         var item_id = await CreateItem(category_id, "Arroz", space_id, 5);
 
-        var handler = new DeleteItemHandler(_db_context, _clock);
+        var handler = new DeleteItemHandler(_db_context, _current_user, _clock);
         var result = await handler.HandleAsync(new DeleteItemCommand(item_id));
 
         Assert.False(result.IsSuccess);
@@ -302,7 +302,7 @@ public sealed class ItemUseCasesTests : IDisposable
     [Fact]
     public async Task DeleteItem_NotFound_FailsNotFound()
     {
-        var handler = new DeleteItemHandler(_db_context, _clock);
+        var handler = new DeleteItemHandler(_db_context, _current_user, _clock);
         var result = await handler.HandleAsync(new DeleteItemCommand(Guid.NewGuid()));
 
         Assert.False(result.IsSuccess);
@@ -316,7 +316,7 @@ public sealed class ItemUseCasesTests : IDisposable
         var category_id = await CreateCategory("Comida");
         var item_id = await CreateItem(category_id, "Arroz", space_id, 0);
 
-        var handler = new DeleteItemHandler(_db_context, _clock);
+        var handler = new DeleteItemHandler(_db_context, _current_user, _clock);
         var result = await handler.HandleAsync(
             new DeleteItemCommand(item_id, ExpectedVersion: 99));
 

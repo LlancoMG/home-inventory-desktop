@@ -7,6 +7,7 @@ using HomeInventory.Desktop.Data;
 using HomeInventory.Desktop.Services;
 using HomeInventory.Desktop.ViewModels;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using Xunit;
 
@@ -85,7 +86,9 @@ public sealed class DesktopTestContext : IAsyncDisposable
         Guid home_id,
         string name = "Cocina",
         decimal position_x = 0,
-        decimal position_z = 0)
+        decimal position_z = 0,
+        SpaceShapeKind shape_kind = SpaceShapeKind.Rectangle,
+        string shape_points = "")
     {
         var result = await Service.CreateSpaceAsync(new CreateSpaceCommand(
             SpaceType.Room,
@@ -96,7 +99,9 @@ public sealed class DesktopTestContext : IAsyncDisposable
             Depth: 400,
             PositionX: position_x,
             PositionZ: position_z,
-            Color: "#4466AA"));
+            Color: "#4466AA",
+            ShapeKind: shape_kind,
+            ShapePoints: shape_points));
 
         Assert.True(result.IsSuccess, result.Error?.Message);
         return result.Value;
@@ -183,6 +188,31 @@ public sealed class DesktopTestContext : IAsyncDisposable
         return result.Value!;
     }
 
+    public async Task<Guid> CreateNotificationAsync(
+        string title,
+        string message = "Mensaje de prueba",
+        NotificationType type = NotificationType.LowStock,
+        NotificationSeverity severity = NotificationSeverity.Warning,
+        Guid? user_id = null)
+    {
+        await using var db_context = Database.CreateContext();
+        var create_result = Notification.Create(
+            Database.HouseholdId,
+            type,
+            severity,
+            title,
+            message,
+            "Item",
+            null,
+            $"test:{Guid.NewGuid():N}",
+            user_id);
+        Assert.True(create_result.IsSuccess, create_result.Error?.Message);
+
+        db_context.Notifications.Add(create_result.Value!);
+        await db_context.SaveChangesAsync();
+        return create_result.Value!.Id;
+    }
+
     public async ValueTask DisposeAsync()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
@@ -228,6 +258,20 @@ public sealed class FakeDialogService : IDialogService
 
     public bool PreferencesResult { get; set; }
 
+    public bool LoansResult { get; set; }
+
+    public int LoansOpenCount { get; private set; }
+
+    public bool NotificationsResult { get; set; }
+
+    public int NotificationsOpenCount { get; private set; }
+
+    public List<(
+        IReadOnlyList<SpaceLayoutItemDto> Layout,
+        Guid ViewedSpaceId,
+        Guid? HighlightSpaceId)> Scene3DOpens
+    { get; } = [];
+
     public ItemEditorContext? LastItemContext { get; private set; }
 
     public SpaceEditorContext? LastSpaceContext { get; private set; }
@@ -256,6 +300,24 @@ public sealed class FakeDialogService : IDialogService
     public bool ShowChangePassword() => ChangePasswordResult;
 
     public bool ShowPreferences() => PreferencesResult;
+
+    public bool ShowLoans()
+    {
+        LoansOpenCount++;
+        return LoansResult;
+    }
+
+    public bool ShowNotifications()
+    {
+        NotificationsOpenCount++;
+        return NotificationsResult;
+    }
+
+    public void ShowScene3D(
+        IReadOnlyList<SpaceLayoutItemDto> layout,
+        Guid viewed_space_id,
+        Guid? highlight_space_id = null) =>
+        Scene3DOpens.Add((layout, viewed_space_id, highlight_space_id));
 }
 
 public sealed class FakeThemeService : IThemeService

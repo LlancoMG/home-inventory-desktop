@@ -1,8 +1,9 @@
-using HomeInventory.Domain.Attachments;
+﻿using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Households;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Loans;
+using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
 using HomeInventory.Domain.Users;
@@ -18,6 +19,10 @@ public interface IAppDbContext
 
     DbSet<Space> Spaces { get; }
 
+    DbSet<SpaceWall> SpaceWalls { get; }
+
+    DbSet<SpaceDoor> SpaceDoors { get; }
+
     DbSet<Category> Categories { get; }
 
     DbSet<CategoryField> CategoryFields { get; }
@@ -28,6 +33,14 @@ public interface IAppDbContext
 
     DbSet<StockMovement> StockMovements { get; }
 
+    DbSet<Contact> Contacts { get; }
+
+    DbSet<Loan> Loans { get; }
+
+    DbSet<Notification> Notifications { get; }
+
+    DbSet<AlertSettings> AlertSettings { get; }
+
     DbSet<Attachment> Attachments { get; }
 
     DbSet<UserAccount> UserAccounts { get; }
@@ -35,8 +48,6 @@ public interface IAppDbContext
     DbSet<UserPreference> UserPreferences { get; }
 
     DbSet<RefreshToken> RefreshTokens { get; }
-
-    DbSet<Contact> Contacts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellation_token = default);
 }

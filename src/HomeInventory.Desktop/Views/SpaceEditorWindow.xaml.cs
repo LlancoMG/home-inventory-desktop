@@ -13,14 +13,43 @@ namespace HomeInventory.Desktop.Views;
 
 public partial class SpaceEditorWindow : Window
 {
+    private static readonly IReadOnlyList<PaletteColor> palette_colors =
+    [
+        new("Azul", "#087CC9"),
+        new("Celeste", "#4FB3E8"),
+        new("Turquesa", "#18B7A0"),
+        new("Verde", "#45B97C"),
+        new("Lima", "#9ACD32"),
+        new("Amarillo", "#E0B83F"),
+        new("Naranja", "#E58B3A"),
+        new("Rojo", "#E05561"),
+        new("Rosa", "#D96AA7"),
+        new("Violeta", "#8B6FD1"),
+        new("Índigo", "#536DFE"),
+        new("Gris", "#718096")
+    ];
+
     private readonly SpaceEditorContext _context;
     private readonly List<Point> _polygon_points = [];
     private bool _is_loading;
+    private string _selected_color = "#087CC9";
+
+    private sealed record PaletteColor(string Name, string Hex, Brush Brush)
+    {
+        public PaletteColor(string name, string hex)
+            : this(name, hex, CreateBrush(hex))
+        {
+        }
+
+        private static Brush CreateBrush(string hex) =>
+            (Brush)new BrushConverter().ConvertFromString(hex)!;
+    }
 
     public SpaceEditorWindow(SpaceEditorContext context)
     {
         InitializeComponent();
         _context = context;
+        ColorPalette.ItemsSource = palette_colors;
         Loaded += OnLoaded;
     }
 
@@ -54,9 +83,14 @@ public partial class SpaceEditorWindow : Window
         HeaderText.Text = "Nuevo espacio";
         ParentText.Text = $"Se creará dentro de: {_context.ParentName}";
         MovePanel.Visibility = Visibility.Collapsed;
+        AutoPlaceCheck.Visibility = Visibility.Collapsed;
         TypeCombo.SelectedValue = _context.SuggestedType;
 
-        var (width, height, depth) = SpaceOptionsBuilder.SuggestDimensions(_context.SuggestedType);
+        var (default_width, default_height, default_depth) =
+            SpaceOptionsBuilder.SuggestDimensions(_context.SuggestedType);
+        var width = _context.SuggestedWidth ?? default_width;
+        var height = _context.SuggestedHeight ?? default_height;
+        var depth = _context.SuggestedDepth ?? default_depth;
         var (suggested_x, suggested_z) = SpaceOptionsBuilder.SuggestNextPosition(_context.SiblingCount);
         var position_x = _context.SuggestedPositionX ?? suggested_x;
         var position_z = _context.SuggestedPositionZ ?? suggested_z;
@@ -65,8 +99,14 @@ public partial class SpaceEditorWindow : Window
         DepthBox.Text = depth.ToString(CultureInfo.CurrentCulture);
         PositionXBox.Text = position_x.ToString(CultureInfo.CurrentCulture);
         PositionZBox.Text = position_z.ToString(CultureInfo.CurrentCulture);
-        ColorBox.Text = SpaceOptionsBuilder.SuggestColor(_context.SuggestedType);
+        SetSelectedColor(SpaceOptionsBuilder.SuggestColor(_context.SuggestedType));
         SelectShape(_context.SuggestedShapeKind);
+
+        _polygon_points.Clear();
+        foreach (var (x, y) in SpaceShape.Parse(_context.SuggestedShapePoints))
+        {
+            _polygon_points.Add(new Point((double)x, (double)y));
+        }
     }
 
     private void LoadExistingSpace(SpaceDto space)
@@ -87,7 +127,7 @@ public partial class SpaceEditorWindow : Window
         DepthBox.Text = space.Depth.ToString(CultureInfo.CurrentCulture);
         PositionXBox.Text = space.PositionX.ToString(CultureInfo.CurrentCulture);
         PositionZBox.Text = space.PositionZ.ToString(CultureInfo.CurrentCulture);
-        ColorBox.Text = space.Color;
+        SetSelectedColor(PlanSpaceColor.Normalize(space.Color, space.Type));
 
         SelectShape(space.ShapeKind);
         _polygon_points.Clear();
@@ -103,8 +143,22 @@ public partial class SpaceEditorWindow : Window
         }
 
         MovePanel.Visibility = Visibility.Visible;
+        AutoPlaceCheck.Visibility = Visibility.Visible;
+        AutoPlaceCheck.IsChecked = false;
         ParentCombo.ItemsSource = move_targets;
         ParentCombo.SelectedItem = move_targets.FirstOrDefault(option => option.Id == space.ParentId);
+    }
+
+    private void OnAutoPlaceChanged(object sender, RoutedEventArgs e)
+    {
+        if (PositionXBox is null || PositionZBox is null)
+        {
+            return;
+        }
+
+        var place_automatically = AutoPlaceCheck.IsChecked == true;
+        PositionXBox.IsEnabled = !place_automatically;
+        PositionZBox.IsEnabled = !place_automatically;
     }
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
@@ -138,17 +192,21 @@ public partial class SpaceEditorWindow : Window
             return;
         }
 
-        if (!TryParseDecimal(PositionXBox.Text, out var position_x)
-            || !TryParseDecimal(PositionZBox.Text, out var position_z))
+        var place_automatically = _context.IsEdit && AutoPlaceCheck.IsChecked == true;
+        var position_x = 0m;
+        var position_z = 0m;
+        if (!place_automatically
+            && (!TryParseDecimal(PositionXBox.Text, out position_x)
+                || !TryParseDecimal(PositionZBox.Text, out position_z)))
         {
             ShowValidation("La posición debe ser un número válido.");
             return;
         }
 
-        var color = string.IsNullOrWhiteSpace(ColorBox.Text) ? "#4F8CFF" : ColorBox.Text.Trim();
-        if (!TryCreateBrush(color))
+        var color = _selected_color;
+        if (!PlanSpaceColor.TryParse(color, out _, out _, out _))
         {
-            ShowValidation("El color debe tener un formato hexadecimal válido, por ejemplo #4F8CFF.");
+            ShowValidation("Selecciona un color de la paleta.");
             return;
         }
 
@@ -193,7 +251,8 @@ public partial class SpaceEditorWindow : Window
             position_z,
             parent_id,
             shape_kind,
-            shape_points);
+            shape_points,
+            place_automatically);
 
         DialogResult = true;
     }
@@ -300,7 +359,7 @@ public partial class SpaceEditorWindow : Window
 
         var width = Math.Max(1, PolygonCanvas.ActualWidth);
         var height = Math.Max(1, PolygonCanvas.ActualHeight);
-        var stroke = TryCreateBrush(ColorBox.Text, out var color_brush) ? color_brush : Brushes.SteelBlue;
+        var stroke = TryCreateBrush(_selected_color, out var color_brush) ? color_brush : Brushes.SteelBlue;
 
         if (_polygon_points.Count >= 2)
         {
@@ -334,6 +393,20 @@ public partial class SpaceEditorWindow : Window
         }
     }
 
+    private void SetSelectedColor(string color)
+    {
+        _selected_color = PlanSpaceColor.Normalize(color, SpaceType.Room);
+        UpdateColorPreview();
+    }
+
+    private void OnPaletteColorClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PaletteColor color })
+        {
+            SetSelectedColor(color.Hex);
+        }
+    }
+
     private void UpdateColorPreview()
     {
         if (ColorPreview is null)
@@ -341,14 +414,11 @@ public partial class SpaceEditorWindow : Window
             return;
         }
 
-        if (TryCreateBrush(ColorBox.Text, out var brush))
+        if (TryCreateBrush(_selected_color, out var brush))
         {
             ColorPreview.Background = brush;
         }
     }
-
-    private void OnColorTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
-        UpdateColorPreview();
 
     private static bool TryCreateBrush(string? color) => TryCreateBrush(color, out _);
 

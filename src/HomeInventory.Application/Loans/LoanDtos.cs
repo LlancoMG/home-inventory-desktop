@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Loans;
+﻿using HomeInventory.Domain.Loans;
 
 namespace HomeInventory.Application.Loans;
 

@@ -46,6 +46,10 @@ dotnet test --collect:"XPlat Code Coverage"
 dotnet format --verify-no-changes
 ```
 
+Para abrir el escritorio sin mostrar una consola, ejecuta
+`ejecutar_escritorio.vbs`. Si necesitas compilar, usa antes
+`ejecutar_escritorio.bat`.
+
 La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 97 pruebas correctas y 88,33 % de cobertura de líneas, excluyendo migraciones generadas.
 
 La arquitectura sigue los documentos de `docs/02-arquitectura.md`, `docs/03-dominio.md` y `docs/04-aplicacion.md`.

@@ -1,5 +1,6 @@
 ﻿using System.Net.Http;
 using HomeInventory.Api;
+using HomeInventory.Api.Notifications;
 using HomeInventory.Application.Barcodes;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Search;
@@ -102,6 +103,7 @@ public sealed class ApiHostService : IAsyncDisposable
         });
 
         builder.Services.AddHomeInventoryApi();
+        builder.Services.AddHomeInventoryAlertEvaluation();
         builder.Services.AddHomeInventoryAuthentication(new JwtOptions
         {
             Issuer = "HomeInventory.Desktop",

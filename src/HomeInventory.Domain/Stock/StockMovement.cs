@@ -102,6 +102,16 @@ public sealed class StockMovement : Entity
             return DomainResult<StockMovement>.Failure("StockMovement.SourceRequired", "Una salida requiere espacio origen.");
         }
 
+        if (type == StockMovementType.Loan && from_space_id is null)
+        {
+            return DomainResult<StockMovement>.Failure("StockMovement.SourceRequired", "Un préstamo requiere espacio origen.");
+        }
+
+        if (type == StockMovementType.LoanReturn && to_space_id is null)
+        {
+            return DomainResult<StockMovement>.Failure("StockMovement.DestinationRequired", "Una devolución requiere espacio destino.");
+        }
+
         return DomainResult<StockMovement>.Success(new StockMovement(
             household_id,
             item_id,

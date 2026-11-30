@@ -2,6 +2,7 @@
 using HomeInventory.Application.Search;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
 using HomeInventory.Infrastructure.Persistence;
@@ -281,6 +282,46 @@ public sealed class SearchItemsTests : IDisposable
         Assert.NotNull(result.Value);
         var match = Assert.Single(result.Value.Results);
         Assert.Equal(item1.Id, match.ItemId);
+    }
+
+    [Fact]
+    public async Task SearchItems_FilterByStatus_ExpiringSoon_UsesTheHouseholdThreshold()
+    {
+        var space = Space.Create(_household_id, SpaceType.Home, "Casa", null, null).Value!;
+        var cat = Category.Create(_household_id, "Lácteos", "milk", "#FFF", false, null).Value!;
+        _db_context.Spaces.Add(space);
+        _db_context.Categories.Add(cat);
+        _db_context.AlertSettings.Add(
+            AlertSettings.Create(_household_id, expiry_alert_days: 5).Value!);
+
+        // clock is 2026-10-19 and the household threshold is 5 days.
+        var near = CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Leche Corta",
+            first_quantity: 1,
+            expiry_date: new DateOnly(2026, 10, 22));
+        var far = CreateTestItem(
+            cat.Id,
+            space.Id,
+            "Leche Larga",
+            first_quantity: 1,
+            expiry_date: new DateOnly(2026, 10, 29));
+        await _db_context.SaveChangesAsync();
+
+        var search_service = new StubSearchService([
+            new SearchResultItem(near.Id, near.Name, 1.0),
+            new SearchResultItem(far.Id, far.Name, 1.0)
+        ]);
+        var handler = new SearchItemsHandler(_db_context, search_service, _clock);
+
+        var result = await handler.HandleAsync(
+            new SearchItemsQuery("leche", StatusFilter: ItemStatusFilter.ExpiringSoon));
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Value);
+        var match = Assert.Single(result.Value.Results);
+        Assert.Equal(near.Id, match.ItemId);
     }
 
     [Fact]

@@ -33,6 +33,10 @@ public partial class MainWindow : Window
     private decimal _plan_drag_origin_x;
     private decimal _plan_drag_origin_z;
     private bool _plan_drag_has_moved;
+    private bool _is_plan_selecting;
+    private Point _plan_selection_origin;
+    private Point _space_draft_press_position;
+    private bool _is_space_draft_dragging;
     private PlanSpaceViewModel? _plan_resize_space;
     private string _plan_resize_handle = string.Empty;
     private Point _plan_resize_origin_pixels;
@@ -58,6 +62,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         _view_model = view_model ?? throw new ArgumentNullException(nameof(view_model));
         DataContext = _view_model;
+        _view_model.PropertyChanged += OnViewModelPropertyChanged;
+        SceneView.SpaceSelected += OnScene3DSpaceSelected;
         Loaded += OnLoaded;
     }
 
@@ -103,6 +109,76 @@ public partial class MainWindow : Window
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e) => await _view_model.InitializeAsync();
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.Scene3DRevision):
+                ReloadScene3D();
+                break;
+            case nameof(MainViewModel.PlanLevelLabel):
+                // Al cambiar de nivel se vuelve al inicio del plano: evita
+                // conservar un desplazamiento de otro nivel y verlo recortado.
+                Dispatcher.BeginInvoke(() => ScrollPlanToHome(), DispatcherPriority.Loaded);
+                break;
+            case nameof(MainViewModel.PlanZoom):
+                Dispatcher.BeginInvoke(() => ClampPlanOffsets(), DispatcherPriority.Loaded);
+                break;
+            case nameof(MainViewModel.PlanRotation):
+                Dispatcher.BeginInvoke(() => ClampPlanOffsets(), DispatcherPriority.Loaded);
+                break;
+            case nameof(MainViewModel.ActivePlanTool):
+                ResetSpaceDraftDrag();
+                UpdatePlanCursor();
+                break;
+        }
+    }
+
+    private void ScrollPlanToHome()
+    {
+        PlanScrollViewer.UpdateLayout();
+        PlanScrollViewer.ScrollToHorizontalOffset(0);
+        PlanScrollViewer.ScrollToVerticalOffset(0);
+    }
+
+    /// <summary>
+    /// Mantiene el desplazamiento dentro del contenido: sin espacio vacío al
+    /// alejar el zoom y sin dejar figuras cortadas en los bordes.
+    /// </summary>
+    private void ClampPlanOffsets()
+    {
+        PlanScrollViewer.UpdateLayout();
+        var (horizontal_offset, vertical_offset) = PlanViewportCalculator.ClampOffsets(
+            PlanScrollViewer.HorizontalOffset,
+            PlanScrollViewer.VerticalOffset,
+            PlanScrollViewer.ExtentWidth,
+            PlanScrollViewer.ExtentHeight,
+            PlanScrollViewer.ViewportWidth,
+            PlanScrollViewer.ViewportHeight);
+        PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
+        PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
+    }
+
+    private void ReloadScene3D()
+    {
+        if (_view_model.Scene3DViewedSpaceId is not Guid viewed_space_id)
+        {
+            return;
+        }
+
+        SceneView.Load(
+            _view_model.Scene3DLayout,
+            viewed_space_id,
+            _view_model.Scene3DHighlightSpaceId,
+            _view_model.Scene3DItemCounts,
+            _view_model.SelectedPlanSpace?.Id);
+    }
+
+    private async void OnScene3DSpaceSelected(Guid? space_id)
+    {
+        await _view_model.SelectSharedSpaceAsync(space_id);
+    }
 
     private async void OnSpaceSelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
@@ -160,43 +236,354 @@ public partial class MainWindow : Window
         await _view_model.OpenSpaceLotItemCommand.ExecuteAsync();
     }
 
-    private void OnPlanSpaceMouseDown(object sender, MouseButtonEventArgs e)
+    private async void OnPlanSpaceMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: PlanSpaceViewModel plan_space } element)
         {
             return;
         }
 
-        if (e.ClickCount >= 2)
+        // Con una herramienta de figura activa el clic debe llegar al lienzo
+        // para empezar a dibujar, aunque caiga sobre un espacio existente.
+        if (_view_model.ActivePlanTool.TryGetShapeKind(out _))
         {
-            EndPlanDrag(element);
-            _ = _view_model.OpenPlanSpaceCommand.ExecuteAsync(plan_space);
+            return;
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Door)
+        {
+            var door_pointer = e.GetPosition(PlanCanvas);
+            await _view_model.PlaceDoorAtAsync(door_pointer.X, door_pointer.Y);
             e.Handled = true;
             return;
         }
 
-        _view_model.SelectPlanSpace(plan_space);
+        if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+        {
+            var wall_pointer = e.GetPosition(PlanCanvas);
+            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.ClickCount >= 2)
+        {
+            EndPlanDrag(element);
+            await _view_model.OpenPlanSpaceCommand.ExecuteAsync(plan_space);
+            CenterPlanSpace(plan_space);
+            e.Handled = true;
+            return;
+        }
+
+        var additive = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+        var keep_group = plan_space.IsSelected
+            && _view_model.PlanSpaces.Count(candidate => candidate.IsSelected) > 1;
+        if (keep_group && !additive)
+        {
+            _view_model.ActivateSelectedPlanSpace(plan_space);
+        }
+        else
+        {
+            _view_model.SelectPlanSpace(plan_space, additive);
+        }
+
+        // Los espacios fuera del foco se pueden seleccionar y recibir doble
+        // clic para cambiar de enfoque, pero no se arrastran.
+        if (!plan_space.IsInteractive)
+        {
+            _plan_drag_space = null;
+            _view_model.ClearPlanReparentTarget();
+            e.Handled = true;
+            return;
+        }
+
         _plan_drag_space = plan_space;
         _plan_drag_origin_pixels = e.GetPosition(PlanCanvas);
         _plan_drag_origin_x = plan_space.PositionX;
         _plan_drag_origin_z = plan_space.PositionZ;
         _plan_drag_has_moved = false;
+        _view_model.ClearPlanReparentTarget();
         element.CaptureMouse();
         e.Handled = true;
     }
 
-    private void OnPlanCanvasMouseDown(object sender, MouseButtonEventArgs e)
+    private async void OnPlanCanvasMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left)
+        if (e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Door)
+        {
+            var door_pointer = e.GetPosition(PlanCanvas);
+            await _view_model.PlaceDoorAtAsync(door_pointer.X, door_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+        {
+            var wall_pointer = e.GetPosition(PlanCanvas);
+            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_view_model.ActivePlanTool.TryGetShapeKind(out var shape_kind))
+        {
+            var pointer = e.GetPosition(PlanCanvas);
+            if (shape_kind == SpaceShapeKind.Polygon)
+            {
+                if (e.ClickCount >= 2)
+                {
+                    await _view_model.CompletePolygonDraftAsync();
+                }
+                else
+                {
+                    await _view_model.AddPolygonDraftPointAtAsync(pointer.X, pointer.Y);
+                }
+            }
+            else if (_view_model.IsSpaceDraftActive)
+            {
+                // Segundo clic: fija la esquina opuesta y abre el editor para
+                // poner el nombre de la habitación.
+                ResetSpaceDraftDrag();
+                await _view_model.CompleteSpaceDraftAtAsync(pointer.X, pointer.Y);
+            }
+            else
+            {
+                // Primer clic: solo se marca la esquina. El tamaño se define
+                // arrastrando o con un segundo clic.
+                _view_model.BeginSpaceDraftAt(pointer.X, pointer.Y, shape_kind);
+                _space_draft_press_position = pointer;
+                _is_space_draft_dragging = false;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        _is_plan_selecting = true;
+        _plan_selection_origin = e.GetPosition(PlanCanvas);
+        PlanSelectionRectangle.Visibility = Visibility.Visible;
+        UpdatePlanSelectionRectangle(_plan_selection_origin);
+        PlanCanvas.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void CenterPlanSpace(PlanSpaceViewModel plan_space)
+    {
+        PlanCanvas.UpdateLayout();
+        PlanScrollViewer.UpdateLayout();
+        var center_x = plan_space.Left + (plan_space.Width / 2);
+        var center_y = plan_space.Top + (plan_space.Height / 2);
+        PlanScrollViewer.ScrollToHorizontalOffset(
+            Math.Max(0, center_x - (PlanScrollViewer.ViewportWidth / 2)));
+        PlanScrollViewer.ScrollToVerticalOffset(
+            Math.Max(0, center_y - (PlanScrollViewer.ViewportHeight / 2)));
+    }
+
+    private void OnPlanCanvasMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_view_model.ActivePlanTool == PlanToolKind.Door)
+        {
+            var door_pointer = e.GetPosition(PlanCanvas);
+            _view_model.PreviewDoorPlacementAt(door_pointer.X, door_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+        {
+            var wall_pointer = e.GetPosition(PlanCanvas);
+            _view_model.PreviewWallAt(wall_pointer.X, wall_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_view_model.IsSpaceDraftActive)
+        {
+            var draft_pointer = e.GetPosition(PlanCanvas);
+            _view_model.UpdateSpaceDraftAt(draft_pointer.X, draft_pointer.Y);
+            if (e.LeftButton == MouseButtonState.Pressed
+                && !_is_space_draft_dragging)
+            {
+                var offset_x = Math.Abs(draft_pointer.X - _space_draft_press_position.X);
+                var offset_y = Math.Abs(draft_pointer.Y - _space_draft_press_position.Y);
+                if (offset_x >= plan_drag_threshold_pixels
+                    || offset_y >= plan_drag_threshold_pixels)
+                {
+                    // Arrastrar define el tamaño y captura el mouse para que
+                    // soltar fuera del lienzo también cierre la figura.
+                    _is_space_draft_dragging = true;
+                    PlanCanvas.CaptureMouse();
+                }
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (!_is_plan_selecting || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(PlanCanvas);
+        UpdatePlanSelectionRectangle(current);
+        e.Handled = true;
+    }
+
+    private async void OnPlanCanvasMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_view_model.IsSpaceDraftActive
+            && e.ChangedButton == MouseButton.Left
+            && _view_model.ActivePlanTool is PlanToolKind.Rectangle or PlanToolKind.Ellipse)
+        {
+            if (_is_space_draft_dragging)
+            {
+                // Se soltó después de arrastrar: la figura queda definida.
+                var draft_pointer = e.GetPosition(PlanCanvas);
+                ResetSpaceDraftDrag();
+                await _view_model.CompleteSpaceDraftAtAsync(draft_pointer.X, draft_pointer.Y);
+            }
+
+            // Sin arrastre, el borrador espera el segundo clic.
+            e.Handled = true;
+            return;
+        }
+
+        if (!_is_plan_selecting || e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(PlanCanvas);
+        var selection_rect = CreatePlanSelectionRect(current);
+        var additive = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+        _is_plan_selecting = false;
+        PlanSelectionRectangle.Visibility = Visibility.Collapsed;
+        if (PlanCanvas.IsMouseCaptured)
+        {
+            PlanCanvas.ReleaseMouseCapture();
+        }
+
+        if (selection_rect.Width >= plan_drag_threshold_pixels
+            || selection_rect.Height >= plan_drag_threshold_pixels)
+        {
+            _view_model.SelectPlanSpacesInRect(selection_rect, additive);
+        }
+        else if (!additive)
         {
             _view_model.SelectPlanSpace(null);
         }
+
+        await _view_model.RefreshPlanSelectionContentsAsync();
+        e.Handled = true;
     }
+
+    private void OnPlanCanvasMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (_view_model.ActivePlanTool == PlanToolKind.Door)
+        {
+            _view_model.ClearDoorPlacementPreview();
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+        {
+            _view_model.ClearWallPlacementPreview();
+        }
+
+        if (_view_model.IsSpaceDraftActive
+            && _view_model.ActivePlanTool is PlanToolKind.Rectangle or PlanToolKind.Ellipse
+            && e.LeftButton == MouseButtonState.Released)
+        {
+            ResetSpaceDraftDrag();
+            _view_model.CancelSpaceDraft();
+        }
+    }
+
+    /// <summary>
+    /// Termina el arrastre del borrador y libera el mouse. El borrador sigue
+    /// activo si se estaba definiendo con dos clics.
+    /// </summary>
+    private void ResetSpaceDraftDrag()
+    {
+        _is_space_draft_dragging = false;
+        if (PlanCanvas.IsMouseCaptured)
+        {
+            PlanCanvas.ReleaseMouseCapture();
+        }
+    }
+
+    private void UpdatePlanSelectionRectangle(Point current)
+    {
+        var selection_rect = CreatePlanSelectionRect(current);
+        Canvas.SetLeft(PlanSelectionRectangle, selection_rect.Left);
+        Canvas.SetTop(PlanSelectionRectangle, selection_rect.Top);
+        PlanSelectionRectangle.Width = selection_rect.Width;
+        PlanSelectionRectangle.Height = selection_rect.Height;
+    }
+
+    private Rect CreatePlanSelectionRect(Point current) =>
+        new(
+            Math.Min(_plan_selection_origin.X, current.X),
+            Math.Min(_plan_selection_origin.Y, current.Y),
+            Math.Abs(current.X - _plan_selection_origin.X),
+            Math.Abs(current.Y - _plan_selection_origin.Y));
 
     private void OnPlanCanvasRightButtonDown(object sender, MouseButtonEventArgs e) =>
         // Guarda el punto del plano donde se abrirá el editor para crear un
         // espacio justo debajo del cursor.
         _plan_context_position = e.GetPosition(PlanCanvas);
+
+    private async void OnPlanEditSpaceClick(object sender, RoutedEventArgs e)
+    {
+        if (GetPlanSpaceFromContext(sender) is { } plan_space)
+        {
+            await _view_model.EditPlanSpaceAsync(plan_space);
+        }
+    }
+
+    private async void OnPlanAddSubspaceClick(object sender, RoutedEventArgs e)
+    {
+        if (GetPlanSpaceFromContext(sender) is { } plan_space)
+        {
+            await _view_model.AddSubspaceToPlanSpaceAsync(plan_space);
+        }
+    }
+
+    private async void OnPlanAddItemClick(object sender, RoutedEventArgs e)
+    {
+        if (GetPlanSpaceFromContext(sender) is { } plan_space)
+        {
+            await _view_model.AddItemToPlanSpaceAsync(plan_space);
+        }
+    }
+
+    private async void OnPlanDeleteSpaceClick(object sender, RoutedEventArgs e)
+    {
+        if (GetPlanSpaceFromContext(sender) is { } plan_space)
+        {
+            await _view_model.DeletePlanSpaceAsync(plan_space);
+        }
+    }
+
+    private static PlanSpaceViewModel? GetPlanSpaceFromContext(object sender)
+    {
+        if (sender is FrameworkElement { DataContext: PlanSpaceViewModel plan_space })
+        {
+            return plan_space;
+        }
+
+        if (sender is MenuItem { Parent: ContextMenu { PlacementTarget: FrameworkElement target } })
+        {
+            return target.DataContext as PlanSpaceViewModel;
+        }
+
+        return null;
+    }
 
     private async void OnPlanAddSpaceClick(object sender, RoutedEventArgs e)
     {
@@ -206,24 +593,61 @@ public partial class MainWindow : Window
             return;
         }
 
+        await AddPlanSpaceAtPointAsync(_plan_context_position, shape_kind);
+    }
+
+    /// <summary>
+    /// Crea un espacio en el punto del lienzo donde se hizo clic. El punto se
+    /// convierte a centímetros descontando el origen del lienzo.
+    /// </summary>
+    private async Task AddPlanSpaceAtPointAsync(Point position, SpaceShapeKind shape_kind)
+    {
         var scale = _view_model.PlanPixelScale;
         if (scale <= 0)
         {
             return;
         }
 
-        var position_x = Math.Max(
-            0m,
-            Math.Round((decimal)((_plan_context_position.X - PlanLayoutCalculator.margin) / scale), 1));
-        var position_z = Math.Max(
-            0m,
-            Math.Round((decimal)((_plan_context_position.Y - PlanLayoutCalculator.margin) / scale), 1));
+        var position_x = PlanLayoutCalculator.ToCentimeters(
+            position.X,
+            scale,
+            _view_model.PlanOriginX);
+        var position_z = PlanLayoutCalculator.ToCentimeters(
+            position.Y,
+            scale,
+            _view_model.PlanOriginY);
 
         await _view_model.AddPlanSpaceAtAsync(position_x, position_z, shape_kind);
     }
 
     private void OnPlanSpaceMouseMove(object sender, MouseEventArgs e)
     {
+        if (_view_model.ActivePlanTool == PlanToolKind.Door)
+        {
+            if (sender is FrameworkElement space_element)
+            {
+                space_element.Cursor = Cursors.Cross;
+            }
+
+            var door_pointer = e.GetPosition(PlanCanvas);
+            _view_model.PreviewDoorPlacementAt(door_pointer.X, door_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
+        if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+        {
+            if (sender is FrameworkElement wall_element)
+            {
+                wall_element.Cursor = Cursors.Cross;
+            }
+
+            var wall_pointer = e.GetPosition(PlanCanvas);
+            _view_model.PreviewWallAt(wall_pointer.X, wall_pointer.Y);
+            e.Handled = true;
+            return;
+        }
+
         if (_plan_drag_space is not { } plan_space
             || e.LeftButton != MouseButtonState.Pressed)
         {
@@ -257,8 +681,10 @@ public partial class MainWindow : Window
                 _view_model.SnapPlanPosition(plan_space, centimeters_x, centimeters_z);
         }
 
-        plan_space.MoveToCentimeters(centimeters_x, centimeters_z);
+        _view_model.MovePlanSpaceGroup(plan_space, centimeters_x, centimeters_z);
         _view_model.EnsurePlanCanvasFits();
+        _view_model.SetPlanReparentTarget(
+            _view_model.FindPlanReparentTarget(plan_space, position.X, position.Y));
 
         if (sender is FrameworkElement element)
         {
@@ -277,14 +703,24 @@ public partial class MainWindow : Window
         }
 
         var has_moved = _plan_drag_has_moved;
+        var pointer = e.GetPosition(PlanCanvas);
+        var reparent_target = has_moved
+            ? _view_model.FindPlanReparentTarget(plan_space, pointer.X, pointer.Y)
+            : null;
+        _view_model.ClearPlanReparentTarget();
         EndPlanDrag(sender as FrameworkElement);
 
-        if (has_moved)
+        if (has_moved && reparent_target is not null)
         {
-            await _view_model.MovePlanSpaceAsync(
-                plan_space,
-                plan_space.PositionX,
-                plan_space.PositionZ);
+            await _view_model.MovePlanSpaceToParentAsync(plan_space, reparent_target);
+        }
+        else if (has_moved)
+        {
+            await _view_model.MovePlanSpacesAsync(plan_space);
+        }
+        else
+        {
+            await _view_model.RefreshPlanSelectionContentsAsync();
         }
 
         e.Handled = true;
@@ -299,7 +735,8 @@ public partial class MainWindow : Window
 
         // Si se pierde la captura sin soltar (Alt+Tab, por ejemplo), se cancela
         // el movimiento y el espacio vuelve a su última posición guardada.
-        _plan_drag_space.RevertPosition();
+        _view_model.ClearPlanReparentTarget();
+        _view_model.RevertPlanSpaceGroup(_plan_drag_space);
         EndPlanDrag(sender as FrameworkElement);
     }
 
@@ -614,6 +1051,33 @@ public partial class MainWindow : Window
         await _view_model.MoveItemToPlanSpaceAsync(plan_space, payload.ItemId);
     }
 
+    private async void OnContentRowSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ContentTable.SelectedItem is SpaceContentRowViewModel row)
+        {
+            await _view_model.SelectContentRowAsync(row);
+        }
+    }
+
+    private void OnContentTableDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = PlanItemDragData.TryGet(e.Data, out _)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnContentTableDrop(object sender, DragEventArgs e)
+    {
+        if (!PlanItemDragData.TryGet(e.Data, out var payload))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await _view_model.MoveItemToContentSpaceAsync(payload.ItemId);
+    }
+
     private void ClearPlanDropTargets()
     {
         foreach (var plan_space in _view_model.PlanSpaces)
@@ -631,21 +1095,97 @@ public partial class MainWindow : Window
 
         // El zoom se ancla al cursor: el punto del plano bajo el puntero se
         // mantiene en el mismo lugar de la pantalla.
-        var pointer = e.GetPosition(PlanScrollViewer);
+        ApplyPlanZoomAt(
+            e.Delta > 0 ? 1.15 : 1.0 / 1.15,
+            e.GetPosition(PlanScrollViewer));
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Aplica un factor de zoom manteniendo fijo el punto indicado del
+    /// viewport. El origen del lienzo puede cambiar si hay figuras giradas.
+    /// </summary>
+    private void ApplyPlanZoomAt(double factor, Point anchor)
+    {
         var previous_zoom = _view_model.PlanZoom;
-        _view_model.PlanZoom = previous_zoom * (e.Delta > 0 ? 1.15 : 1.0 / 1.15);
+        var previous_origin_x = _view_model.PlanOriginX;
+        var previous_origin_y = _view_model.PlanOriginY;
+        _view_model.PlanZoom = previous_zoom * factor;
+        if (_view_model.PlanZoom == previous_zoom)
+        {
+            return;
+        }
+
         var (horizontal_offset, vertical_offset) = PlanLayoutCalculator.CalculateZoomedOffsets(
             PlanScrollViewer.HorizontalOffset,
             PlanScrollViewer.VerticalOffset,
-            pointer.X,
-            pointer.Y,
+            anchor.X,
+            anchor.Y,
             previous_zoom,
-            _view_model.PlanZoom);
-
+            _view_model.PlanZoom,
+            previous_origin_x,
+            previous_origin_y,
+            _view_model.PlanOriginX,
+            _view_model.PlanOriginY);
         PlanCanvas.UpdateLayout();
         PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
         PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
-        e.Handled = true;
+    }
+
+    private void OnPlanFitClick(object sender, RoutedEventArgs e) => FitPlanToViewport();
+
+    private void FitPlanToViewport()
+    {
+        PlanScrollViewer.UpdateLayout();
+        _view_model.FitPlanToViewport(
+            PlanScrollViewer.ViewportWidth,
+            PlanScrollViewer.ViewportHeight);
+        ScrollPlanToHome();
+    }
+
+    private void PanPlan(PlanPanDirection direction, bool fast)
+    {
+        var (horizontal_delta, vertical_delta) = PlanViewportCalculator.CalculatePanDelta(
+            direction,
+            fast);
+        var (horizontal_offset, vertical_offset) = PlanViewportCalculator.ClampOffsets(
+            PlanScrollViewer.HorizontalOffset + horizontal_delta,
+            PlanScrollViewer.VerticalOffset + vertical_delta,
+            PlanScrollViewer.ExtentWidth,
+            PlanScrollViewer.ExtentHeight,
+            PlanScrollViewer.ViewportWidth,
+            PlanScrollViewer.ViewportHeight);
+        PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
+        PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
+    }
+
+    private void UpdatePlanCursor() =>
+        PlanCanvas.Cursor = _view_model.ActivePlanTool.TryGetShapeKind(out _)
+            || _view_model.ActivePlanTool == PlanToolKind.Door
+            || _view_model.ActivePlanTool == PlanToolKind.Wall
+                ? Cursors.Cross
+                : Cursors.Arrow;
+
+    private static bool TryGetPanDirection(Key key, out PlanPanDirection direction)
+    {
+        switch (key)
+        {
+            case Key.A:
+                direction = PlanPanDirection.Left;
+                return true;
+            case Key.D:
+                direction = PlanPanDirection.Right;
+                return true;
+            case Key.W:
+                direction = PlanPanDirection.Up;
+                return true;
+            case Key.S:
+                direction = PlanPanDirection.Down;
+                return true;
+            default:
+                direction = PlanPanDirection.Left;
+                return false;
+        }
     }
 
     private void OnPlanPreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -748,6 +1288,16 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void OnWindowPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        // El movimiento continuo de la cámara 3D termina cuando se suelta la
+        // tecla, aunque el foco no esté en el visor.
+        if (SceneView.ReleaseKey(e.Key))
+        {
+            e.Handled = true;
+        }
+    }
+
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
@@ -820,6 +1370,18 @@ public partial class MainWindow : Window
             return;
         }
 
+        // En 3D, WASD desplaza la cámara y Q/E la orbitan aunque el foco esté
+        // en cualquier parte de la ventana y no solo en el visor.
+        if (IsTextInputFocused() is false
+            && _view_model.IsScene3DMode
+            && (Keyboard.Modifiers == ModifierKeys.None
+                || Keyboard.Modifiers == ModifierKeys.Shift)
+            && SceneView.TryMoveWithKey(e.Key, Keyboard.Modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Alt+Izquierda y Retroceso suben un nivel, salvo mientras se escribe
         // en un cuadro de texto (por ejemplo, el buscador).
         if (IsTextInputFocused() is false
@@ -834,8 +1396,91 @@ public partial class MainWindow : Window
             return;
         }
 
+        // WASD desplaza el plano y Q/E lo giran; Mayús acelera el paneo.
+        // Solo en 2D y fuera de los cuadros de texto.
+        if (IsTextInputFocused() is false
+            && _view_model.IsPlan2DMode
+            && (Keyboard.Modifiers == ModifierKeys.None
+                || Keyboard.Modifiers == ModifierKeys.Shift))
+        {
+            if (TryGetPanDirection(e.Key, out var direction))
+            {
+                PanPlan(direction, Keyboard.Modifiers == ModifierKeys.Shift);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (IsTextInputFocused() is false
+            && _view_model.IsPlan2DMode
+            && Keyboard.Modifiers == (ModifierKeys.None | ModifierKeys.Shift)
+            && e.Key == Key.P)
+        {
+            _view_model.ActivatePlanToolCommand.Execute("Door");
+            e.Handled = true;
+            return;
+        }
+
+        if (IsTextInputFocused() is false
+            && _view_model.IsPlan2DMode
+            && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            if (e.Key == Key.Q || e.Key == Key.E)
+            {
+                var rotate_command = e.Key == Key.E
+                    ? _view_model.RotatePlanRightCommand
+                    : _view_model.RotatePlanLeftCommand;
+                if (rotate_command.CanExecute(null))
+                {
+                    rotate_command.Execute(null);
+                }
+
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.F)
+            {
+                FitPlanToViewport();
+                e.Handled = true;
+                return;
+            }
+
+            var tool = e.Key switch
+            {
+                Key.V => "Select",
+                Key.R => "Rectangle",
+                Key.O => "Ellipse",
+                Key.P => "Polygon",
+                Key.M => "Wall",
+                _ => null,
+            };
+            if (tool is not null)
+            {
+                _view_model.ActivatePlanToolCommand.Execute(tool);
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.Escape)
         {
+            if (_view_model.ActivePlanTool == PlanToolKind.Wall)
+            {
+                _view_model.CancelWallDraft();
+                e.Handled = true;
+                return;
+            }
+
+            if (_view_model.ActivePlanTool is PlanToolKind.Rectangle
+                or PlanToolKind.Ellipse
+                or PlanToolKind.Polygon)
+            {
+                _view_model.CancelSpaceDraft();
+                e.Handled = true;
+                return;
+            }
+
             _view_model.ClearSearch();
             e.Handled = true;
         }

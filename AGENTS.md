@@ -1,4 +1,4 @@
-# AGENTS.md — Inventario del Hogar
+﻿# AGENTS.md — Inventario del Hogar
 
 Instrucciones para agentes de IA (GitHub Copilot, Claude y otros). Léelo completo antes de tocar código.
 Las reglas detalladas están en `docs/14-reglas-agentes.md`. Si hay conflicto, prevalece ese documento.
@@ -49,7 +49,7 @@ dotnet format --verify-no-changes
 8. Respeta las capas: Domain no depende de nada; Application depende de Domain; Infrastructure implementa puertos de Application; Api y Desktop usan Application.
 9. Toda la documentación y los comentarios van en español. Los identificadores van en inglés.
 10. Ante la duda, pregunta antes de implementar.
-11. No hagas pruebas manuales en el dispositivo móvil (instalar el APK, usar ADB, tomar capturas o manejar la pantalla): valida con pruebas automatizadas, build y análisis estático. Si hace falta una comprobación en el teléfono, pídesela al usuario.
+11. Sí puedes **instalar o actualizar el APK** en el teléfono del usuario (permiso expreso del 2026-11-15): cuando haya una versión nueva disponible, compílala e instálala con `adb install -r` y verifica que quedó instalada. No hagas el resto de las pruebas manuales en el dispositivo (usar la app, tomar capturas o manejar la pantalla): valida con pruebas automatizadas, build y análisis estático, y pídele al usuario la comprobación visual.
 
 ## Nomenclatura
 

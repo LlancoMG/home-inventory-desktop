@@ -1,4 +1,5 @@
-﻿using HomeInventory.Desktop.Presentation;
+﻿using HomeInventory.Application.Spaces;
+using HomeInventory.Desktop.Presentation;
 using Xunit;
 
 namespace HomeInventory.Desktop.Tests;
@@ -46,6 +47,57 @@ public sealed class PlanLayoutHistoryTests
         Assert.Equal(20m, applied[1]);
         Assert.True(history.CanUndo);
         Assert.False(history.CanRedo);
+    }
+
+    [Fact]
+    public void PlanLayoutCommand_RejectsEmptyChanges()
+    {
+        Assert.Throws<ArgumentException>(() => new PlanLayoutCommand(
+            [],
+            _ => Task.FromResult(true)));
+    }
+
+    [Fact]
+    public void PlanLayoutCommand_RejectsNullApply()
+    {
+        var snapshot = new PlanLayoutSnapshot(Guid.NewGuid(), 0, 0, 100, 80, 0);
+
+        Assert.Throws<ArgumentNullException>(() => new PlanLayoutCommand(
+            snapshot,
+            snapshot,
+            null!));
+    }
+
+    [Fact]
+    public async Task UndoAndRedo_ApplyAllChangesInOrder()
+    {
+        var history = new PlanLayoutHistory();
+        var applied = new List<decimal>();
+        var first_id = Guid.NewGuid();
+        var second_id = Guid.NewGuid();
+        var command = new PlanLayoutCommand(
+            [
+                new PlanLayoutChange(
+                    new PlanLayoutSnapshot(first_id, 10, 0, 100, 80, 0),
+                    new PlanLayoutSnapshot(first_id, 20, 0, 100, 80, 0)),
+                new PlanLayoutChange(
+                    new PlanLayoutSnapshot(second_id, 30, 0, 100, 80, 0),
+                    new PlanLayoutSnapshot(second_id, 40, 0, 100, 80, 0))
+            ],
+            snapshot =>
+            {
+                applied.Add(snapshot.PositionX);
+                return Task.FromResult(true);
+            });
+
+        history.Record(command);
+
+        Assert.True(await history.UndoAsync());
+        Assert.Equal([10m, 30m], applied);
+
+        applied.Clear();
+        Assert.True(await history.RedoAsync());
+        Assert.Equal([20m, 40m], applied);
     }
 
     [Fact]
@@ -120,6 +172,46 @@ public sealed class PlanLayoutHistoryTests
 
         Assert.False(history.CanUndo);
         Assert.Equal(PlanLayoutHistory.maximum_entries, applied.Count);
+    }
+
+    [Fact]
+    public async Task PlanOpeningsCommand_AppliesBeforeOnUndoAndAfterOnRedo()
+    {
+        var space_id = Guid.NewGuid();
+        var before = new PlanOpeningsSnapshot(
+            space_id,
+            [new SpaceWallInput(0, 0, 400, 0, 8, 250)]);
+        var after = new PlanOpeningsSnapshot(space_id, []);
+        var applied = new List<int>();
+        var command = new PlanOpeningsCommand(before, after, snapshot =>
+        {
+            applied.Add(snapshot.Walls.Count);
+            return Task.FromResult(true);
+        });
+
+        Assert.True(await command.UndoAsync());
+        Assert.True(await command.RedoAsync());
+
+        Assert.Equal([1, 0], applied);
+    }
+
+    [Fact]
+    public void PlanOpeningsCommand_RejectsNullArguments()
+    {
+        var snapshot = new PlanOpeningsSnapshot(Guid.NewGuid(), []);
+
+        Assert.Throws<ArgumentNullException>(() => new PlanOpeningsCommand(
+            null!,
+            snapshot,
+            _ => Task.FromResult(true)));
+        Assert.Throws<ArgumentNullException>(() => new PlanOpeningsCommand(
+            snapshot,
+            null!,
+            _ => Task.FromResult(true)));
+        Assert.Throws<ArgumentNullException>(() => new PlanOpeningsCommand(
+            snapshot,
+            snapshot,
+            null!));
     }
 
     private static PlanLayoutCommand CreateCommand(

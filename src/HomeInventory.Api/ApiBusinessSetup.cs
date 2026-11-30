@@ -2,6 +2,8 @@
 using HomeInventory.Application.Barcodes;
 using HomeInventory.Application.Categories;
 using HomeInventory.Application.Items;
+using HomeInventory.Application.Loans;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Application.Stock;
@@ -51,6 +53,17 @@ public static class ApiBusinessSetup
         services.TryAddScoped<GetPhotoContentHandler>();
 
         services.TryAddScoped<LookupBarcodeHandler>();
+
+        services.TryAddScoped<ListLoansHandler>();
+        services.TryAddScoped<LendItemHandler>();
+        services.TryAddScoped<ReturnLoanHandler>();
+
+        services.TryAddScoped<ListNotificationsHandler>();
+        services.TryAddScoped<MarkNotificationAsReadHandler>();
+
+        services.TryAddScoped<EvaluateAlertsHandler>();
+        services.TryAddScoped<GetAlertSettingsHandler>();
+        services.TryAddScoped<UpdateAlertSettingsHandler>();
 
         return services;
     }

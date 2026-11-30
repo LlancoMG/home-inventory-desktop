@@ -1,4 +1,4 @@
-# 14 · Reglas de desarrollo para agentes
+﻿# 14 · Reglas de desarrollo para agentes
 
 *Proyecto Inventario del Hogar · Documento 14 de 15 · v0.1 · 13 de octubre de 2026*
 
@@ -23,6 +23,7 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Agregar pruebas nuevas.
 - Mejorar nombres, simplificar y quitar duplicación dentro del área tocada.
 - Reemplazar código dentro de la tarea (reemplazar no es lo mismo que borrar funcionalidad).
+- Instalar o actualizar el APK en el teléfono conectado del usuario (permiso expreso del 2026-11-15): compilar la versión nueva, instalarla con `adb install -r` y comprobar que quedó instalada.
 
 ### Requiere aprobación explícita
 - Agregar o actualizar paquetes NuGet o herramientas (indicar licencia, mantenimiento y por qué es necesario).
@@ -41,7 +42,7 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Desactivar warnings, analizadores, cifrado o verificaciones de CI.
 - Usar paquetes de pago o de licencia restrictiva.
 - Editar una migración ya aplicada.
-- Ejecutar pruebas manuales en el dispositivo móvil (instalar el APK, ADB, capturas o manejo de la pantalla). Se valida con pruebas automatizadas, build y análisis; si hace falta una comprobación en el teléfono, se le pide al usuario y se espera su confirmación.
+- Ejecutar otras pruebas manuales en el dispositivo móvil (usar la app, capturas o manejo de la pantalla). Se valida con pruebas automatizadas, build y análisis; la comprobación visual en el teléfono la hace el usuario.
 
 ## 3. Flujo de trabajo por tarea
 

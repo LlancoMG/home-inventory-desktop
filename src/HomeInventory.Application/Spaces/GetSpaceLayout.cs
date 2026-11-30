@@ -25,6 +25,20 @@ public sealed class GetSpaceLayoutHandler
             .AsNoTracking()
             .ToListAsync(cancellation_token);
 
+        var walls = await _db_context.SpaceWalls
+            .AsNoTracking()
+            .ToListAsync(cancellation_token);
+
+        var doors = await _db_context.SpaceDoors
+            .AsNoTracking()
+            .ToListAsync(cancellation_token);
+
+        var walls_by_space = walls
+            .GroupBy(wall => wall.SpaceId)
+            .ToDictionary(
+                group => group.Key,
+                group => SpaceOpeningMapper.Map(group, doors));
+
         if (spaces.Count == 0)
         {
             return Result<IReadOnlyList<SpaceLayoutItemDto>>.Success([]);
@@ -61,21 +75,28 @@ public sealed class GetSpaceLayoutHandler
         }
 
         var result = layouts
-            .Select(l => new SpaceLayoutItemDto(
-                l.Space.Id,
-                l.Space.ParentId,
-                l.Space.Type,
-                l.Space.Name,
-                l.Space.Color,
-                l.AbsolutePosition.X,
-                l.AbsolutePosition.Y,
-                l.AbsolutePosition.Z,
-                l.Space.Width,
-                l.Space.Height,
-                l.Space.Depth,
-                l.Space.RotationYDegrees,
-                l.Space.ShapeKind,
-                l.Space.ShapePoints))
+            .Select(l =>
+            {
+                var item = new SpaceLayoutItemDto(
+                    l.Space.Id,
+                    l.Space.ParentId,
+                    l.Space.Type,
+                    l.Space.Name,
+                    l.Space.Color,
+                    l.AbsolutePosition.X,
+                    l.AbsolutePosition.Y,
+                    l.AbsolutePosition.Z,
+                    l.Space.Width,
+                    l.Space.Height,
+                    l.Space.Depth,
+                    l.Space.RotationYDegrees,
+                    l.Space.ShapeKind,
+                    l.Space.ShapePoints);
+
+                return walls_by_space.TryGetValue(l.Space.Id, out var space_walls)
+                    ? item with { Walls = space_walls }
+                    : item;
+            })
             .OrderBy(l => l.Name)
             .ToList();
 

@@ -8,18 +8,16 @@
 
 ## 1. Qué es y para qué
 
-App de inventario doméstico para Windows + Android. Árbol de espacios (Casa → Habitación → Mueble → Estante → Caja), lotes con vencimiento, búsqueda FTS5, préstamos y notificaciones. Plano 2D editable y vista 3D. Datos en SQLite cifrada (SQLCipher); el móvil usa la API HTTP (Kestrel, Tailscale).
+App de inventario doméstico (Windows + Android): espacios jerárquicos, lotes con vencimiento, FTS5, préstamos, avisos y plano 2D/3D. SQLite cifrada (SQLCipher); el móvil usa la API HTTP (Kestrel, Tailscale).
 
 ## 2. Repositorios
 
-| Repo | Contenido |
-|---|---|
-| `home-inventory-desktop` | Domain, Application, Infrastructure, Api, Desktop (WPF), tests, docs |
-| `home-inventory-mobile` | App Android (MAUI): DI, Shell, tema, cliente Kiota y sesión |
+- `home-inventory-desktop`: Domain, Application, Infrastructure, Api, Desktop (WPF), tests y docs.
+- `home-inventory-mobile`: app Android MAUI (DI, Shell, tema, Kiota).
 
 ## 3. Stack (todo gratuito)
 
-.NET 10 · WPF · EF Core 10 + SQLite/SQLCipher · Minimal APIs + OpenAPI · JWT Bearer · Serilog · FluentValidation · SkiaSharp · HelixToolkit.Wpf · xUnit + Coverlet. Prohibido: MediatR, AutoMapper, FluentAssertions 8+, librerías de pago.
+.NET 10 · WPF · EF Core + SQLite/SQLCipher · Minimal APIs + OpenAPI · JWT Bearer · Serilog · FluentValidation · SkiaSharp · HelixToolkit.Wpf · xUnit + Coverlet. Prohibido: MediatR, AutoMapper, librerías de pago.
 
 ## 4. Arquitectura de capas
 
@@ -37,7 +35,7 @@ Domain ← Application ← Infrastructure
 
 ## 5. Entidades de dominio
 
-`Space`, `Category`, `Item`, `StockLot`/`StockMovement`, `Attachment`, `Household`, `UserAccount`/`UserPreference`/`RefreshToken`, `SpaceLayoutService` y los value objects `Dimensions`, `Position3D`, `Quantity`. `Space` guarda `ShapeKind`/`ShapePoints` (`SpaceShape`: rectángulo, óvalo o polígono normalizado). `Entity` aporta `Version`, autoría y borrado lógico.
+`Space`, `Category`, `Item`, `StockLot`/`StockMovement`, `Attachment`, `Household`, `UserAccount`/`UserPreference`/`RefreshToken`, `Contact`/`Loan` (vencido calculado), `Notification` (`Reopen`), `AlertSettings` (umbrales), `SpaceWall`/`SpaceDoor`, `SpaceLayoutService` y `Dimensions`/`Position3D`/`Quantity`. `Space` guarda su forma; `Entity`, `Version` y borrado lógico.
 
 ## 6. Casos de uso implementados (Application)
 
@@ -46,53 +44,58 @@ Domain ← Application ← Infrastructure
 | T-2.01–T-2.08 | Base, espacios, categorías, artículos, stock, búsqueda FTS5, fotos y generador | OK |
 | T-4.01–T-4.05 | Cuentas PBKDF2, hogar, sesión, autoría y preferencias | OK |
 | T-5.02 | `CU-72 RefreshToken`: `AuthSessionService`, rotación y revocación | OK |
-| T-5.03 | Endpoints de espacios, categorías, artículos, stock y búsqueda | Parcial |
-| T-5.04 | Fotos: multipart, descarga y miniatura | OK |
-| T-5.05 | Host Kestrel, clave JWT con DPAPI y bandeja | OK |
-| T-5.06 | `ETag`/`If-Match` en espacios y artículos; 409 por versión vieja | OK |
+| T-5.03–T-5.06 | Endpoints de espacios, artículos, stock, búsqueda, préstamos y avisos; fotos multipart; Kestrel, JWT con DPAPI y bandeja; `ETag`/`If-Match` con 409 | OK |
 | T-6.10 | `CU-25 LookupBarcode`: validación, Open Food Facts y caché (ADR-021) | OK |
+| T-8.01 | `CU-50`–`CU-53`: contactos, préstamo, devolución y listado | OK |
+| T-8.02 | Pantalla «Lo que presté» y devoluciones con `ListContacts`/`ListLendableLots` | OK |
+| T-8.03 | `Notification` y su ciclo de vida: `CU-61`–`CU-64` y migración `AddNotifications` | OK |
+| T-8.04 | `CU-60 EvaluateAlerts`: vencimiento, stock, garantía y préstamos; deduplicación, resolución y reapertura | OK |
+| T-8.05 | `BackgroundService` con `PeriodicTimer`: arranque y cada hora | OK |
+| T-8.06 | `CU-65`: `AlertSettings` por hogar y prioridad artículo → categoría → hogar | OK |
+| T-8.07 | Centro de notificaciones de escritorio: campana, contador y acciones sobre `CU-61` a `CU-64` | OK |
+| T-8.08 | Avisos `ChangedByOther` para el resto del hogar desde las mutaciones de artículos y stock | OK |
+| T-8.09 | Préstamos y avisos en móvil con Shell y tests | OK |
+| T-9.01–T-9.11 | Vista 3D y fases 1–5 del rediseño: selección compartida, tabla plana, jerarquía editable, herramientas 2D, cámara 3D, paredes/puertas persistentes y corte por cámara | OK |
 
 ## 7. Infraestructura implementada
 
 - **AppDbContext:** EF Core + SQLite/SQLCipher, filtros por `HouseholdId`, borrado lógico y concurrencia por `Version`.
-- **Migraciones:** `InitialCreate`, `AddItemsSearchFts5`, `AddAttachmentsTable`, `AddUserAccounts`, `AddHouseholds`, `AddUserPreferences`, `AddRefreshTokens`, `AddSpaceShapes` (columnas aditivas; las filas sin figura se leen como rectángulo).
+- **Migraciones:** 13 aditivas (base, FTS5, fotos, cuentas, hogares, preferencias, formas, contactos, préstamos, avisos, alertas y huecos).
 - **Datos:** `SystemCategorySeeder`, `Fts5SearchService`, `PhotoProcessor`, `EncryptedPhotoStorageService` y `TestDataGenerator`.
 - **Seguridad:** `MasterKeyManager` (DPAPI), `Pbkdf2PasswordHasher` y bloqueo de 5 intentos/15 min.
-- **Api:** `Add/UseHomeInventoryApi`, JWT Bearer con rate limiting, endpoints `/spaces`, `/categories`, `/items`, `/stock-lots`, `/attachments` y `/lookup/barcode`; `HttpCurrentUser`, `HouseholdAccessFilter`, `ItemSearchIndexer`. `OpenFoodFactsBarcodeLookup` y `CachedBarcodeLookup` (24 h/1 h, 500 entradas).
+- **Api:** JWT y rate limiting; endpoints de espacios, artículos, stock, fotos, códigos, préstamos y avisos. `HttpCurrentUser`, `HouseholdAccessFilter`, `ItemSearchIndexer`, `OpenFoodFacts`/`CachedBarcodeLookup` y `AlertEvaluationBackgroundService`.
 - **Concurrencia:** `GET` de espacio/artículo devuelve `ETag`; `PUT`/`move`/`DELETE` aceptan `If-Match`; `Concurrency.VersionMismatch` → 409.
-- **Red:** Tailscale Serve termina HTTPS en 443 → `127.0.0.1:5080`; firewall bloquea 5080 (`docs/06` §6). Tokens: acceso 15 min; refresco 30 días, rotado/revocado.
-- **Desktop:** login, preferencias, plano 2D con cuadrícula/escala en cm, figuras (rectángulo, óvalo y polígono), imanes a cuadrícula y vecinos, alta por clic derecho, tiradores, migas, anidamiento visible, contorno del padre, zoom proporcional, arrastre de artículos, resaltado de búsqueda y deshacer/rehacer.
+- **Red:** Tailscale Serve termina HTTPS en 443 → `127.0.0.1:5080` (firewall bloquea 5080); acceso 15 min y refresco 30 días.
+- **Desktop:** login y preferencias; plano 2D en cm con figuras, imanes, anidamiento, arrastre, resaltado y deshacer/rehacer; préstamos y avisos en ventana y bandeja propias. Vista 3D alternable con selección compartida, vuelo, marcadores, cámara con botón izquierdo, WASD/Q/E y F, sin ejes ni ViewCube. El árbol no se muestra; la tabla lista subespacios y lotes. La paleta crea espacios arrastrando o con clics (nombre al soltar), puertas y paredes encadenadas con dirección recta e imán; Esc o cambiar de herramienta cancela. Un contorno cerrado de paredes crea una habitación con esas paredes. En 3D no hay techo y las caras laterales cercanas de las habitaciones se ocultan según la cámara; el piso siempre se ve. El borrado se deshace con Ctrl+Z.
 - **Desktop host:** `ApiHostService` (puerto `HOMEINVENTORY_API_PORT`), `JwtSigningKeyProvider` con DPAPI, `TrayIconService` y `MainWindow`.
 
 ## 8. Tests y cobertura
 
-Proyectos: `Domain` (338), `Api` (57) y `Desktop` (184). **Total: 579 de escritorio y 347 móviles, 0 errores.** Móvil: 96,41 % de líneas y 84,64 % de ramas.
-- Código nuevo del plano: `PlanShapeGeometryBuilder`, `PlanSnapCalculator` y `PlanLayoutCalculator` al 100 %; `PlanSpaceViewModel` al 99,7 % y `MainViewModel` al 90,6 %.
-- SQLite real, reloj falso y `TestServer`; la CI publica `openapi.json` y cobertura.
+Proyectos: `Domain` (557), `Api` (73) y `Desktop` (514). **Total: 1.144.**
+Móvil: 381 pruebas, ~95 % líneas / 82 % ramas, 0 errores.
+- Préstamos y avisos casi 100 %; `EvaluateAlerts` 98,3 %. Plano: handlers 90–98 %.
+- `Scene3D*` 96-100 %; `Scene3DWallCulling` 100 %; tabla y selección 86-100 %.
+- Paredes/puertas: dominio 86–100 %, cálculo 97,3 %, dibujo 2D 95 % y 3D 96,6 %; historial 100 %. Herramienta Paredes y geometría de figuras >80 %.
+- SQLite real, reloj falso y `TestServer`; CI publica `openapi.json` y cobertura.
 
-## 9. Próximas tareas (en orden)
+## 9. Próximas tareas
 
-| Tarea | Descripción | Prioridad |
-|---|---|---|
-| **T-8.01** | Contactos y préstamos: dominio y casos de uso CU-50 a CU-53 | S |
-| **T-5.03 (resto)** | Préstamos y notificaciones; requieren F8 | M |
+T-9.06 (rendimiento 3D) y T-9.12 (fase 6).
 
 ## 10. Decisiones clave y restricciones
 
 - Sin patrón repositorio (EF Core tras `IAppDbContext`); `ISearchService` desacoplado y FTS5 indexado al guardar.
 - Fotos cifradas en filesystem (AES-256-GCM); códigos de barras vía Open Food Facts con caché (ADR-021).
-- MVVM propio, SQLCipher y DPAPI; `LoginHandler` reutilizado (sin Identity); clave JWT con DPAPI.
-- `If-Match` opcional para no romper clientes antiguos. Una tarea a la vez, rama `tipo/T-X.XX-descripcion`, commits en español.
-- El agente no prueba en el teléfono; valida con pruebas y build. Sin secretos, paquetes de pago ni borrado de tests/migraciones.
-- Plano: medidas siempre en centímetros, sin reordenar ni convertir; las figuras se guardan normalizadas. Móvil: MAUI, Shell de 3 pestañas, Kiota (ADR-019), `SecureStorage`, búsqueda, espacios, alta/edición, fotos, ZXing (ADR-020) y lotes.
+- MVVM propio, SQLCipher, DPAPI y JWT; `LoginHandler` sin Identity.
+- `If-Match` opcional para clientes antiguos. Una tarea a la vez y commits en español.
+- El agente puede instalar el APK (permiso 2026-11-15); la comprobación visual es del usuario. Sin paquetes de pago.
+- Plano en cm. Móvil: MAUI, Shell de 5 pestañas, Kiota y `SecureStorage`.
 
 ## 11. Historial de cambios
 
 | Fecha | Qué se hizo |
 |---|---|
-| 2026-10-14–31 | F0–F3 y T-4/T-5.01–T-5.09: base, espacios, artículos, FTS5, fotos, WPF, cuentas, API, Kestrel/DPAPI, ETag, Tailscale y CI. |
-| 2026-11-01–06 | T-6.01–T-6.09: MAUI, DI/Shell/tema, Kiota, conexión, login, SecureStorage, buscador, detalle, alta/edición, fotos y ZXing. |
-| 2026-11-07/08 | T-6.10–T-6.12: Open Food Facts, lotes, CI y APK; 343 pruebas (96,50 %). Fotos móviles y detalle con `primaryAttachmentId`; 347 pruebas. |
-| 2026-11-08–10 | T-7.01–T-7.05: cuadrícula, escala, paneo/zoom, colores, selección/arrastre con imanes, redimensionado/giro y migas; 137 pruebas Desktop (509 total). |
-| 2026-11-11 | T-7.06–T-7.08: arrastre de artículos al plano, resaltado de búsqueda y deshacer/rehacer; 165 pruebas Desktop (537 total). |
-| 2026-11-12 | T-7.09–T-7.11: plano sin bordes redondeados, figuras, imán a vecinos, alta por clic derecho, anidamiento y contorno del padre, persistencia en cm, zoom proporcional, lotes agotados ocultos; 184 pruebas Desktop (579 total). |
+| 2026-10-14–11-23 | F0–F9, API, MAUI, préstamos/avisos, HelixToolkit, selección compartida, tabla plana, reparentado, paleta 2D, cámara 3D y paredes/puertas; correcciones de avisos, doble clic, Q/E, puertas y creación de espacios. |
+| 2026-11-25 | Corte automático de paredes cercanas según la cámara, piso visible y sin techo; 1.112. |
+| 2026-11-27 | Herramienta Paredes con snap/medidas y corte 3D en todas las figuras; 1.133. |
+| 2026-11-30 | Paredes encadenadas, Esc/cambio de herramienta cancela, dirección recta con umbral de 2 cuadrículas, espacios por arrastre/polígono con nombre y contorno cerrado que crea habitación; 1.144. |

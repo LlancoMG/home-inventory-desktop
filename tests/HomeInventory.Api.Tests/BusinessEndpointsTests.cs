@@ -698,6 +698,8 @@ public sealed class BusinessEndpointsTests
         Assert.Contains("/api/v1/categories", document);
         Assert.Contains("/api/v1/attachments", document);
         Assert.Contains("/api/v1/attachments/{id}/thumbnail", document);
+        Assert.Contains("/api/v1/loans", document);
+        Assert.Contains("/api/v1/notifications", document);
         Assert.DoesNotContain("\"/api/v1/spaces/\"", document);
         Assert.DoesNotContain("\"/api/v1/items/\"", document);
     }

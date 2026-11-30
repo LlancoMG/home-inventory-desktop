@@ -1,6 +1,11 @@
 ﻿namespace HomeInventory.Desktop.Presentation;
 
-public readonly record struct PlanPixelRect(double Left, double Top, double Width, double Height);
+public readonly record struct PlanPixelRect(
+    double Left,
+    double Top,
+    double Width,
+    double Height,
+    double RotationDegrees = 0);
 
 /// <summary>
 /// Convierte centímetros del dominio a píxeles del plano 2D.
@@ -19,27 +24,91 @@ public static class PlanLayoutCalculator
         decimal position_z,
         decimal width,
         decimal depth,
-        double scale)
+        double scale,
+        double origin_x = margin,
+        double origin_y = margin)
     {
-        var left = margin + ((double)position_x * scale);
-        var top = margin + ((double)position_z * scale);
+        var left = origin_x + ((double)position_x * scale);
+        var top = origin_y + ((double)position_z * scale);
         var pixel_width = Math.Max(0, (double)width * scale);
         var pixel_height = Math.Max(0, (double)depth * scale);
         return new PlanPixelRect(left, top, pixel_width, pixel_height);
     }
 
-    public static (double Width, double Height) CalculateCanvasSize(IEnumerable<PlanPixelRect> rectangles)
+    /// <summary>
+    /// Rectángulo que ocupa un espacio girado alrededor de su centro. La figura
+    /// puede sobresalir del rectángulo sin girar y el lienzo debe incluirla para
+    /// no recortarla al desplazarse.
+    /// </summary>
+    public static PlanPixelRect CalculateRotatedBounds(PlanPixelRect rectangle)
     {
-        var right = margin;
-        var bottom = margin;
+        var rotation = rectangle.RotationDegrees % 360.0;
+        if (rotation == 0)
+        {
+            return rectangle;
+        }
+
+        var radians = rotation * Math.PI / 180.0;
+        var cosine = Math.Abs(Math.Cos(radians));
+        var sine = Math.Abs(Math.Sin(radians));
+        var width = (rectangle.Width * cosine) + (rectangle.Height * sine);
+        var height = (rectangle.Width * sine) + (rectangle.Height * cosine);
+        var center_x = rectangle.Left + (rectangle.Width / 2.0);
+        var center_y = rectangle.Top + (rectangle.Height / 2.0);
+        return new PlanPixelRect(center_x - (width / 2.0), center_y - (height / 2.0), width, height);
+    }
+
+    /// <summary>
+    /// Margen extra que necesita el contenido girado por encima y a la izquierda
+    /// para que la rotación no quede cortada contra el borde del lienzo.
+    /// </summary>
+    public static (double X, double Y) CalculateRotationPadding(IEnumerable<PlanPixelRect> rectangles)
+    {
+        var padding_x = 0.0;
+        var padding_y = 0.0;
         foreach (var rectangle in rectangles)
         {
-            right = Math.Max(right, rectangle.Left + rectangle.Width);
-            bottom = Math.Max(bottom, rectangle.Top + rectangle.Height);
+            if (rectangle.RotationDegrees == 0)
+            {
+                continue;
+            }
+
+            var bounds = CalculateRotatedBounds(rectangle);
+            padding_x = Math.Max(padding_x, (bounds.Width - rectangle.Width) / 2.0);
+            padding_y = Math.Max(padding_y, (bounds.Height - rectangle.Height) / 2.0);
+        }
+
+        return (padding_x, padding_y);
+    }
+
+    public static (double Width, double Height) CalculateCanvasSize(
+        IEnumerable<PlanPixelRect> rectangles,
+        double origin_x = margin,
+        double origin_y = margin)
+    {
+        var right = origin_x;
+        var bottom = origin_y;
+        foreach (var rectangle in rectangles)
+        {
+            var bounds = CalculateRotatedBounds(rectangle);
+            right = Math.Max(right, bounds.Left + bounds.Width);
+            bottom = Math.Max(bottom, bounds.Top + bounds.Height);
         }
 
         return (right + margin, bottom + margin);
     }
+
+    /// <summary>Convierte píxeles del lienzo a centímetros del dominio.</summary>
+    public static decimal ToCentimeters(double pixels, double scale, double origin = margin)
+    {
+        if (scale <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Max(0m, Math.Round((decimal)((pixels - origin) / scale), 1));
+    }
+
 
     public const double minimum_scale_bar_pixels = 40;
     public const double maximum_scale_bar_pixels = 120;
@@ -87,7 +156,11 @@ public static class PlanLayoutCalculator
         double pointer_x,
         double pointer_y,
         double previous_zoom,
-        double new_zoom)
+        double new_zoom,
+        double previous_origin_x = margin,
+        double previous_origin_y = margin,
+        double new_origin_x = margin,
+        double new_origin_y = margin)
     {
         if (previous_zoom <= 0 || new_zoom <= 0)
         {
@@ -97,8 +170,8 @@ public static class PlanLayoutCalculator
         var factor = new_zoom / previous_zoom;
         var canvas_x = horizontal_offset + pointer_x;
         var canvas_y = vertical_offset + pointer_y;
-        var zoomed_x = margin + ((canvas_x - margin) * factor);
-        var zoomed_y = margin + ((canvas_y - margin) * factor);
+        var zoomed_x = new_origin_x + ((canvas_x - previous_origin_x) * factor);
+        var zoomed_y = new_origin_y + ((canvas_y - previous_origin_y) * factor);
         return (horizontal_offset + (zoomed_x - canvas_x), vertical_offset + (zoomed_y - canvas_y));
     }
 }

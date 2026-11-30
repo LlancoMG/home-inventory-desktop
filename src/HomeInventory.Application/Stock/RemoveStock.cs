@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,6 +65,13 @@ public sealed class RemoveStockHandler
         }
 
         await _db_context.StockMovements.AddAsync(movement_result.Value!, cancellation_token);
+        await ChangedByOtherNotifications.NotifyItemChangedAsync(
+            _db_context,
+            _current_user,
+            _clock,
+            lot.ItemId,
+            ItemChangeAction.StockRemoved,
+            cancellation_token);
         await _db_context.SaveChangesAsync(cancellation_token);
 
         return Result.Success();

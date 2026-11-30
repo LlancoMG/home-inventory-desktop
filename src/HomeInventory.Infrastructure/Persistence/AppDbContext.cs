@@ -6,6 +6,7 @@ using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Households;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Loans;
+using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
 using HomeInventory.Domain.Users;
@@ -34,6 +35,10 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<Space> Spaces => Set<Space>();
 
+    public DbSet<SpaceWall> SpaceWalls => Set<SpaceWall>();
+
+    public DbSet<SpaceDoor> SpaceDoors => Set<SpaceDoor>();
+
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<CategoryField> CategoryFields => Set<CategoryField>();
@@ -44,6 +49,14 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<Contact> Contacts => Set<Contact>();
+
+    public DbSet<Loan> Loans => Set<Loan>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<AlertSettings> AlertSettings => Set<AlertSettings>();
+
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
@@ -51,8 +64,6 @@ public sealed class AppDbContext : DbContext, IAppDbContext
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-
-    public DbSet<Contact> Contacts => Set<Contact>();
 
     public override int SaveChanges() => SaveChanges(true);
 
@@ -98,16 +109,21 @@ public sealed class AppDbContext : DbContext, IAppDbContext
     {
         ConfigureHousehold(model_builder.Entity<Household>());
         ConfigureSpace(model_builder.Entity<Space>());
+        ConfigureSpaceWall(model_builder.Entity<SpaceWall>());
+        ConfigureSpaceDoor(model_builder.Entity<SpaceDoor>());
         ConfigureCategory(model_builder.Entity<Category>());
         ConfigureCategoryField(model_builder.Entity<CategoryField>());
         ConfigureItem(model_builder.Entity<Item>());
         ConfigureStockLot(model_builder.Entity<StockLot>());
         ConfigureStockMovement(model_builder.Entity<StockMovement>());
+        ConfigureContact(model_builder.Entity<Contact>());
+        ConfigureLoan(model_builder.Entity<Loan>());
+        ConfigureNotification(model_builder.Entity<Notification>());
+        ConfigureAlertSettings(model_builder.Entity<AlertSettings>());
         ConfigureAttachment(model_builder.Entity<Attachment>());
         ConfigureUserAccount(model_builder.Entity<UserAccount>());
         ConfigureUserPreference(model_builder.Entity<UserPreference>());
         ConfigureRefreshToken(model_builder.Entity<RefreshToken>());
-        ConfigureContact(model_builder.Entity<Contact>());
     }
 
     private void ConfigureHousehold(EntityTypeBuilder<Household> builder)
@@ -142,6 +158,39 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         ConfigureDecimal(builder.Property(space => space.RotationYDegrees));
         builder.HasIndex(space => new { space.HouseholdId, space.ParentId });
         builder.HasQueryFilter(space => space.HouseholdId == HouseholdId && space.DeletedAtUtc == null);
+
+        builder.HasMany<SpaceWall>()
+            .WithOne()
+            .HasForeignKey(wall => wall.SpaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private void ConfigureSpaceWall(EntityTypeBuilder<SpaceWall> builder)
+    {
+        ConfigureEntity(builder, "space_walls");
+        ConfigureDecimal(builder.Property(wall => wall.StartX));
+        ConfigureDecimal(builder.Property(wall => wall.StartZ));
+        ConfigureDecimal(builder.Property(wall => wall.EndX));
+        ConfigureDecimal(builder.Property(wall => wall.EndZ));
+        ConfigureDecimal(builder.Property(wall => wall.Thickness));
+        ConfigureDecimal(builder.Property(wall => wall.Height));
+        builder.HasIndex(wall => new { wall.HouseholdId, wall.SpaceId });
+        builder.HasQueryFilter(wall => wall.HouseholdId == HouseholdId && wall.DeletedAtUtc == null);
+
+        builder.HasMany<SpaceDoor>()
+            .WithOne()
+            .HasForeignKey(door => door.WallId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private void ConfigureSpaceDoor(EntityTypeBuilder<SpaceDoor> builder)
+    {
+        ConfigureEntity(builder, "space_doors");
+        ConfigureDecimal(builder.Property(door => door.OffsetCentimeters));
+        ConfigureDecimal(builder.Property(door => door.Width));
+        ConfigureDecimal(builder.Property(door => door.Height));
+        builder.HasIndex(door => new { door.HouseholdId, door.WallId });
+        builder.HasQueryFilter(door => door.HouseholdId == HouseholdId && door.DeletedAtUtc == null);
     }
 
     private void ConfigureCategory(EntityTypeBuilder<Category> builder)
@@ -273,6 +322,49 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(contact => contact.Notes).HasMaxLength(2000);
         builder.HasIndex(contact => new { contact.HouseholdId, contact.Name });
         builder.HasQueryFilter(contact => contact.HouseholdId == HouseholdId && contact.DeletedAtUtc == null);
+    }
+
+    private void ConfigureLoan(EntityTypeBuilder<Loan> builder)
+    {
+        ConfigureEntity(builder, "loans");
+        ConfigureDecimal(builder.Property(loan => loan.Quantity));
+        builder.Property(loan => loan.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(loan => loan.Notes).HasMaxLength(2000);
+        builder.HasIndex(loan => new { loan.Status, loan.ExpectedReturnDate });
+        builder.HasIndex(loan => loan.ItemId);
+        builder.HasIndex(loan => loan.ContactId);
+        builder.HasQueryFilter(loan => loan.HouseholdId == HouseholdId && loan.DeletedAtUtc == null);
+    }
+
+    private void ConfigureNotification(EntityTypeBuilder<Notification> builder)
+    {
+        ConfigureEntity(builder, "notifications");
+        builder.Property(notification => notification.Type)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+        builder.Property(notification => notification.Severity)
+            .HasConversion<string>()
+            .HasMaxLength(16)
+            .IsRequired();
+        builder.Property(notification => notification.Title).HasMaxLength(200).IsRequired();
+        builder.Property(notification => notification.Message).HasMaxLength(1000).IsRequired();
+        builder.Property(notification => notification.EntityType).HasMaxLength(100).IsRequired();
+        builder.Property(notification => notification.DedupeKey).HasMaxLength(300).IsRequired();
+        builder.HasIndex(notification => new { notification.UserId, notification.ReadAtUtc });
+        builder.HasIndex(notification => notification.DedupeKey).IsUnique();
+        builder.HasQueryFilter(notification =>
+            notification.HouseholdId == HouseholdId && notification.DeletedAtUtc == null);
+    }
+
+    private void ConfigureAlertSettings(EntityTypeBuilder<AlertSettings> builder)
+    {
+        ConfigureEntity(builder, "alert_settings");
+        builder.Property(settings => settings.ExpiryAlertDays).IsRequired();
+        builder.Property(settings => settings.WarrantyAlertDays).IsRequired();
+        builder.Property(settings => settings.LoanDueSoonDays).IsRequired();
+        builder.HasQueryFilter(settings =>
+            settings.HouseholdId == HouseholdId && settings.DeletedAtUtc == null);
     }
 
     private static void ConfigureEntity<TEntity>(EntityTypeBuilder<TEntity> builder, string table_name)

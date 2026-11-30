@@ -44,6 +44,22 @@ public sealed record SpaceContentsDto(
     IReadOnlyList<SpaceDto> ChildSpaces,
     IReadOnlyList<SpaceStockLotDto> StockLots);
 
+public sealed record SpaceWallDto(
+    Guid Id,
+    decimal StartX,
+    decimal StartZ,
+    decimal EndX,
+    decimal EndZ,
+    decimal Thickness,
+    decimal Height,
+    IReadOnlyList<SpaceDoorDto> Doors);
+
+public sealed record SpaceDoorDto(
+    Guid Id,
+    decimal OffsetCentimeters,
+    decimal Width,
+    decimal Height);
+
 public sealed record SpaceLayoutItemDto(
     Guid Id,
     Guid? ParentId,
@@ -58,4 +74,12 @@ public sealed record SpaceLayoutItemDto(
     decimal Depth,
     decimal RotationYDegrees,
     SpaceShapeKind ShapeKind = SpaceShapeKind.Rectangle,
-    string ShapePoints = "");
+    string ShapePoints = "")
+{
+    /// <summary>
+    /// Paredes persistidas del espacio, en sus coordenadas locales. Es una
+    /// propiedad adicional para que el contrato siga siendo compatible con los
+    /// clientes que no las conocen.
+    /// </summary>
+    public IReadOnlyList<SpaceWallDto> Walls { get; init; } = [];
+}

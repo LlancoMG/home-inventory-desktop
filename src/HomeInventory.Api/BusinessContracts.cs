@@ -99,6 +99,15 @@ public sealed record RemoveStockRequest(decimal Quantity, string? Reason = null)
 
 public sealed record MoveItemRequest(Guid DestinationSpaceId);
 
+public sealed record CreateLoanRequest(
+    Guid LotId,
+    Guid ContactId,
+    decimal Quantity,
+    DateOnly ExpectedReturnDate,
+    string? Notes = null);
+
+public sealed record ReturnLoanRequest(Guid DestinationSpaceId);
+
 internal static class ApiErrors
 {
     public static readonly Error InvalidBody = new(
@@ -114,6 +123,11 @@ internal static class ApiErrors
     public static readonly Error InvalidStatus = new(
         "Api.InvalidStatus",
         "El estado debe ser all, lowStock, outOfStock o expiringSoon.",
+        ErrorType.Validation);
+
+    public static readonly Error InvalidLoanStatus = new(
+        "Api.InvalidLoanStatus",
+        "El estado debe ser open, returned u overdue.",
         ErrorType.Validation);
 
     public static readonly Error MissingFile = new(

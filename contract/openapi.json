@@ -1352,6 +1352,253 @@
           }
         }
       }
+    },
+    "/api/v1/loans": {
+      "get": {
+        "tags": [
+          "Préstamos"
+        ],
+        "operationId": "ListLoans",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LoanDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Préstamos"
+        ],
+        "operationId": "LendItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateLoanRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/loans/{id}/return": {
+      "post": {
+        "tags": [
+          "Préstamos"
+        ],
+        "operationId": "ReturnLoan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReturnLoanRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "operationId": "ListNotifications",
+        "parameters": [
+          {
+            "name": "onlyUnread",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notificaciones"
+        ],
+        "operationId": "MarkNotificationAsRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1758,6 +2005,43 @@
           }
         }
       },
+      "CreateLoanRequest": {
+        "required": [
+          "lotId",
+          "contactId",
+          "quantity",
+          "expectedReturnDate"
+        ],
+        "type": "object",
+        "properties": {
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "expectedReturnDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreateSpaceRequest": {
         "required": [
           "type",
@@ -1864,6 +2148,22 @@
             ],
             "format": "int32",
             "default": 0
+          },
+          "shapeKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpaceShapeKind"
+              }
+            ]
+          },
+          "shapePoints": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2071,6 +2371,99 @@
           }
         }
       },
+      "LoanDto": {
+        "required": [
+          "id",
+          "itemId",
+          "itemName",
+          "contactId",
+          "contactName",
+          "lotId",
+          "quantity",
+          "loanedAtUtc",
+          "expectedReturnDate",
+          "returnedAtUtc",
+          "status",
+          "isOverdue",
+          "notes",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "loanedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expectedReturnDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "returnedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LoanStatus"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "LoanStatus": {
+        "enum": [
+          "open",
+          "returned",
+          "overdue"
+        ]
+      },
       "LoginRequest": {
         "required": [
           "username",
@@ -2147,6 +2540,126 @@
           }
         }
       },
+      "NotificationDto": {
+        "required": [
+          "id",
+          "userId",
+          "type",
+          "severity",
+          "title",
+          "message",
+          "entityType",
+          "entityId",
+          "dedupeKey",
+          "createdAtUtc",
+          "readAtUtc",
+          "snoozedUntilUtc",
+          "dismissedAtUtc",
+          "resolvedAtUtc",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NotificationType"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/NotificationSeverity"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dedupeKey": {
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "snoozedUntilUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dismissedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "resolvedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "isRead": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationSeverity": {
+        "enum": [
+          "info",
+          "warning",
+          "critical"
+        ]
+      },
+      "NotificationType": {
+        "enum": [
+          "expiryApproaching",
+          "expired",
+          "lowStock",
+          "outOfStock",
+          "warrantyExpiring",
+          "loanOverdue",
+          "loanDueSoon",
+          "changedByOther"
+        ]
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -2215,6 +2728,18 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ReturnLoanRequest": {
+        "required": [
+          "destinationSpaceId"
+        ],
+        "type": "object",
+        "properties": {
+          "destinationSpaceId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -2417,6 +2942,13 @@
               "string"
             ],
             "format": "int64"
+          },
+          "shapeKind": {
+            "$ref": "#/components/schemas/SpaceShapeKind"
+          },
+          "shapePoints": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -2512,8 +3044,23 @@
               "string"
             ],
             "format": "double"
+          },
+          "shapeKind": {
+            "$ref": "#/components/schemas/SpaceShapeKind"
+          },
+          "shapePoints": {
+            "type": "string",
+            "default": ""
           }
         }
+      },
+      "SpaceShapeKind": {
+        "enum": [
+          "rectangle",
+          "ellipse",
+          "polygon"
+        ],
+        "default": "rectangle"
       },
       "SpaceStockLotDto": {
         "required": [
@@ -2930,6 +3477,22 @@
               "string"
             ],
             "format": "int32"
+          },
+          "shapeKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpaceShapeKind"
+              }
+            ]
+          },
+          "shapePoints": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3000,6 +3563,12 @@
     },
     {
       "name": "Códigos de barras"
+    },
+    {
+      "name": "Préstamos"
+    },
+    {
+      "name": "Notificaciones"
     }
   ]
 }

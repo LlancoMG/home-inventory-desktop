@@ -81,8 +81,9 @@ Un artículo **no tiene ubicación propia**: la ubicación y la cantidad viven e
 
 ### Contact y Loan
 
-`Contact`: `Name`, `Phone`, `Notes`.
-`Loan`: `ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAt`, `ExpectedReturnDate`, `ReturnedAt`, `Status` (Open, Returned, Overdue), `Notes`.
+`Contact`: `Name`, `Phone`, `Notes`. El nombre es obligatorio y se normaliza quitando espacios; teléfono y notas vacíos se guardan como nulos.
+
+`Loan`: `ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAt`, `ExpectedReturnDate`, `ReturnedAt`, `Status` (Open, Returned, Overdue), `Notes`. `Status` solo persiste `Open` o `Returned`: `Overdue` se deduce con `EffectiveStatus(today)` comparando `ExpectedReturnDate` con la fecha actual, de modo que no hace falta una tarea que reescriba filas. `Return` exige que el préstamo siga abierto; un préstamo devuelto no puede volver a devolverse.
 
 ### Attachment (foto)
 
@@ -96,11 +97,11 @@ El dominio no calcula el hash: recibe un valor ya procesado por `IPasswordHasher
 
 ### Notification
 
-`UserId` (nulo = todo el hogar), `Type`, `Severity` (Info, Warning, Critical), `Title`, `Message`, `EntityType`, `EntityId`, `DedupeKey`, `CreatedAtUtc`, `ReadAtUtc`, `SnoozedUntilUtc`, `DismissedAtUtc`. Detalle en el documento 09.
+`UserId` (nulo = todo el hogar), `Type`, `Severity` (Info, Warning, Critical), `Title`, `Message`, `EntityType`, `EntityId`, `DedupeKey`, `CreatedAtUtc`, `ReadAtUtc`, `SnoozedUntilUtc`, `DismissedAtUtc`, `ResolvedAtUtc`. `MarkAsRead`, `Snooze`, `Dismiss`, `Resolve` y `Reopen` aplican el ciclo de vida; `Reopen` reactiva un aviso resuelto cuando la condición vuelve y no toca los descartados. `IsVisibleAt` oculta descartadas, resueltas y pospuestas. Detalle en el documento 09.
 
 ### Ajustes
 
-`AlertSettings` por hogar: días de aviso de vencimiento (14), de garantía (14) y de préstamo. `UserPreference` por cuenta: tema (oscuro por defecto), idioma (`es` por defecto) y unidad por defecto para artículos nuevos (`Unit`). La fila usa el identificador del usuario como clave, por lo que existe como máximo una preferencia por cuenta.
+`AlertSettings` por hogar: días de aviso de vencimiento (14), de garantía (14) y de préstamo (3), cada uno entre 0 y 365. La fila usa el identificador del hogar como clave y el evaluador aplica la prioridad artículo → categoría → hogar. `UserPreference` por cuenta: tema (oscuro por defecto), idioma (`es` por defecto) y unidad por defecto para artículos nuevos (`Unit`). La fila usa el identificador del usuario como clave, por lo que existe como máximo una preferencia por cuenta.
 
 ### Estado implementado del bloque inicial
 
@@ -119,6 +120,8 @@ En `T-4.02` se añadió `Household`, con nombre y límite de cuentas configurabl
 En `T-4.05` se añadió `UserPreference`, con tema, idioma y unidad por defecto. Valida que el hogar y el usuario no estén vacíos, normaliza el idioma a minúsculas y limita su longitud; `Update` sube la versión y actualiza la fecha de modificación.
 
 En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc` y `ReplacedByTokenHash`. Valida hogar, usuario, hash y vencimiento; `IsActive` comprueba vigencia y `Revoke` registra la fecha y el hash del token de reemplazo. El valor original del token no forma parte del dominio persistido.
+
+En `T-8.01` se añadieron `Contact` y `Loan` con las columnas descritas arriba. El préstamo valida hogar, identificadores, cantidad positiva y fecha de devolución no anterior al alta. `StockMovement` exige espacio origen en `Loan` y espacio destino en `LoanReturn`, de modo que el descuento y la reposición siempre dejan rastro (RN-11).
 
 ## 5. Reglas de negocio
 
@@ -145,7 +148,7 @@ En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`
 
 ## 7. Eventos de dominio
 
-`StockChanged`, `LotExpiryApproaching`, `ItemMoved`, `SpaceMoved`, `LoanCreated`, `LoanReturned`. Los consume la capa de aplicación para generar notificaciones y autoría.
+`StockChanged`, `LotExpiryApproaching`, `ItemMoved`, `SpaceMoved`, `LoanCreated`, `LoanReturned`. El diseño los prevé para una fase posterior; por ahora la autoría se sella al guardar en `AppDbContext` y las notificaciones de cambios entre usuarios las genera la capa de aplicación antes del mismo `SaveChangesAsync`.
 
 ## 8. Pruebas esperadas
 

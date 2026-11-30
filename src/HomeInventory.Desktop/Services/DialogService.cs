@@ -1,4 +1,5 @@
-using System.Windows;
+﻿using System.Windows;
+using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Views;
 using Microsoft.Win32;
 
@@ -117,5 +118,46 @@ public sealed class DialogService : IDialogService
         }
 
         return window.ShowDialog() == true;
+    }
+
+    public bool ShowLoans()
+    {
+        var window = new LoansWindow(_inventory_service);
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        window.ShowDialog();
+        return window.HasChanges;
+    }
+
+    public bool ShowNotifications()
+    {
+        var window = new NotificationsWindow(_inventory_service);
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        window.ShowDialog();
+        return window.HasChanges;
+    }
+
+    public void ShowScene3D(
+        IReadOnlyList<SpaceLayoutItemDto> layout,
+        Guid viewed_space_id,
+        Guid? highlight_space_id = null)
+    {
+        var window = new Scene3DWindow(layout, viewed_space_id, highlight_space_id);
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        window.ShowDialog();
     }
 }

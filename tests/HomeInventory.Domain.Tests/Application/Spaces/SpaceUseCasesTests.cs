@@ -292,6 +292,59 @@ public sealed class SpaceUseCasesTests : IDisposable
     }
 
     [Fact]
+    public async Task MoveSpace_MissingSpace_ReturnsNotFound()
+    {
+        var move_handler = new MoveSpaceHandler(_db_context, _clock);
+        var result = await move_handler.HandleAsync(new MoveSpaceCommand(Guid.NewGuid(), null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.NotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task MoveSpace_MissingParent_ReturnsParentNotFound()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Dormitorio", home_id))).Value;
+
+        var move_handler = new MoveSpaceHandler(_db_context, _clock);
+        var result = await move_handler.HandleAsync(new MoveSpaceCommand(room_id, Guid.NewGuid()));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.ParentNotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task MoveSpace_IncompatibleParent_ReturnsInvalidParent()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var first_room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Living", home_id))).Value;
+        var second_room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Cocina", home_id))).Value;
+
+        var move_handler = new MoveSpaceHandler(_db_context, _clock);
+        var result = await move_handler.HandleAsync(new MoveSpaceCommand(first_room_id, second_room_id));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.InvalidParent", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task MoveSpace_NonHomeToRoot_ReturnsInvalidParent()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Living", home_id))).Value;
+
+        var move_handler = new MoveSpaceHandler(_db_context, _clock);
+        var result = await move_handler.HandleAsync(new MoveSpaceCommand(room_id, null));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Space.InvalidParent", result.Error!.Code);
+    }
+
+    [Fact]
     public async Task MoveSpace_ToSelf_FailsCannotContainItself()
     {
         var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
@@ -564,6 +617,168 @@ public sealed class SpaceUseCasesTests : IDisposable
 
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value!.StockLots);
+    }
+
+    // --- T-9.05: GetSpaceItemCounts ---
+
+    [Fact]
+    public async Task GetSpaceItemCounts_CountsDistinctItemsWithActiveStock()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Cocina", home_id))).Value;
+        var furniture_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Furniture, "Alacena", room_id))).Value;
+
+        var category = Category.Create(_household_id, "Comida", "food", "#00FF00", true, 14).Value!;
+        _db_context.Categories.Add(category);
+        var first = Item.Create(
+            _household_id,
+            category.Id,
+            "Arroz",
+            "Paquete 1kg",
+            UnitOfMeasure.Package,
+            1,
+            room_id,
+            2,
+            null,
+            null,
+            null,
+            null).Value!;
+        var second = Item.Create(
+            _household_id,
+            category.Id,
+            "Café",
+            "Paquete 500g",
+            UnitOfMeasure.Package,
+            1,
+            room_id,
+            3,
+            null,
+            null,
+            null,
+            null).Value!;
+        var third = Item.Create(
+            _household_id,
+            category.Id,
+            "Azúcar",
+            "Paquete 1kg",
+            UnitOfMeasure.Package,
+            0,
+            furniture_id,
+            1,
+            null,
+            null,
+            null,
+            null).Value!;
+        _db_context.Items.AddRange(first.Item, second.Item, third.Item);
+        _db_context.StockLots.AddRange(first.FirstLot, second.FirstLot, third.FirstLot);
+        var second_lot = StockLot.Create(
+            _household_id,
+            first.Item.Id,
+            room_id,
+            4,
+            null,
+            _clock.UtcNow).Value!;
+        _db_context.StockLots.Add(second_lot);
+        await _db_context.SaveChangesAsync();
+
+        var handler = new GetSpaceItemCountsHandler(_db_context);
+        var result = await handler.HandleAsync(new GetSpaceItemCountsQuery());
+
+        Assert.True(result.IsSuccess);
+        var counts = result.Value!.ToDictionary(item => item.SpaceId, item => item.ItemCount);
+        Assert.Equal(2, counts[room_id]);
+        Assert.Equal(1, counts[furniture_id]);
+        Assert.DoesNotContain(home_id, counts.Keys);
+    }
+
+    [Fact]
+    public async Task GetSpaceItemCounts_IgnoresDepletedLots()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Cocina", home_id))).Value;
+
+        var category = Category.Create(_household_id, "Comida", "food", "#00FF00", true, 14).Value!;
+        _db_context.Categories.Add(category);
+        var creation = Item.Create(
+            _household_id,
+            category.Id,
+            "Arroz",
+            "Paquete 1kg",
+            UnitOfMeasure.Package,
+            1,
+            room_id,
+            2,
+            null,
+            null,
+            null,
+            null).Value!;
+        _db_context.Items.Add(creation.Item);
+        _db_context.StockLots.Add(creation.FirstLot);
+        var adjust_result = creation.FirstLot.Adjust(-2, _clock.UtcNow);
+        Assert.True(adjust_result.IsSuccess, adjust_result.Error?.Message);
+        await _db_context.SaveChangesAsync();
+
+        var handler = new GetSpaceItemCountsHandler(_db_context);
+        var result = await handler.HandleAsync(new GetSpaceItemCountsQuery([room_id]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!);
+    }
+
+    [Fact]
+    public async Task GetSpaceItemCounts_FiltersByTheRequestedSpaces()
+    {
+        var create_handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+        var room_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Cocina", home_id))).Value;
+        var other_id = (await create_handler.HandleAsync(new CreateSpaceCommand(SpaceType.Room, "Sala", home_id))).Value;
+
+        var category = Category.Create(_household_id, "Comida", "food", "#00FF00", true, 14).Value!;
+        _db_context.Categories.Add(category);
+        var first = Item.Create(
+            _household_id,
+            category.Id,
+            "Arroz",
+            "Paquete 1kg",
+            UnitOfMeasure.Package,
+            1,
+            room_id,
+            2,
+            null,
+            null,
+            null,
+            null).Value!;
+        var second = Item.Create(
+            _household_id,
+            category.Id,
+            "Café",
+            "Paquete 500g",
+            UnitOfMeasure.Package,
+            1,
+            other_id,
+            1,
+            null,
+            null,
+            null,
+            null).Value!;
+        _db_context.Items.AddRange(first.Item, second.Item);
+        _db_context.StockLots.AddRange(first.FirstLot, second.FirstLot);
+        await _db_context.SaveChangesAsync();
+
+        var handler = new GetSpaceItemCountsHandler(_db_context);
+        var result = await handler.HandleAsync(new GetSpaceItemCountsQuery([room_id]));
+
+        Assert.True(result.IsSuccess);
+        var count = Assert.Single(result.Value!);
+        Assert.Equal(room_id, count.SpaceId);
+        Assert.Equal(1, count.ItemCount);
+
+        var empty = await handler.HandleAsync(new GetSpaceItemCountsQuery([]));
+
+        Assert.True(empty.IsSuccess);
+        Assert.Empty(empty.Value!);
     }
 
     // --- CU-07: GetSpaceLayout ---

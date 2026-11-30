@@ -1,0 +1,84 @@
+﻿using HomeInventory.Application.Spaces;
+
+namespace HomeInventory.Desktop.Presentation;
+
+public sealed record PlanWallLine(
+    double X1,
+    double Y1,
+    double X2,
+    double Y2,
+    double Thickness);
+
+/// <summary>Hoja de una puerta dibujada como una línea perpendicular al muro.</summary>
+public sealed record PlanDoorLeaf(
+    double X1,
+    double Y1,
+    double X2,
+    double Y2);
+
+public sealed record PlanOpeningsGeometry(
+    IReadOnlyList<PlanWallLine> Walls,
+    IReadOnlyList<PlanDoorLeaf> Doors);
+
+/// <summary>
+/// Convierte las paredes persistidas del espacio visto a píxeles del plano 2D.
+/// Cada puerta deja un hueco en el muro y se dibuja su hoja abierta.
+/// </summary>
+public static class PlanOpeningsBuilder
+{
+    public const double minimum_thickness_pixels = 1;
+
+    public static PlanOpeningsGeometry Build(
+        IReadOnlyList<SpaceWallDto> walls,
+        double scale,
+        double origin_x = PlanLayoutCalculator.margin,
+        double origin_y = PlanLayoutCalculator.margin)
+    {
+        if (scale <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), "La escala debe ser mayor que cero.");
+        }
+
+        var wall_lines = new List<PlanWallLine>();
+        var door_leaves = new List<PlanDoorLeaf>();
+
+        foreach (var wall in walls)
+        {
+            var thickness = Math.Max(minimum_thickness_pixels, (double)wall.Thickness * scale);
+            foreach (var (start, end) in SpaceOpeningGeometry.GetSolidSegments(wall))
+            {
+                var (start_x, start_z) = SpaceOpeningGeometry.PointAt(wall, start);
+                var (end_x, end_z) = SpaceOpeningGeometry.PointAt(wall, end);
+                wall_lines.Add(new PlanWallLine(
+                    origin_x + ((double)start_x * scale),
+                    origin_y + ((double)start_z * scale),
+                    origin_x + ((double)end_x * scale),
+                    origin_y + ((double)end_z * scale),
+                    thickness));
+            }
+
+            var length = SpaceOpeningGeometry.Length(wall);
+            if (length <= 0)
+            {
+                continue;
+            }
+
+            var direction_x = (double)(wall.EndX - wall.StartX) / (double)length;
+            var direction_z = (double)(wall.EndZ - wall.StartZ) / (double)length;
+
+            foreach (var door in wall.Doors)
+            {
+                var (door_x, door_z) = SpaceOpeningGeometry.PointAt(
+                    wall,
+                    door.OffsetCentimeters);
+                door_leaves.Add(new PlanDoorLeaf(
+                    origin_x + ((double)door_x * scale),
+                    origin_y + ((double)door_z * scale),
+                    origin_x + (((double)door_x + (-direction_z * (double)door.Width)) * scale),
+                    origin_y + (((double)door_z + (direction_x * (double)door.Width)) * scale)));
+            }
+        }
+
+        return new PlanOpeningsGeometry(wall_lines, door_leaves);
+    }
+}

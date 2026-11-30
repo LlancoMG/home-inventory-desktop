@@ -1,4 +1,6 @@
-﻿using System.Windows.Media;
+﻿using System.Collections.ObjectModel;
+using System.Windows.Media;
+using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Mvvm;
 using HomeInventory.Desktop.Presentation;
 using HomeInventory.Domain.Spaces;
@@ -15,11 +17,19 @@ public sealed class PlanSpaceViewModel : ObservableObject
     private double _width;
     private double _height;
     private double _scale = 1;
+    private double _origin_x = PlanLayoutCalculator.margin;
+    private double _origin_y = PlanLayoutCalculator.margin;
     private Geometry _shape_geometry = Geometry.Empty;
+    private readonly IReadOnlyList<SpaceWallDto> _walls;
     private bool _show_details = true;
     private bool _is_selected;
     private bool _is_drop_target;
+    private bool _is_reparent_target;
     private bool _is_search_result;
+    private bool _is_door_placement_target;
+    private bool _is_door_placement_invalid;
+    private bool _is_edit_enabled = true;
+    private bool _is_nested_edit_enabled;
     private decimal _position_x;
     private decimal _position_z;
     private decimal _width_centimeters;
@@ -34,6 +44,7 @@ public sealed class PlanSpaceViewModel : ObservableObject
     public PlanSpaceViewModel(PlanSpaceGeometry geometry)
     {
         Id = geometry.Id;
+        ParentId = geometry.ParentId;
         Name = geometry.Name;
         Type = geometry.Type;
         Color = geometry.Color;
@@ -44,11 +55,14 @@ public sealed class PlanSpaceViewModel : ObservableObject
         _rotation_y_degrees = NormalizeRotation(geometry.RotationYDegrees);
         ShapeKind = geometry.ShapeKind;
         ShapePoints = geometry.ShapePoints;
+        _walls = geometry.Walls ?? [];
         Version = geometry.Version;
         MarkLayoutCommitted();
     }
 
     public Guid Id { get; }
+
+    public Guid? ParentId { get; }
 
     public string Name { get; }
 
@@ -62,6 +76,23 @@ public sealed class PlanSpaceViewModel : ObservableObject
     /// <summary>Contorno normalizado del polígono.</summary>
     public string ShapePoints { get; }
 
+    /// <summary>Paredes guardadas del espacio, en coordenadas locales.</summary>
+    public IReadOnlyList<SpaceWallDto> Walls => _walls;
+
+    /// <summary>
+    /// Hojas de las puertas dibujadas dentro de la figura de este espacio,
+    /// ya convertidas a píxeles locales. La rotación la aporta el propio
+    /// contenedor del espacio en el plano.
+    /// </summary>
+    public ObservableCollection<PlanDoorLeaf> Doors { get; } = [];
+
+    /// <summary>
+    /// Tramos macizos de las paredes del espacio, ya convertidos a píxeles
+    /// locales. Se dibujan dentro del contenedor para que el giro de la
+    /// habitación arrastre también sus paredes.
+    /// </summary>
+    public ObservableCollection<PlanWallLine> WallLines { get; } = [];
+
     /// <summary>
     /// Nivel de anidamiento dentro del plano: 0 para los hijos directos del
     /// espacio actual y mayor para los espacios contenidos en ellos.
@@ -74,8 +105,33 @@ public sealed class PlanSpaceViewModel : ObservableObject
     /// </summary>
     public bool IsNested => NestingLevel > 0;
 
-    /// <summary>Los espacios anidados son solo de referencia y no se editan.</summary>
-    public bool IsInteractive => !IsNested;
+    /// <summary>Indica si el espacio acepta edición desde el plano actual.</summary>
+    public bool IsEditEnabled
+    {
+        get => _is_edit_enabled;
+        set
+        {
+            if (SetProperty(ref _is_edit_enabled, value))
+            {
+                OnPropertyChanged(nameof(IsInteractive));
+            }
+        }
+    }
+
+    public bool IsNestedEditEnabled
+    {
+        get => _is_nested_edit_enabled;
+        set
+        {
+            if (SetProperty(ref _is_nested_edit_enabled, value))
+            {
+                OnPropertyChanged(nameof(IsInteractive));
+            }
+        }
+    }
+
+    /// <summary>Los espacios fuera del foco son solo de referencia.</summary>
+    public bool IsInteractive => IsEditEnabled && (!IsNested || IsNestedEditEnabled);
 
     public long Version { get; private set; }
 
@@ -143,9 +199,13 @@ public sealed class PlanSpaceViewModel : ObservableObject
     public string ForegroundColor => PlanSpaceColor.ForegroundFor(Color);
 
     public string ToolTipText =>
-        $"{Icon} {Name}\n{TypeLabel} · {SizeLabel}\nArrastra para mover (Alt: sin imán) · suelta un artículo para moverlo · tiradores para redimensionar y rotar · doble clic para abrir";
+        $"{Icon} {Name}\n{TypeLabel} · {SizeLabel}\nArrastra para mover o suéltalo sobre otro espacio compatible para cambiarlo de contenedor (Alt: sin imán) · suelta un artículo para moverlo · tiradores para redimensionar y rotar · doble clic para abrir";
 
     public string AccessibleName => $"{Name}, {TypeLabel}, {SizeLabel}";
+
+    public ObservableCollection<PlanGridLine> InteriorMinorGridLines { get; } = [];
+
+    public ObservableCollection<PlanGridLine> InteriorMajorGridLines { get; } = [];
 
     public bool IsSelected
     {
@@ -153,11 +213,22 @@ public sealed class PlanSpaceViewModel : ObservableObject
         set => SetProperty(ref _is_selected, value);
     }
 
+    public string SelectionLabel => IsSelected ? "Seleccionado" : string.Empty;
+
     /// <summary>Resalta el espacio mientras se arrastra un artículo encima.</summary>
     public bool IsDropTarget
     {
         get => _is_drop_target;
         set => SetProperty(ref _is_drop_target, value);
+    }
+
+    /// <summary>
+    /// Resalta el espacio mientras se arrastra otro espacio que puede contenerlo.
+    /// </summary>
+    public bool IsReparentTarget
+    {
+        get => _is_reparent_target;
+        set => SetProperty(ref _is_reparent_target, value);
     }
 
     /// <summary>Indica si el tipo de espacio puede guardar artículos.</summary>
@@ -170,6 +241,22 @@ public sealed class PlanSpaceViewModel : ObservableObject
     {
         get => _is_search_result;
         set => SetProperty(ref _is_search_result, value);
+    }
+
+    /// <summary>Resalta el borde válido mientras se apunta con la puerta.</summary>
+    public bool IsDoorPlacementTarget
+    {
+        get => _is_door_placement_target;
+        set => SetProperty(ref _is_door_placement_target, value);
+    }
+
+    /// <summary>
+    /// Marca el interior de la habitación como zona no válida para una puerta.
+    /// </summary>
+    public bool IsDoorPlacementInvalid
+    {
+        get => _is_door_placement_invalid;
+        set => SetProperty(ref _is_door_placement_invalid, value);
     }
 
     public bool HasUncommittedMovement =>
@@ -189,7 +276,8 @@ public sealed class PlanSpaceViewModel : ObservableObject
             _committed_position_z,
             _committed_width_centimeters,
             _committed_depth_centimeters,
-            _committed_rotation_y_degrees);
+            _committed_rotation_y_degrees,
+            ParentId);
 
     public bool ShowDetails
     {
@@ -228,7 +316,14 @@ public sealed class PlanSpaceViewModel : ObservableObject
         private set => SetProperty(ref _shape_geometry, value);
     }
 
-    public void ApplyScale(double scale)
+    public void ApplyScale(double scale) =>
+        ApplyScale(scale, PlanLayoutCalculator.margin, PlanLayoutCalculator.margin);
+
+    /// <summary>
+    /// Aplica la escala y el origen del lienzo. El origen crece cuando hay
+    /// espacios girados para que la rotación no se recorte en los bordes.
+    /// </summary>
+    public void ApplyScale(double scale, double origin_x, double origin_y)
     {
         if (scale <= 0)
         {
@@ -236,6 +331,8 @@ public sealed class PlanSpaceViewModel : ObservableObject
         }
 
         _scale = scale;
+        _origin_x = origin_x;
+        _origin_y = origin_y;
         ApplyGeometry();
     }
 
@@ -336,7 +433,9 @@ public sealed class PlanSpaceViewModel : ObservableObject
             PositionZ,
             WidthCentimeters,
             DepthCentimeters,
-            _scale);
+            _scale,
+            _origin_x,
+            _origin_y);
 
         Left = rectangle.Left;
         Top = rectangle.Top;
@@ -347,8 +446,45 @@ public sealed class PlanSpaceViewModel : ObservableObject
             ShapePoints,
             rectangle.Width,
             rectangle.Height);
+        RebuildOpenings();
+        var grid = PlanGridBuilder.BuildLocal(
+            Math.Max(1, rectangle.Width),
+            Math.Max(1, rectangle.Height),
+            _scale);
+        InteriorMinorGridLines.Clear();
+        foreach (var line in grid.MinorLines)
+        {
+            InteriorMinorGridLines.Add(line);
+        }
+
+        InteriorMajorGridLines.Clear();
+        foreach (var line in grid.MajorLines)
+        {
+            InteriorMajorGridLines.Add(line);
+        }
         ShowDetails = rectangle.Width >= minimum_detailed_width
             && rectangle.Height >= minimum_detailed_height;
+    }
+
+    private void RebuildOpenings()
+    {
+        WallLines.Clear();
+        Doors.Clear();
+        if (_walls.Count == 0)
+        {
+            return;
+        }
+
+        var geometry = PlanOpeningsBuilder.Build(_walls, _scale, origin_x: 0, origin_y: 0);
+        foreach (var wall in geometry.Walls)
+        {
+            WallLines.Add(wall);
+        }
+
+        foreach (var door in geometry.Doors)
+        {
+            Doors.Add(door);
+        }
     }
 
     private static decimal NormalizeRotation(decimal rotation_y_degrees)

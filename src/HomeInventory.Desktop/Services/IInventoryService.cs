@@ -2,10 +2,13 @@
 using HomeInventory.Application.Categories;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
+using HomeInventory.Application.Loans;
+using HomeInventory.Application.Notifications;
 using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Application.Stock;
 using HomeInventory.Application.Users;
+using HomeInventory.Domain.Loans;
 
 namespace HomeInventory.Desktop.Services;
 
@@ -25,6 +28,18 @@ public interface IInventoryService
 
     Task<Result<IReadOnlyList<SpaceLayoutItemDto>>> GetSpaceLayoutAsync(
         Guid? root_space_id = null,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<SpaceWallDto>>> GetSpaceOpeningsAsync(
+        Guid space_id,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> SaveSpaceOpeningsAsync(
+        SaveSpaceOpeningsCommand command,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<SpaceItemCountDto>>> GetSpaceItemCountsAsync(
+        IReadOnlyCollection<Guid> space_ids,
         CancellationToken cancellation_token = default);
 
     Task<Result<IReadOnlyList<CategoryDto>>> GetCategoriesAsync(CancellationToken cancellation_token = default);
@@ -78,5 +93,46 @@ public interface IInventoryService
 
     Task<Result<PhotoContentDto>> GetPrimaryItemPhotoAsync(
         Guid item_id,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<LoanDto>>> GetLoansAsync(
+        LoanStatus? status = null,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<ContactDto>>> GetContactsAsync(
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<LendableLotDto>>> GetLendableLotsAsync(
+        CancellationToken cancellation_token = default);
+
+    Task<Result<ContactDto>> CreateContactAsync(
+        CreateContactCommand command,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<Guid>> LendItemAsync(
+        LendItemCommand command,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<Guid>> ReturnLoanAsync(
+        ReturnLoanCommand command,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<NotificationDto>>> GetNotificationsAsync(
+        bool only_unread = false,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<int>> MarkAllNotificationsAsReadAsync(CancellationToken cancellation_token = default);
+
+    Task<Result> MarkNotificationAsReadAsync(
+        Guid notification_id,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> SnoozeNotificationAsync(
+        Guid notification_id,
+        DateTimeOffset snoozed_until_utc,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> DismissNotificationAsync(
+        Guid notification_id,
         CancellationToken cancellation_token = default);
 }
