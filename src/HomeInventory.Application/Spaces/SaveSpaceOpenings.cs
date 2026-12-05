@@ -8,7 +8,8 @@ namespace HomeInventory.Application.Spaces;
 public sealed record SpaceDoorInput(
     decimal OffsetCentimeters,
     decimal Width,
-    decimal Height);
+    decimal Height,
+    bool IsOpening = false);
 
 public sealed record SpaceWallInput(
     decimal StartX,
@@ -40,10 +41,9 @@ public sealed class SaveSpaceOpeningsHandler
         SaveSpaceOpeningsCommand command,
         CancellationToken cancellation_token = default)
     {
-        var space_exists = await _db_context.Spaces
-            .AnyAsync(space => space.Id == command.SpaceId, cancellation_token);
-
-        if (!space_exists)
+        var space = await _db_context.Spaces
+            .FirstOrDefaultAsync(candidate => candidate.Id == command.SpaceId, cancellation_token);
+        if (space is null)
         {
             return Result.Failure(SpaceErrors.NotFound);
         }
@@ -77,7 +77,8 @@ public sealed class SaveSpaceOpeningsHandler
                     wall,
                     door_input.OffsetCentimeters,
                     door_input.Width,
-                    door_input.Height);
+                    door_input.Height,
+                    door_input.IsOpening);
 
                 if (!door_result.IsSuccess)
                 {
@@ -108,6 +109,7 @@ public sealed class SaveSpaceOpeningsHandler
             _db_context.SpaceDoors.AddRange(doors);
         }
 
+        space.MarkWallPerimeterInitialized();
         await _db_context.SaveChangesAsync(cancellation_token);
         return Result.Success();
     }

@@ -122,7 +122,37 @@ public sealed class CreateSpaceHandler
             }
         }
 
+        var perimeter_walls = new List<SpaceWall>();
+        var perimeter = SpaceWallPerimeterBuilder.Build(space);
+        for (var index = 0; index < perimeter.Count; index++)
+        {
+            var segment = perimeter[index];
+            var wall_result = SpaceWall.Create(
+                _db_context.HouseholdId,
+                space.Id,
+                segment.StartX,
+                segment.StartZ,
+                segment.EndX,
+                segment.EndZ,
+                SpaceWallPerimeterBuilder.standard_wall_thickness_centimeters,
+                space.Height,
+                index);
+            if (!wall_result.IsSuccess)
+            {
+                return Result<Guid>.Failure(
+                    new Error(wall_result.Error!.Code, wall_result.Error.Message, ErrorType.Validation));
+            }
+
+            perimeter_walls.Add(wall_result.Value!);
+        }
+
+        if (space.Type == SpaceType.Room)
+        {
+            space.MarkWallPerimeterInitialized();
+        }
+
         await _db_context.Spaces.AddAsync(space, cancellation_token);
+        await _db_context.SpaceWalls.AddRangeAsync(perimeter_walls, cancellation_token);
         await _db_context.SaveChangesAsync(cancellation_token);
 
         return Result<Guid>.Success(space.Id);

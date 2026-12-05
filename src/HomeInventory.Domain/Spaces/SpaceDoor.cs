@@ -17,12 +17,14 @@ public sealed class SpaceDoor : Entity
         Guid wall_id,
         decimal offset_centimeters,
         decimal width,
-        decimal height) : base(household_id)
+        decimal height,
+        bool is_opening) : base(household_id)
     {
         WallId = wall_id;
         OffsetCentimeters = offset_centimeters;
         Width = width;
         Height = height;
+        IsOpening = is_opening;
     }
 
     public Guid WallId { get; private set; }
@@ -33,12 +35,15 @@ public sealed class SpaceDoor : Entity
 
     public decimal Height { get; private set; }
 
+    public bool IsOpening { get; private set; }
+
     public static DomainResult<SpaceDoor> Create(
         Guid household_id,
         SpaceWall wall,
         decimal offset_centimeters,
         decimal width,
-        decimal height)
+        decimal height,
+        bool is_opening = false)
     {
         if (household_id == Guid.Empty)
         {
@@ -64,6 +69,7 @@ public sealed class SpaceDoor : Entity
             wall.Id,
             offset_centimeters,
             width,
-            height));
+            height,
+            is_opening));
     }
 }

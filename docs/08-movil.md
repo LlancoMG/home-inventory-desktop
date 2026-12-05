@@ -6,6 +6,10 @@
 
 La app móvil es una **herramienta para cargar, consultar y modificar** datos desde el celular, conectada a la PC. Repositorio propio: `home-inventory-mobile`. Proyecto: `HomeInventory.Mobile`.
 
+### Estado del checkout (2026-12-04)
+
+El repositorio móvil disponible solo versiona `.gitignore`, `AGENTS.md` y `README.md`: no contiene solución o proyecto MAUI, fuentes, pruebas, workflow ni `contract/openapi.json`. Las secciones T-6.x siguientes conservan el historial de trabajo y resultados comunicados anteriormente, pero no demuestran que esos artefactos estén en el checkout actual ni que se puedan compilar. Antes de continuar con la app, recuperar/sincronizar el código y el contrato desde su origen y ejecutar de nuevo build y pruebas. No se cambian aquí las casillas históricas del plan sin verificar ese origen.
+
 ## 2. Tecnología y alternativa liviana
 
 | Tema | Decisión |
@@ -248,7 +252,7 @@ home-inventory-mobile/
   tests/HomeInventory.Mobile.Tests/
 ```
 
-La documentación completa vive en el repo del escritorio; el móvil guarda una copia de los documentos 06, 08 y 14 (o un enlace) y su propio `AGENTS.md`.
+Diseño previsto: la documentación completa vive en el repo del escritorio; el móvil debería guardar una copia de los documentos 06, 08 y 14 (o un enlace) y su propio `AGENTS.md`. En el checkout actual solo están versionados `.gitignore`, `AGENTS.md` y `README.md`; no están esas copias ni el código descrito arriba.
 
 ## 7. Modo sin conexión (fase F13, prioridad baja)
 

@@ -50,9 +50,17 @@ La base `Entity` y el puerto `IClock` ya están implementados. Las entidades inc
 | `Width`, `Height`, `Depth` | decimal (cm) | Mayores que cero |
 | `RotationYDegrees` | decimal | 0 a 359,99 |
 | `Color` | texto (hex) | Para plano 2D y 3D |
+| `ShapeKind`, `ShapePoints` | enum + texto | Figura del plano; puntos de polígono normalizados entre 0 y 1 |
+| `WallPerimeterInitialized` | booleano | Evita regenerar el perímetro estándar si el usuario lo dejó vacío explícitamente |
 | `SortOrder` | entero | Orden en listados |
 
 Las coordenadas son locales al padre: si se mueve una habitación, todo lo que contiene se mueve con ella sin modificar a los hijos. Un servicio de diseño (`SpaceLayoutService`) calcula las coordenadas absolutas cuando se necesitan para dibujar.
+
+### SpaceWall y SpaceDoor
+
+`SpaceWall` representa un tramo persistido en coordenadas X/Z locales de un espacio, con extremos, grosor, altura y orden. `SpaceDoor` representa una abertura apoyada en ese tramo: `OffsetCentimeters`, `Width` y `Height` describen su posición y dimensiones. `IsOpening = false` representa una puerta con hoja; `true` representa un hueco sin hoja. Ambas entidades incluyen el hogar y la auditoría/concurrencia común de `Entity`.
+
+Las habitaciones nuevas reciben un perímetro estándar generado a partir de su rectángulo, óvalo o polígono, con 8 cm de grosor y la altura de la habitación. Para habitaciones preexistentes el contorno puede sintetizarse para mostrarlo; al editar paredes, puertas o aberturas se persiste el conjunto completo. Una lista explícitamente vacía se conserva y no vuelve a generar el perímetro.
 
 ### Category y CategoryField
 
@@ -122,6 +130,8 @@ En `T-4.05` se añadió `UserPreference`, con tema, idioma y unidad por defecto.
 En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc` y `ReplacedByTokenHash`. Valida hogar, usuario, hash y vencimiento; `IsActive` comprueba vigencia y `Revoke` registra la fecha y el hash del token de reemplazo. El valor original del token no forma parte del dominio persistido.
 
 En `T-8.01` se añadieron `Contact` y `Loan` con las columnas descritas arriba. El préstamo valida hogar, identificadores, cantidad positiva y fecha de devolución no anterior al alta. `StockMovement` exige espacio origen en `Loan` y espacio destino en `LoanReturn`, de modo que el descuento y la reposición siempre dejan rastro (RN-11).
+
+En `T-9.11` y la estabilización del editor se añadieron `SpaceWall` y `SpaceDoor`; `IsOpening` distingue puertas de huecos sin hoja. El perímetro estándar se deriva de la figura de la habitación. La marca `WallPerimeterInitialized` distingue un perímetro pendiente de sintetizar de una edición guardada intencionalmente vacía.
 
 ## 5. Reglas de negocio
 

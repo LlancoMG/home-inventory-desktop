@@ -5,8 +5,8 @@ using HomeInventory.Desktop.Presentation;
 namespace HomeInventory.Desktop.ViewModels;
 
 /// <summary>
-/// Vista 3D de un nivel de espacios: piso del espacio actual, cajas de los
-/// hijos directos y descendientes atenuados, marcadores de artículos, encuadre
+/// Vista 3D de un nivel de espacios: piso del espacio actual, cajas opacas de
+/// hijos y descendientes, marcadores de artículos, encuadre
 /// de cámara, selección y resaltado del resultado de búsqueda. La lógica de
 /// geometría vive en <see cref="Scene3DSceneBuilder"/>,
 /// <see cref="Scene3DItemMarkerPlanner"/> y <see cref="Scene3DCameraPlanner"/>
@@ -18,7 +18,11 @@ public sealed class Scene3DViewModel : ObservableObject
     private readonly IReadOnlyDictionary<Guid, int> _item_counts;
     private Scene3DCameraView _camera;
     private Guid? _selected_id;
+    private Scene3DBox? _editor_box;
+    private Scene3DBox? _committed_editor_box;
     private bool _show_item_markers = true;
+    private bool _maintain_proportions = true;
+    private bool _is_position_locked;
 
     public Scene3DViewModel(
         IReadOnlyList<SpaceLayoutItemDto> layout,
@@ -28,7 +32,10 @@ public sealed class Scene3DViewModel : ObservableObject
     {
         Boxes = Scene3DSceneBuilder.Build(layout, viewed_space_id);
         WallDetails = Scene3DWallPlanner.BuildForSceneDetailed(layout, viewed_space_id);
-        Walls = WallDetails.Select(wall => wall.Box).ToList();
+        Walls = WallDetails
+            .Where(wall => !wall.IsOpening)
+            .Select(wall => wall.Box)
+            .ToList();
         _camera = PlanOverview();
         _highlighted_id = highlight_space_id is Guid candidate
             && Boxes.Any(box => box.Id == candidate && !box.IsFloor)
@@ -92,17 +99,103 @@ public sealed class Scene3DViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedBox));
             OnPropertyChanged(nameof(HasSelection));
             OnPropertyChanged(nameof(SelectionText));
+            OnPropertyChanged(nameof(IsEditorVisible));
+            OnPropertyChanged(nameof(CanMoveSelected));
+            OnPropertyChanged(nameof(EditorWidthMillimeters));
+            OnPropertyChanged(nameof(EditorDepthMillimeters));
+            OnPropertyChanged(nameof(EditorHeightMillimeters));
+            OnPropertyChanged(nameof(EditorDistanceFromFloorMillimeters));
+            OnPropertyChanged(nameof(EditorRotationYDegrees));
+            OnPropertyChanged(nameof(HasPendingEditorTransform));
         }
     }
 
     public Scene3DBox? SelectedBox =>
-        SelectedId is { } id ? Boxes.FirstOrDefault(box => box.Id == id) : null;
+        SelectedId is { } id
+            ? _editor_box is { } edited && edited.Id == id
+                ? edited
+                : Boxes.FirstOrDefault(box => box.Id == id)
+            : null;
 
     public bool HasSelection => SelectedBox is not null;
 
+    public bool IsEditorVisible => SelectedBox is { IsFloor: false, IsRoom: false };
+
+    public bool CanMoveSelected => IsEditorVisible && !_is_position_locked;
+
+    public bool HasPendingEditorTransform =>
+        _editor_box is not null && _editor_box != _committed_editor_box;
+
+    public bool MaintainProportions
+    {
+        get => _maintain_proportions;
+        set => SetProperty(ref _maintain_proportions, value);
+    }
+
+    public bool IsPositionLocked
+    {
+        get => _is_position_locked;
+        set
+        {
+            if (SetProperty(ref _is_position_locked, value))
+            {
+                OnPropertyChanged(nameof(CanMoveSelected));
+            }
+        }
+    }
+
+    public double EditorWidthMillimeters
+    {
+        get => (SelectedBox?.Width ?? 0) * 10;
+        set => ResizeSelected(width: value / 10);
+    }
+
+    public double EditorDepthMillimeters
+    {
+        get => (SelectedBox?.Depth ?? 0) * 10;
+        set => ResizeSelected(depth: value / 10);
+    }
+
+    public double EditorHeightMillimeters
+    {
+        get => (SelectedBox?.Height ?? 0) * 10;
+        set => ResizeSelected(height: value / 10);
+    }
+
+    public double EditorDistanceFromFloorMillimeters
+    {
+        get => SelectedBox is { } box ? Math.Max(0, box.CenterY - (box.Height / 2)) * 10 : 0;
+        set
+        {
+            if (IsPositionLocked || SelectedBox is not { } box || !double.IsFinite(value))
+            {
+                return;
+            }
+
+            var floor_distance = Math.Max(0, value / 10);
+            SetEditorBox(box with { CenterY = floor_distance + (box.Height / 2) });
+        }
+    }
+
+    public double EditorRotationYDegrees
+    {
+        get => SelectedBox?.RotationYDegrees ?? 0;
+        set
+        {
+            if (SelectedBox is not { } box || !double.IsFinite(value))
+            {
+                return;
+            }
+
+            var normalized = ((value % 360) + 360) % 360;
+            SetEditorBox(box with { RotationYDegrees = normalized });
+        }
+    }
+
+    public event EventHandler? EditorTransformCommitRequested;
+
     public string SelectionText => SelectedBox is { } box
         ? $"{box.Name} · {box.Width:0} × {box.Height:0} × {box.Depth:0} cm"
-            + (box.Opacity < 1 ? " · atenuado" : string.Empty)
             + ItemCountSuffix(box.Id)
         : "Haz clic en una caja para seleccionarla.";
 
@@ -112,10 +205,32 @@ public sealed class Scene3DViewModel : ObservableObject
 
     public void Select(Guid? id)
     {
-        SelectedId = id is { } candidate
+        Guid? selected_id = id is { } candidate
             && Boxes.Any(box => box.Id == candidate && !box.IsFloor)
                 ? candidate
                 : null;
+        if (selected_id != SelectedId)
+        {
+            _editor_box = null;
+            _committed_editor_box = null;
+        }
+
+        SelectedId = selected_id;
+    }
+
+    public void CommitEditorTransform() => EditorTransformCommitRequested?.Invoke(this, EventArgs.Empty);
+
+    public void MarkEditorTransformCommitted()
+    {
+        _committed_editor_box = _editor_box;
+        OnPropertyChanged(nameof(HasPendingEditorTransform));
+    }
+
+    public void RevertEditorTransform()
+    {
+        _editor_box = null;
+        _committed_editor_box = null;
+        RaiseEditorPropertiesChanged();
     }
 
     /// <summary>
@@ -159,6 +274,67 @@ public sealed class Scene3DViewModel : ObservableObject
     {
         var count = ItemCountFor(space_id);
         return count > 0 ? $" · {count} artículo(s)" : string.Empty;
+    }
+
+    private void ResizeSelected(double? width = null, double? height = null, double? depth = null)
+    {
+        if (SelectedBox is not { } box
+            || (width is double width_value && !double.IsFinite(width_value))
+            || (height is double height_value && !double.IsFinite(height_value))
+            || (depth is double depth_value && !double.IsFinite(depth_value)))
+        {
+            return;
+        }
+
+        var requested = width ?? height ?? depth;
+        var original = width is not null ? box.Width
+            : height is not null ? box.Height
+            : box.Depth;
+        var value = Math.Max(
+            Scene3DSceneBuilder.minimum_side_centimeters,
+            requested ?? original);
+        var factor = original > 0 ? value / original : 1;
+        if (MaintainProportions)
+        {
+            factor = Math.Max(
+                factor,
+                Math.Max(
+                    Scene3DSceneBuilder.minimum_side_centimeters / box.Width,
+                    Math.Max(
+                        Scene3DSceneBuilder.minimum_side_centimeters / box.Height,
+                        Scene3DSceneBuilder.minimum_side_centimeters / box.Depth)));
+        }
+
+        var new_height = height is not null || MaintainProportions
+            ? box.Height * factor
+            : box.Height;
+        var distance_from_floor = box.CenterY - (box.Height / 2);
+        var updated = box with
+        {
+            Width = width is not null || MaintainProportions ? box.Width * factor : box.Width,
+            Height = new_height,
+            Depth = depth is not null || MaintainProportions ? box.Depth * factor : box.Depth,
+            CenterY = distance_from_floor + (new_height / 2)
+        };
+        SetEditorBox(updated);
+    }
+
+    private void SetEditorBox(Scene3DBox box)
+    {
+        _editor_box = box;
+        RaiseEditorPropertiesChanged();
+    }
+
+    private void RaiseEditorPropertiesChanged()
+    {
+        OnPropertyChanged(nameof(SelectedBox));
+        OnPropertyChanged(nameof(SelectionText));
+        OnPropertyChanged(nameof(EditorWidthMillimeters));
+        OnPropertyChanged(nameof(EditorDepthMillimeters));
+        OnPropertyChanged(nameof(EditorHeightMillimeters));
+        OnPropertyChanged(nameof(EditorDistanceFromFloorMillimeters));
+        OnPropertyChanged(nameof(EditorRotationYDegrees));
+        OnPropertyChanged(nameof(HasPendingEditorTransform));
     }
 
     /// <summary>

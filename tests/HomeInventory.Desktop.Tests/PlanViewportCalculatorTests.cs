@@ -47,6 +47,19 @@ public sealed class PlanViewportCalculatorTests
         Assert.Equal((0.0, 0.0), (horizontal, vertical));
     }
 
+    [Theory]
+    [InlineData(7, 0, false)]
+    [InlineData(0, -7, false)]
+    [InlineData(8, 0, true)]
+    [InlineData(0, -8, true)]
+    public void ShouldStartSpaceDrag_RequiresAnIntentionalPointerMovement(
+        double delta_x,
+        double delta_y,
+        bool expected)
+    {
+        Assert.Equal(expected, PlanViewportCalculator.ShouldStartSpaceDrag(delta_x, delta_y));
+    }
+
     [Fact]
     public void CalculateFitZoom_ShrinksLargeContentAndLeavesAMargin()
     {

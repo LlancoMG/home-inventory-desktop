@@ -15,6 +15,16 @@ public static class Scene3DCameraPlanner
 {
     public const double default_field_of_view_degrees = 45;
 
+    /// <summary>
+    /// Planos de recorte de la cámara. Un plano cercano demasiado pequeño
+    /// desperdicia precisión del búfer de profundidad y hace parpadear las
+    /// superficies casi coplanares; uno lejano razonable evita lo mismo sin
+    /// recortar la escena.
+    /// </summary>
+    public const double near_plane_centimeters = 5;
+
+    public const double far_plane_centimeters = 100_000;
+
     public const double default_extent_centimeters = 200;
 
     public const double frame_margin_factor = 1.35;

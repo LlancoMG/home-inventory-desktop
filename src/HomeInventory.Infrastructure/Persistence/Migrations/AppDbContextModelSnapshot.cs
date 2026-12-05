@@ -684,6 +684,9 @@ namespace HomeInventory.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("WallPerimeterInitialized")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Width")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -716,6 +719,9 @@ namespace HomeInventory.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsOpening")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("OffsetCentimeters")
                         .IsRequired()

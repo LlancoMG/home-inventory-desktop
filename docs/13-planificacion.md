@@ -8,6 +8,8 @@
 - Se trabaja **una tarea por vez**, de arriba hacia abajo. Al terminarla (con pruebas y documentación) se marca la casilla y se agrega la fecha: `- [x] **T-1.01** ... (2026-11-03)`.
 - Los agentes marcan las casillas solo después de cumplir la definición de terminado.
 
+**Advertencia de estado (2026-12-04):** las tareas móviles T-6.x conservan sus marcas e informes históricos, pero el checkout disponible de `home-inventory-mobile` no contiene solución MAUI, código fuente, pruebas ni contrato OpenAPI versionados. T-0.10 también conserva su marca histórica, aunque este checkout no versiona la configuración de hooks mencionada por la tarea. Estos resultados no se pueden reproducir ahora. Recuperar/verificar los archivos y repetir las validaciones antes de considerar el hito M2 o la protección local como vigentes; no borrar el historial de tareas.
+
 ## 2. Resumen de fases
 
 | Fase | Nombre | Horas | Hito |
@@ -63,7 +65,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-0.04** Aprender Git y GitHub: ramas, Pull Requests, commits convencionales · 3 h · M · Claude (2026-10-14)
 - [x] **T-0.05** Mini-aplicación de práctica WPF con MVVM (lista de tareas) · 8 h · M · Claude (2026-10-14)
 - [x] **T-0.06** Mini-aplicación de práctica con EF Core y SQLite · 5 h · M · Claude (2026-10-14)
-- [x] **T-0.07** Crear la solución (`.slnx`), proyectos vacíos, `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig` y analizadores · 3 h · M · Claude (2026-10-14)
+- [x] **T-0.07** Crear la solución (`HomeInventory.sln`), proyectos, `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `.editorconfig` y analizadores · 3 h · M · Claude (2026-10-14)
 - [x] **T-0.08** Copiar al repo `AGENTS.md`, `CLAUDE.md`, `copilot-instructions.md` y la carpeta `docs/` · 1 h · M · Simple (2026-10-14)
 - [x] **T-0.09** CI mínima en GitHub Actions (compilar y probar) · 2 h · M · Claude (2026-10-14)
 - [x] **T-0.10** Hooks locales con Husky.Net: bloquear commits a `main` y validar el formato de commits · 2 h · S · Claude (2026-10-14)
@@ -235,7 +237,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 ### F10 · Editor 3D (34 h)
 
-- [ ] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude
+- [x] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude (2026-11-30)
 - [ ] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude
 - [ ] **T-10.03** Imanes, límites dentro del padre y colisiones simples · 8 h · S · Claude
 - [ ] **T-10.04** Arrastrar artículos entre contenedores en 3D · 6 h · S · Claude
@@ -314,6 +316,10 @@ Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo loc
 | 2026-11-25 | Corrección | 3 h | Vista 3D estilo Sims: las paredes cercanas se ocultan según la cámara real, el piso queda siempre visible y no se dibuja techo; el corte se actualiza al orbitar, con `WASD` o durante los vuelos. |
 | 2026-11-27 | Corrección | 5 h | Herramienta Paredes con dos clics, vista previa, longitud/ángulo y unión automática a extremos o tramos; el corte 3D usa una prueba de interior y funciona en rectángulos, óvalos y polígonos cóncavos. |
 | 2026-11-30 | Corrección | 4 h | Paredes encadenadas desde el último extremo con cancelación por `Esc` o cambio de herramienta, dirección recta pegajosa con umbral de dos cuadrículas, creación de espacios por arrastre o polígono con nombre al soltar, y contorno cerrado de paredes que genera una habitación con esas paredes. |
+| 2026-11-30 | T-10.01 / Corrección | — | Arrastre 3D de espacios y muebles en X/Z, altura Y con `Mayús`, edición de medidas en el panel lateral (ancho, profundidad y altura en mm, proporciones, giro Y y bloqueo) y guardado de cambios; eliminación del parpadeo por caras coplanares y puertas visibles por ambos lados sin pared posterior. La cámara queda bajo navegación de teclado y rueda. Suite completa: 1.144 pruebas. |
+| 2026-12-01 | Corrección | 3 h | Vista 3D estable: caras de habitación separadas de los bordes contiguos, solape entre paredes, piso, dintel y hoja, planos de cámara 5/100.000 cm y un solo recálculo del corte por encuadre. Las puertas sobre el borde de una habitación se dibujan solo como hoja, sin tramos grises ni dintel. Suite completa: 1.165 pruebas. |
+| 2026-12-01 | Corrección | — | Herramienta Abertura: dos clics sobre una misma pared, hueco de altura de puerta sin hoja, dintel visible en 3D, persistencia aditiva y deshacer/rehacer; se conserva intacta la habitación. |
+| 2026-12-04 | Corrección | 3 h | La búsqueda y la navegación quedan en el plano principal de la casa: se resalta en dorado el mueble contenedor sin abrir subplanos de habitación ni de mueble, en 2D y 3D; se retiran las migas, el botón «Subir», los atajos de subir y la navegación del árbol oculto, y crear/editar/eliminar recargan el plano principal sin cambiar de nivel. La suite Desktop ejecutada pasó 1.200 pruebas (558 Domain, 73 API y 569 Desktop). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

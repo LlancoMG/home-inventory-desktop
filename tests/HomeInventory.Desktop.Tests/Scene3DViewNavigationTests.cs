@@ -14,7 +14,7 @@ namespace HomeInventory.Desktop.Tests;
 public sealed class Scene3DViewNavigationTests
 {
     [Fact]
-    public void Scene3DView_UsesTheLeftButtonAndHidesTheAxesAndViewCube()
+    public void Scene3DView_DisablesMouseCameraMotionAndHidesTheAxesAndViewCube()
     {
         Exception? error = null;
 
@@ -25,9 +25,93 @@ public sealed class Scene3DViewNavigationTests
                 var view = new Scene3DView();
                 var viewport = Assert.IsType<HelixViewport3D>(view.FindName("Viewport"));
 
-                Assert.Equal(MouseAction.LeftClick, viewport.RotateGesture.MouseAction);
+                Assert.Equal(MouseAction.None, viewport.RotateGesture.MouseAction);
+                Assert.Equal(MouseAction.None, viewport.PanGesture.MouseAction);
                 Assert.False(viewport.ShowCoordinateSystem);
                 Assert.False(viewport.ShowViewCube);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Scene3DView_ReloadingTheSameLevelPreservesTheCamera()
+    {
+        Exception? error = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var root = CreateLayoutItem();
+                var view = new Scene3DView();
+                view.Load([root], root.Id);
+                var viewport = Assert.IsType<HelixViewport3D>(view.FindName("Viewport"));
+                var camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                camera.Position = new Point3D(80, 120, 240);
+                camera.LookDirection = new Vector3D(10, -20, -40);
+                var expected_position = camera.Position;
+                var expected_target = camera.Position + camera.LookDirection;
+
+                view.Load([root with { Name = "Casa actualizada" }], root.Id);
+
+                camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                Assert.Equal(expected_position, camera.Position);
+                Assert.Equal(expected_target, camera.Position + camera.LookDirection);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Scene3DView_SelectSpace_DoesNotMoveTheCameraOrTheBoxes()
+    {
+        Exception? error = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var room = CreateLayoutItem();
+                var furniture = CreateLayoutItem() with
+                {
+                    Id = Guid.NewGuid(),
+                    ParentId = room.Id,
+                    Type = SpaceType.Furniture,
+                    Name = "Alacena",
+                    AbsoluteX = 120,
+                    AbsoluteZ = 40,
+                    Width = 100,
+                    Depth = 60
+                };
+                var view = new Scene3DView();
+                view.Load([room, furniture], room.Id);
+                var view_model = Assert.IsType<Scene3DViewModel>(view.DataContext);
+                var before_camera = view_model.Camera;
+                var before_box = Assert.Single(view_model.Boxes, box => box.Id == furniture.Id);
+
+                view.SelectSpace(furniture.Id);
+
+                Assert.Equal(before_camera, view_model.Camera);
+                Assert.Equal(before_box, view_model.SelectedBox);
             }
             catch (Exception exception)
             {
@@ -58,9 +142,9 @@ public sealed class Scene3DViewNavigationTests
                         new SpaceWallDto(
                             Guid.NewGuid(),
                             0,
-                            0,
+                            100,
                             400,
-                            0,
+                            100,
                             8,
                             250,
                             [new SpaceDoorDto(Guid.NewGuid(), 100, 80, 210)])
@@ -348,6 +432,48 @@ public sealed class Scene3DViewNavigationTests
                 Assert.Equal(
                     view_model.Camera.Target,
                     camera.Position + camera.LookDirection);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Scene3DView_OrbitFromTheCurrentCamera_PreservesZoomAndFieldOfView()
+    {
+        Exception? error = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var view = new Scene3DView();
+                var root = CreateLayoutItem();
+                view.Load([root], root.Id);
+                var viewport = Assert.IsType<HelixViewport3D>(view.FindName("Viewport"));
+                var camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                camera.Position = new Point3D(10, 120, -100);
+                camera.LookDirection = new Vector3D(30, -20, 80);
+                camera.FieldOfView = 42;
+                var initial_distance = camera.LookDirection.Length;
+
+                Assert.True(view.TryMoveWithKey(Key.Q, ModifierKeys.None));
+                view.AdvanceCamera(0.05, fast: false);
+                Assert.True(view.ReleaseKey(Key.Q));
+                view.AdvanceCamera(0.05, fast: false);
+                view.ResetCameraMotion();
+
+                camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                Assert.Equal(initial_distance, camera.LookDirection.Length, precision: 6);
+                Assert.Equal(42, camera.FieldOfView);
             }
             catch (Exception exception)
             {

@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Windows.Media;
 using HomeInventory.Application.Items;
 using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
@@ -47,6 +48,31 @@ public sealed class MainViewModelTests
         Assert.Contains("espacio(s)", view_model.SpaceCountLabel);
         Assert.Equal(context.Database.DatabasePath, view_model.DatabasePathLabel);
         Assert.False(view_model.DeleteSpaceCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task SelectingPlanSpace_DoesNotRaisePlanLevelChanged()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id, "Dormitorio");
+        await context.CreateFurnitureAsync(room_id, "Armario");
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+
+        var notifications = 0;
+        view_model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.PlanLevelLabel))
+            {
+                notifications++;
+            }
+        };
+
+        view_model.SelectPlanSpace(view_model.PlanSpaces.Single());
+
+        Assert.Equal(0, notifications);
     }
 
     [Fact]
@@ -333,7 +359,7 @@ public sealed class MainViewModelTests
             2m,
             UnitOfMeasure.Unit));
 
-        Assert.Equal(kitchen_id, view_model.SelectedSpace?.Id);
+        Assert.Equal(home_id, view_model.SelectedSpace?.Id);
         Assert.NotNull(view_model.SelectedItem);
         var highlighted = Assert.Single(view_model.PlanSpaces, plan_space => plan_space.IsSearchResult);
         Assert.Equal(cupboard_id, highlighted.Id);
@@ -343,7 +369,45 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task SelectSearchResultAsync_NavigatesToTheParentLevelOfTheItem()
+    public async Task SelectSearchResultAsync_StopsAtTheFurnitureWithoutOpeningItsInterior()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var kitchen_id = await context.CreateRoomAsync(home_id, "Cocina");
+        var cupboard_id = await context.CreateFurnitureAsync(kitchen_id, "Alacena");
+        var shelf_id = await context.CreateShelfAsync(cupboard_id);
+        var box_id = await context.CreateBoxAsync(shelf_id);
+        var item_id = await context.CreateItemAsync(
+            box_id,
+            "Yerba mate Lucchetti",
+            quantity: 1);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+
+        await view_model.SelectSearchResultAsync(new SearchResultDto(
+            item_id,
+            "Yerba mate Lucchetti",
+            "Comida",
+            "Casa › Cocina › Alacena › Estante superior › Caja de herramientas",
+            1m,
+            UnitOfMeasure.Unit));
+
+        // El artículo está en una caja dentro del estante del mueble: se debe
+        // quedar en el plano principal de la casa resaltando el mueble completo,
+        // sin entrar a mostrar el interior de la alacena.
+        Assert.Equal(home_id, view_model.SelectedSpace?.Id);
+        var highlighted = Assert.Single(view_model.PlanSpaces, plan_space => plan_space.IsSearchResult);
+        Assert.Equal(cupboard_id, highlighted.Id);
+
+        await view_model.OpenScene3DCommand.ExecuteAsync();
+
+        Assert.Equal(home_id, view_model.Scene3DViewedSpaceId);
+        Assert.Equal(cupboard_id, view_model.Scene3DHighlightSpaceId);
+    }
+
+    [Fact]
+    public async Task SelectSearchResultAsync_ReturnsToTheMainPlan()
     {
         await using var context = await DesktopTestContext.CreateAsync();
         var home_id = await context.CreateHomeAsync();
@@ -447,8 +511,8 @@ public sealed class MainViewModelTests
         Assert.Equal(2.5m, view_model.SelectedItem.TotalQuantity);
         Assert.Equal("Marca", view_model.SelectedItem.BrandLabel);
         Assert.Equal("123", view_model.SelectedItem.BarcodeLabel);
-        Assert.Single(view_model.SpaceLots);
-        Assert.Equal("kg", view_model.SpaceLots[0].UnitLabel);
+        Assert.Single(view_model.DetailSpaceLots);
+        Assert.Equal("kg", view_model.DetailSpaceLots[0].UnitLabel);
         Assert.Contains("creado", view_model.StatusMessage);
 
         var detail = await context.GetItemDetailAsync(view_model.SelectedItem.Detail.Item.Id);
@@ -633,6 +697,102 @@ public sealed class MainViewModelTests
         Assert.Equal("Baño", created.Name);
         Assert.True(created.IsSelected);
         Assert.Contains("creado", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task DetailCommands_AddChildSpaceAndItemToTheSelectedPlanSpace()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(home_id);
+        view_model.SelectPlanSpace(view_model.PlanSpaces.Single());
+        await view_model.RefreshPlanSelectionContentsAsync();
+
+        Assert.Equal(room_id, view_model.SelectedDetailSpace?.Id);
+        Assert.True(view_model.AddDetailSpaceCommand.CanExecute(null));
+        context.Dialogs.SpaceResults.Enqueue(new SpaceEditorResult(
+            SpaceType.Furniture,
+            "Alacena",
+            "",
+            "#886644",
+            150,
+            200,
+            60,
+            10,
+            20,
+            room_id));
+
+        await view_model.AddDetailSpaceCommand.ExecuteAsync();
+
+        var furniture = view_model.PlanSpaces.Single(space => space.Name == "Alacena");
+        Assert.Equal("Alacena", furniture.Name);
+        Assert.Equal(room_id, furniture.ParentId);
+        Assert.Equal(furniture.Id, view_model.SelectedDetailSpace?.Id);
+
+        var category_id = view_model.Categories.Single(category => category.Name == "Comida").Id;
+        context.Dialogs.ItemResults.Enqueue(new ItemEditorResult(
+            category_id,
+            "Café",
+            "",
+            UnitOfMeasure.Kilogram,
+            0,
+            furniture.Id,
+            1,
+            null,
+            "",
+            ""));
+
+        Assert.True(view_model.AddDetailItemCommand.CanExecute(null));
+        await view_model.AddDetailItemCommand.ExecuteAsync();
+
+        Assert.Equal("Café", view_model.SelectedItem?.Name);
+        Assert.Equal(furniture.Id, Assert.Single(view_model.SelectedItem!.Detail.StockLots).SpaceId);
+        Assert.Contains("Alacena", view_model.SelectedItem.LocationPath);
+        Assert.Null(view_model.Scene3DSelectedSpaceId);
+        Assert.Empty(context.Dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task SelectSharedSpaceAsync_FurnitureKeepsDetailActionsAvailableForThe3DInspector()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id, "Cocina");
+        var furniture_id = await context.CreateFurnitureAsync(room_id, "Alacena");
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.SelectSharedSpaceAsync(furniture_id);
+
+        Assert.Equal(furniture_id, view_model.SelectedDetailSpace?.Id);
+        Assert.True(view_model.ShowSelectedSpaceDetails);
+        Assert.True(view_model.EditDetailSpaceCommand.CanExecute(null));
+        Assert.True(view_model.AddDetailSpaceCommand.CanExecute(null));
+        Assert.True(view_model.AddDetailItemCommand.CanExecute(null));
+        Assert.True(view_model.DeleteDetailSpaceCommand.CanExecute(null));
+
+        context.Dialogs.SpaceResults.Enqueue(new SpaceEditorResult(
+            SpaceType.Shelf,
+            "Estante superior",
+            "",
+            "#448866",
+            80,
+            40,
+            30,
+            0,
+            0,
+            furniture_id));
+
+        await view_model.AddDetailSpaceCommand.ExecuteAsync();
+
+        var shelf = Assert.Single(view_model.PlanSpaces, space => space.Name == "Estante superior");
+        Assert.Equal(furniture_id, shelf.ParentId);
+        Assert.Equal(shelf.Id, view_model.SelectedDetailSpace?.Id);
+        Assert.Empty(context.Dialogs.Errors);
     }
 
     [Fact]
@@ -902,6 +1062,33 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task DeleteDetailSpaceCommand_DeletesTheSpaceSelectedInThePlan()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id, "Cocina");
+        await context.CreateItemAsync(room_id, "Sartén", quantity: 1);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(home_id);
+        view_model.SelectPlanSpace(view_model.PlanSpaces.Single(space => space.Id == room_id));
+        await view_model.RefreshPlanSelectionContentsAsync();
+
+        Assert.Equal(room_id, view_model.SelectedDetailSpace?.Id);
+        Assert.True(view_model.DeleteDetailSpaceCommand.CanExecute(null));
+        context.Dialogs.Confirmations.Enqueue(true);
+        context.Dialogs.Confirmations.Enqueue(true);
+
+        await view_model.DeleteDetailSpaceCommand.ExecuteAsync();
+
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Empty(view_model.SpaceTree[0].Children);
+        Assert.Equal(home_id, view_model.SelectedSpace?.Id);
+        Assert.Contains("eliminado", view_model.StatusMessage);
+    }
+
+    [Fact]
     public async Task SpaceFilter_FiltersTreeAndRestoresIt()
     {
         await using var context = await DesktopTestContext.CreateAsync();
@@ -962,6 +1149,34 @@ public sealed class MainViewModelTests
         Assert.Equal("Cuadrícula cada 200 cm", view_model.PlanGridLabel);
         Assert.Equal("5 m", view_model.PlanScaleBarLabel);
         Assert.Equal(50, view_model.PlanScaleBarWidth, 3);
+    }
+
+    [Fact]
+    public async Task PlanRoomBoundary_PreservesDoorGapAfterMovingRoom()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var saved = await context.Service.SaveSpaceOpeningsAsync(new SaveSpaceOpeningsCommand(
+            room_id,
+            [
+                new SpaceWallInput(0, 0, 400, 0, 8, 250),
+                new SpaceWallInput(400, 0, 400, 400, 8, 250, [new SpaceDoorInput(100, 80, 210)]),
+                new SpaceWallInput(400, 400, 0, 400, 8, 250),
+                new SpaceWallInput(0, 400, 0, 0, 8, 250)
+            ]));
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        var room = Assert.Single(view_model.PlanSpaces);
+        var initial_boundary = Assert.IsType<GeometryGroup>(room.BoundaryGeometry);
+        Assert.Equal(5, initial_boundary.Children.Count);
+
+        room.MoveToCentimeters(20, 30);
+
+        var moved_boundary = Assert.IsType<GeometryGroup>(room.BoundaryGeometry);
+        Assert.Equal(5, moved_boundary.Children.Count);
     }
 
     [Fact]
@@ -1231,9 +1446,10 @@ public sealed class MainViewModelTests
             "home-inventory-desktop-tests",
             Guid.NewGuid().ToString("N"));
 
+        InventoryDatabase? database = null;
         try
         {
-            var database = await InventoryDatabase.InitializeAsync(data_directory, seed_demo_data: true);
+            database = await InventoryDatabase.InitializeAsync(data_directory, seed_demo_data: true);
             var service = new InventoryService(database);
 
             string search_term;
@@ -1255,7 +1471,7 @@ public sealed class MainViewModelTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            database?.ClearPool();
             if (Directory.Exists(data_directory))
             {
                 Directory.Delete(data_directory, recursive: true);
@@ -1716,9 +1932,9 @@ public sealed class MainViewModelTests
             SpaceType.Room,
             "Cocina",
             home_id,
-            Width: 4,
-            Height: 3,
-            Depth: 4,
+            Width: 40,
+            Height: 30,
+            Depth: 40,
             PositionX: 3,
             PositionZ: 1,
             Color: "#4466AA"));
@@ -1948,9 +2164,9 @@ public sealed class MainViewModelTests
             SpaceType.Room,
             "Cocina",
             home_result.Value,
-            Width: 4,
-            Height: 3,
-            Depth: 4,
+            Width: 40,
+            Height: 30,
+            Depth: 40,
             PositionX: 3,
             PositionZ: 1,
             Color: "#4466AA"));
@@ -2110,6 +2326,37 @@ public sealed class MainViewModelTests
         Assert.False(view_model.HasSelectedPlanSpace);
         Assert.Null(view_model.SelectedPlanSpace);
         Assert.Contains("Ningún", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task SelectPlanWall_ShowsOnlyWallDeletionAndRemovesTheSelectedWall()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+
+        view_model.SelectPlanWall(0);
+
+        Assert.True(view_model.HasSelectedPlanWall);
+        Assert.False(view_model.HasSelectedSpace);
+        Assert.Equal("Pared 1", view_model.SelectedPlanWallTitle);
+        Assert.True(view_model.DeleteSelectedPlanWallCommand.CanExecute(null));
+        Assert.False(view_model.EditDetailSpaceCommand.CanExecute(null));
+        Assert.False(view_model.DeleteDetailSpaceCommand.CanExecute(null));
+        Assert.False(view_model.AddDetailSpaceCommand.CanExecute(null));
+        Assert.False(view_model.AddDetailItemCommand.CanExecute(null));
+
+        await view_model.DeleteSelectedPlanWallCommand.ExecuteAsync();
+
+        var remaining = await context.Service.GetSpaceOpeningsAsync(room_id);
+        Assert.True(remaining.IsSuccess, remaining.Error?.Message);
+        Assert.Equal(3, remaining.Value!.Count);
+        Assert.False(view_model.HasSelectedPlanWall);
+        Assert.True(view_model.HasSelectedSpace);
+        Assert.Equal(room_id, view_model.SelectedDetailSpace?.Id);
     }
 
     [Fact]
@@ -2383,6 +2630,99 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task UpdateScene3DSpaceAsync_PersistsLocalPositionAndAllThreeDimensions()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id, position_x: 40, position_z: 50);
+        var furniture_id = await context.CreateFurnitureAsync(room_id);
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.OpenScene3DCommand.ExecuteAsync();
+
+        var updated = await view_model.UpdateScene3DSpaceAsync(new Scene3DSpaceTransform(
+            furniture_id,
+            PositionX: 180,
+            PositionY: 25,
+            PositionZ: 200,
+            Width: 130,
+            Height: 210,
+            Depth: 65,
+            RotationYDegrees: 35));
+
+        var layout_result = await context.Service.GetSpaceLayoutAsync(home_id);
+        Assert.True(updated, view_model.StatusMessage);
+        Assert.True(layout_result.IsSuccess);
+        var furniture = Assert.Single(layout_result.Value!, item => item.Id == furniture_id);
+        Assert.Equal(180, furniture.AbsoluteX);
+        Assert.Equal(25, furniture.AbsoluteY);
+        Assert.Equal(200, furniture.AbsoluteZ);
+        Assert.Equal(130, furniture.Width);
+        Assert.Equal(210, furniture.Height);
+        Assert.Equal(65, furniture.Depth);
+        Assert.Equal(35, furniture.RotationYDegrees);
+        Assert.Contains("actualizado desde la vista 3D", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task UpdateScene3DSpaceAsync_PreservesSelectionAndSupportsUndoAndRedo()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var furniture_id = await context.CreateFurnitureAsync(room_id);
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.OpenScene3DCommand.ExecuteAsync();
+        await view_model.SelectSharedSpaceAsync(furniture_id);
+
+        var before_result = await context.Service.GetSpaceLayoutAsync(home_id);
+        Assert.True(before_result.IsSuccess);
+        var before = Assert.Single(before_result.Value!, item => item.Id == furniture_id);
+        var transform = new Scene3DSpaceTransform(
+            furniture_id,
+            PositionX: 180,
+            PositionY: 25,
+            PositionZ: 200,
+            Width: 130,
+            Height: 210,
+            Depth: 65,
+            RotationYDegrees: 35);
+
+        var updated = await view_model.UpdateScene3DSpaceAsync(transform);
+
+        Assert.True(updated, view_model.StatusMessage);
+        Assert.Equal(furniture_id, view_model.Scene3DSelectedSpaceId);
+        Assert.True(view_model.UndoPlanCommand.CanExecute(null));
+        await view_model.UndoPlanCommand.ExecuteAsync();
+
+        var undone_result = await context.Service.GetSpaceLayoutAsync(home_id);
+        Assert.True(undone_result.IsSuccess);
+        var undone = Assert.Single(undone_result.Value!, item => item.Id == furniture_id);
+        Assert.Equal(before.AbsoluteX, undone.AbsoluteX);
+        Assert.Equal(before.AbsoluteY, undone.AbsoluteY);
+        Assert.Equal(before.AbsoluteZ, undone.AbsoluteZ);
+        Assert.Equal(before.Width, undone.Width);
+        Assert.Equal(before.Height, undone.Height);
+        Assert.Equal(before.Depth, undone.Depth);
+        Assert.Equal(before.RotationYDegrees, undone.RotationYDegrees);
+        Assert.Equal(furniture_id, view_model.Scene3DSelectedSpaceId);
+
+        await view_model.RedoPlanCommand.ExecuteAsync();
+        var redone_result = await context.Service.GetSpaceLayoutAsync(home_id);
+        Assert.True(redone_result.IsSuccess);
+        var redone = Assert.Single(redone_result.Value!, item => item.Id == furniture_id);
+        Assert.Equal(transform.PositionX, redone.AbsoluteX);
+        Assert.Equal(transform.PositionY, redone.AbsoluteY);
+        Assert.Equal(transform.PositionZ, redone.AbsoluteZ);
+        Assert.Equal(transform.Width, redone.Width);
+        Assert.Equal(transform.Height, redone.Height);
+        Assert.Equal(transform.Depth, redone.Depth);
+        Assert.Equal(transform.RotationYDegrees, redone.RotationYDegrees);
+        Assert.Equal(furniture_id, view_model.Scene3DSelectedSpaceId);
+    }
+
+    [Fact]
     public async Task OpenScene3DCommand_PassesTheSearchHighlightToTheScene()
     {
         await using var context = await DesktopTestContext.CreateAsync();
@@ -2581,6 +2921,8 @@ public sealed class MainViewModelTests
         view_model.SelectPlanSpace(kitchen);
         await view_model.RefreshPlanSelectionContentsAsync();
 
+        Assert.Equal(kitchen_id, view_model.SelectedDetailSpace?.Id);
+        Assert.True(view_model.ShowSelectedSpaceDetails);
         Assert.Equal("CONTENIDO DE «Cocina»", view_model.ContentTableTitle);
         Assert.Contains(view_model.ContentRows, row => row.SpaceId == cupboard_id);
         var direct_row = Assert.Single(view_model.ContentRows, row => row.ItemId == direct_item_id);
@@ -2592,6 +2934,7 @@ public sealed class MainViewModelTests
         view_model.SelectPlanSpace(cupboard);
         await view_model.RefreshPlanSelectionContentsAsync();
 
+        Assert.Equal(cupboard_id, view_model.SelectedDetailSpace?.Id);
         Assert.Equal("CONTENIDO DE «Alacena»", view_model.ContentTableTitle);
         var stored_row = Assert.Single(view_model.ContentRows);
         Assert.Equal(stored_item_id, stored_row.ItemId);
@@ -2618,6 +2961,32 @@ public sealed class MainViewModelTests
         Assert.Equal(item_id, view_model.SelectedItem?.Detail.Item.Id);
         Assert.Equal("Casa › Cocina", view_model.SelectedItem?.LocationPath);
         Assert.Contains("Arroz", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task SelectContentRowAsync_ItemClickTakesPriorityOverThe3DSpaceSelection()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var kitchen_id = await context.CreateRoomAsync(home_id, "Cocina");
+        var furniture_id = await context.CreateFurnitureAsync(kitchen_id, "Alacena");
+        var item_id = await context.CreateItemAsync(furniture_id, "Arroz", quantity: 2);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(kitchen_id);
+        await view_model.SelectSharedSpaceAsync(furniture_id);
+        Assert.Equal(furniture_id, view_model.Scene3DSelectedSpaceId);
+        Assert.True(view_model.ShowSelectedSpaceDetails);
+
+        var row = view_model.ContentRows.Single(candidate => candidate.ItemId == item_id);
+        await view_model.SelectContentRowAsync(row);
+
+        Assert.Equal(item_id, view_model.SelectedItem?.Detail.Item.Id);
+        Assert.Null(view_model.Scene3DSelectedSpaceId);
+        Assert.False(view_model.ShowSelectedSpaceDetails);
+        Assert.True(view_model.HasSelectedItem);
+        Assert.Empty(context.Dialogs.Errors);
     }
 
     [Fact]

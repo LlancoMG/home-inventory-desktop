@@ -42,6 +42,8 @@ Define cómo el celular se comunica con la PC: servidor HTTP, contrato, autentic
 
 Estado actual: autenticación (`T-5.02`), espacios, categorías, artículos, búsqueda, stock, préstamos y notificaciones (`T-5.03`), fotos (`T-5.04`), concurrencia optimista (`T-5.06`) y códigos de barras (`T-6.10`, ADR-021).
 
+`GET /api/v1/spaces/layout` incluye la geometría de paredes y puertas/aberturas en la propiedad `walls` de cada espacio. El editor WPF guarda ese conjunto mediante casos de uso locales; actualmente no hay endpoints HTTP para crear o modificar paredes, puertas o aberturas.
+
 `GET /api/v1/lookup/barcode/{code}` exige autenticación; devuelve `400` con `Barcode.InvalidFormat` si el código no tiene entre 6 y 14 dígitos, `404` con `Barcode.NotFound` si Open Food Facts no conoce el producto y `503` con `Barcode.Unavailable` si el servicio externo falla o tarda más de 10 s. Los aciertos se cachean 24 h y los códigos desconocidos 1 h (máximo 500 entradas).
 
 ## 5. Autenticación y sesión
@@ -332,6 +334,8 @@ En `T-6.04` el móvil completa la sesión:
 - `ApiAuthenticationProvider` añade `Authorization: Bearer` solo al host configurado.
 - La app abre la pantalla de conexión al arrancar sin sesión; Ajustes permite cambiar de servidor y cerrar sesión.
 - Pruebas: 104 en el repo móvil (74 de T-6.04) y 95,48 % de cobertura del código propio.
+
+**Disponibilidad actual del cliente:** los párrafos T-6.03 y T-6.04 anteriores son parte del historial documentado. Al 2026-12-04, el checkout de `home-inventory-mobile` no contiene proyectos, código, pruebas ni una copia versionada de `contract/openapi.json`; estos resultados no son reproducibles desde el workspace actual. El servidor y la API de este repositorio sí se compilan y prueban desde `HomeInventory.sln`.
 
 ## 13. Documentos relacionados
 

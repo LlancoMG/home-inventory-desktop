@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="HomeInventory.Desktop.Views.Scene3DView"
+<UserControl x:Class="HomeInventory.Desktop.Views.Scene3DView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:h="http://helix-toolkit.org/wpf"
@@ -53,6 +53,6 @@
     <TextBlock Grid.Row="2"
                Margin="0,10,0,0"
                Style="{DynamicResource MutedText}"
-               Text="Arrastra con el botón izquierdo para orbitar, mantén WASD para moverte y Q/E para girar; la rueda acerca. Haz clic para seleccionar y doble clic para volar hasta una caja." />
+               Text="Haz clic en un mueble para editarlo en el panel derecho. El arrastre horizontal respeta las paredes y el suelo; mantén Mayús o usa la flecha superior para elevarlo o bajarlo sin atravesar el suelo. WASD mueve la cámara, Q/E la gira y la rueda acerca; doble clic centra el espacio." />
   </Grid>
 </UserControl>

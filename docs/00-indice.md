@@ -31,10 +31,10 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 
 ## 3. Por dónde empezar
 
-1. Leer este índice y el documento 01 (qué se construye).
-2. Leer el 02 (cómo se organiza) y el 13 (en qué orden).
-3. Hacer la fase F0 del plan: instalar, aprender lo básico y crear los repositorios.
-4. Para cada tarea: leer el documento de su capa, implementar con el agente siguiendo el 14, probar y marcar la casilla.
+1. Leer este índice, el documento 01 y `memory.md`.
+2. Leer el documento de arquitectura 02 y el estado del plan en 13; comprobar también el código y los archivos realmente versionados.
+3. Antes de continuar una tarea, validar las casillas históricas frente al checkout actual. En particular, el repositorio móvil disponible no contiene ahora mismo los proyectos MAUI ni sus pruebas.
+4. Leer el documento de la capa afectada, implementar siguiendo el 14, ejecutar las validaciones pertinentes y registrar solo resultados reproducibles.
 
 ## 4. Decisiones clave de un vistazo
 
@@ -44,7 +44,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | Datos | SQLite cifrada con SQLCipher en la PC, búsqueda FTS5 |
 | Conexión celular | API HTTP en la PC por Tailscale; sin conexión más adelante |
 | Arquitectura | Clean Architecture simplificada, casos de uso propios (sin MediatR) |
-| Vistas | Plano 2D primero; vista y editor 3D después |
+| Vistas | Plano principal único 2D y vista/editor 3D; la selección y la búsqueda no abren subplanos |
 | Notificaciones | Solo dentro de la app; vencimiento a 14 días por defecto |
 | Calidad | 80 % de cobertura mínima, análisis estático, CI en GitHub Actions |
 | Costo | Cero: solo herramientas y paquetes gratuitos |
@@ -65,20 +65,18 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 
 ## 6. Supuestos que tomé
 
-- Las horas disponibles (2 a 6) son **por semana**.
+- La estimación del plan supone 2 a 6 horas **por semana**; no se ha confirmado si esa disponibilidad sigue vigente.
 - La API se aloja dentro de la app de escritorio: el celular solo conecta mientras la app esté abierta o en la bandeja del sistema.
-- Se prioriza llegar a «PC + celular» antes que al plano 2D, y el 3D va después del plano.
+- El orden planificado priorizó «PC + celular», luego el plano 2D y después la vista/editor 3D.
 - Los commits llevan el tipo en inglés (`feat`, `fix`) y la descripción en español.
-- Los nombres «Inventario del Hogar», `HomeInventory` y los repos `home-inventory-*` son provisorios.
-- Versiones y compatibilidades de paquetes (SQLCipher con FTS5, HelixToolkit con .NET 10, escaneo en MAUI) se verifican con spikes antes de construir encima.
+- Los spikes documentados validaron SQLCipher con FTS5, HelixToolkit con .NET 10 y MAUI en Android; el código móvil no está disponible en el checkout actual.
 - Los diagramas están en formato Mermaid, que GitHub renderiza en los archivos `.md`.
 
 ## 7. Puntos por confirmar
 
-1. **Constantes:** se indicó «todo en minúsculas». ¿Es lo que se quiere o se prefieren MAYÚSCULAS (lo habitual en C#)? Hoy los documentos usan minúsculas.
-2. **Horas:** ¿2 a 6 horas por semana o por día?
-3. **Orden:** ¿celular antes que plano 2D, o plano primero?
-4. **Servidor:** ¿alcanza con que el celular conecte con la app abierta, o se quiere un servicio de Windows desde el principio?
+1. **Constantes:** las reglas actuales indican minúsculas con guion bajo; falta confirmar si se mantiene esa convención.
+2. **Horas:** el plan estima 2 a 6 horas semanales; confirmar si esa es todavía la disponibilidad.
+3. **Cliente móvil:** recuperar o localizar las fuentes y pruebas del repo móvil antes de considerar vigente su estado histórico de implementación.
 
 ## 8. Riesgos principales
 
@@ -89,3 +87,4 @@ El alcance es grande para empezar sin experiencia; se mitiga con la fase de apre
 | Versión | Fecha | Cambios |
 |---|---|---|
 | 0.1 | 13/10/2026 | Primera versión de toda la documentación y del plan |
+| 0.2 | 04/12/2026 | Actualiza el punto de entrada, registra el estado real de los repositorios y aclara el checkout móvil incompleto y el plano principal único |

@@ -22,7 +22,8 @@ public static class SpaceOpeningMapper
                         door.Id,
                         door.OffsetCentimeters,
                         door.Width,
-                        door.Height))
+                        door.Height,
+                        door.IsOpening))
                     .ToList());
 
         return walls

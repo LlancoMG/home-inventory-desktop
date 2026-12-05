@@ -52,6 +52,8 @@ public sealed class Space : Entity
     /// <summary>Contorno normalizado del polígono (vacío para rectángulos y óvalos).</summary>
     public string ShapePoints { get; private set; } = string.Empty;
 
+    public bool WallPerimeterInitialized { get; private set; }
+
     public int SortOrder { get; private set; }
 
     public Position3D Position => new(PositionX, PositionY, PositionZ);
@@ -199,4 +201,6 @@ public sealed class Space : Entity
         MarkUpdated(occurred_at_utc);
         return DomainResult<Space>.Success(this);
     }
+
+    public void MarkWallPerimeterInitialized() => WallPerimeterInitialized = true;
 }

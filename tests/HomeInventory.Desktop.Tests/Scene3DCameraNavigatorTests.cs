@@ -46,6 +46,10 @@ public sealed class Scene3DCameraNavigatorTests
         Assert.Equal(-100 * Math.Cos(radians), orbited.Position.Z, precision: 6);
         Assert.Equal(view.Target, orbited.Target);
         Assert.Equal(view.UpDirection, orbited.UpDirection);
+        Assert.Equal(
+            (view.Position - view.Target).Length,
+            (orbited.Position - orbited.Target).Length,
+            precision: 6);
     }
 
     [Fact]

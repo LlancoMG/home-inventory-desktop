@@ -58,7 +58,8 @@ public sealed record SpaceDoorDto(
     Guid Id,
     decimal OffsetCentimeters,
     decimal Width,
-    decimal Height);
+    decimal Height,
+    bool IsOpening = false);
 
 public sealed record SpaceLayoutItemDto(
     Guid Id,

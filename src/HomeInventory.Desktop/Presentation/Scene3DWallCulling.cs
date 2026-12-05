@@ -10,7 +10,8 @@ public sealed record Scene3DWallBox(
     Guid SpaceId,
     double OutwardX,
     double OutwardZ,
-    bool IsDoor);
+    bool IsDoor,
+    bool IsOpening = false);
 
 /// <summary>
 /// Oculta las paredes que la cámara mira desde afuera, como el corte de paredes
@@ -21,30 +22,28 @@ public sealed record Scene3DWallBox(
 public static class Scene3DWallCulling
 {
     public const double minimum_outward_length = 0.0001;
+    public const double face_depth_tolerance_centimeters = 0.5;
 
     /// <summary>
     /// Devuelve <c>true</c> cuando la cámara está del lado exterior de la pared.
     /// En una habitación rectangular eso oculta las dos paredes cercanas y deja
-    /// las dos lejanas; al orbitar, el corte se actualiza solo. Una pared sin
-    /// normal exterior definida (por ejemplo, una que pasa por el centro) queda
-    /// siempre visible.
+    /// las dos lejanas; al orbitar, el corte se actualiza solo. Si no hay una
+    /// normal exterior, usa la orientación de la pared para recortarla desde un lado.
     /// </summary>
     public static bool ShouldHide(
         Scene3DWallBox wall,
         double camera_x,
         double camera_z)
     {
-        var outward_length_squared =
-            (wall.OutwardX * wall.OutwardX) + (wall.OutwardZ * wall.OutwardZ);
-        if (outward_length_squared
-            < minimum_outward_length * minimum_outward_length)
+        if (wall.IsDoor || wall.IsOpening)
         {
             return false;
         }
 
+        var (normal_x, normal_z) = GetWallNormal(wall);
         var offset_x = camera_x - wall.Box.CenterX;
         var offset_z = camera_z - wall.Box.CenterZ;
-        return ((offset_x * wall.OutwardX) + (offset_z * wall.OutwardZ)) > 0;
+        return ((offset_x * normal_x) + (offset_z * normal_z)) > 0;
     }
 
     /// <summary>
@@ -60,5 +59,57 @@ public static class Scene3DWallCulling
         var offset_x = camera_x - face.CenterX;
         var offset_z = camera_z - face.CenterZ;
         return ((offset_x * face.OutwardX) + (offset_z * face.OutwardZ)) > 0;
+    }
+
+    /// <summary>
+    /// Indica si una puerta o abertura ocupa el plano de una cara de habitación.
+    /// En ese caso se omite la cara de referencia para que el hueco quede visible.
+    /// </summary>
+    public static bool IsFaceCoveredByDoor(Scene3DFace face, Scene3DWallBox wall)
+    {
+        if (!wall.IsDoor && !wall.IsOpening)
+        {
+            return false;
+        }
+
+        var (normal_x, normal_z) = GetWallNormal(wall);
+        var normal_alignment =
+            (face.OutwardX * normal_x) + (face.OutwardZ * normal_z);
+        if (Math.Abs(normal_alignment) < 0.99)
+        {
+            return false;
+        }
+
+        var face_offset =
+            ((wall.Box.CenterX - face.CenterX) * normal_x)
+            + ((wall.Box.CenterZ - face.CenterZ) * normal_z);
+        if (Math.Abs(face_offset)
+            > (wall.Box.Depth / 2) + face_depth_tolerance_centimeters)
+        {
+            return false;
+        }
+
+        var tangent_x = -face.OutwardZ;
+        var tangent_z = face.OutwardX;
+        var tangent_offset =
+            ((wall.Box.CenterX - face.CenterX) * tangent_x)
+            + ((wall.Box.CenterZ - face.CenterZ) * tangent_z);
+        var wall_half_span = wall.Box.Width / 2;
+        return Math.Abs(tangent_offset)
+            <= face.HalfSpan + wall_half_span + face_depth_tolerance_centimeters;
+    }
+
+    private static (double X, double Z) GetWallNormal(Scene3DWallBox wall)
+    {
+        var outward_length_squared =
+            (wall.OutwardX * wall.OutwardX) + (wall.OutwardZ * wall.OutwardZ);
+        if (outward_length_squared
+            >= minimum_outward_length * minimum_outward_length)
+        {
+            return (wall.OutwardX, wall.OutwardZ);
+        }
+
+        var radians = wall.Box.RotationYDegrees * Math.PI / 180;
+        return (Math.Sin(radians), Math.Cos(radians));
     }
 }

@@ -80,6 +80,7 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.Equal("Cocina principal", room.Description);
         Assert.Equal(1, room.SortOrder);
         Assert.Equal(300, room.Width);
+        Assert.Equal(4, await _db_context.SpaceWalls.CountAsync(wall => wall.SpaceId == room.Id));
     }
 
     [Fact]
@@ -100,6 +101,37 @@ public sealed class SpaceUseCasesTests : IDisposable
         Assert.NotNull(stored);
         Assert.Equal(SpaceShapeKind.Polygon, stored.ShapeKind);
         Assert.Equal("0,0;1,0;0.5,1", stored.ShapePoints);
+        var walls = await _db_context.SpaceWalls
+            .Where(wall => wall.SpaceId == stored.Id)
+            .OrderBy(wall => wall.SortOrder)
+            .ToListAsync();
+        Assert.Equal(3, walls.Count);
+        Assert.Equal((decimal)100, walls[0].EndX);
+        Assert.Equal((decimal)100, walls[1].StartX);
+        Assert.All(walls, wall => Assert.Equal(SpaceWallPerimeterBuilder.standard_wall_thickness_centimeters, wall.Thickness));
+    }
+
+    [Fact]
+    public async Task CreateSpace_WithEllipseShape_CreatesPerimeterWalls()
+    {
+        var handler = new CreateSpaceHandler(_db_context, _current_user, _clock);
+        var home_id = (await handler.HandleAsync(new CreateSpaceCommand(SpaceType.Home, "Casa"))).Value;
+
+        var result = await handler.HandleAsync(new CreateSpaceCommand(
+            SpaceType.Room,
+            "Sala ovalada",
+            home_id,
+            Width: 400,
+            Height: 250,
+            Depth: 300,
+            ShapeKind: SpaceShapeKind.Ellipse));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var walls = await _db_context.SpaceWalls
+            .Where(wall => wall.SpaceId == result.Value)
+            .ToListAsync();
+        Assert.True(walls.Count > 4);
+        Assert.All(walls, wall => Assert.Equal(250, wall.Height));
     }
 
     [Fact]

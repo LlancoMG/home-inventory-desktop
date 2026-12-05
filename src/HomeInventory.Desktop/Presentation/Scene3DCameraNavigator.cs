@@ -113,6 +113,10 @@ public static class Scene3DCameraNavigator
             (offset.X * cosine) + (offset.Z * sine),
             offset.Y,
             (-offset.X * sine) + (offset.Z * cosine));
+        if (rotated_offset.LengthSquared > 1e-9)
+        {
+            rotated_offset *= offset.Length / rotated_offset.Length;
+        }
 
         return view with { Position = view.Target + rotated_offset };
     }

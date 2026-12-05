@@ -16,43 +16,58 @@ namespace HomeInventory.Desktop.Views;
 
 /// <summary>
 /// Escena 3D reutilizable: dibuja el piso, los hijos directos y los
-/// descendientes atenuados con HelixToolkit.Wpf, encuadra la cámara, permite
-/// orbitar y vuelve a encuadrar con animación al seleccionar o al abrir un
-/// resultado de búsqueda. Se usa dentro de <see cref="Scene3DWindow"/> y en el
-/// área central de <c>MainWindow</c>.
+/// descendientes con HelixToolkit.Wpf, encuadra la cámara, permite mover cajas
+/// con el mouse y la flecha vertical, y navega con el teclado. El tamaño y la
+/// rotación se editan en el panel lateral. Se usa dentro de
+/// <see cref="Scene3DWindow"/> y en el área central de <c>MainWindow</c>.
 /// </summary>
 public partial class Scene3DView : UserControl
 {
-    private const double click_drag_threshold_pixels = 4;
+    private const double click_drag_threshold_pixels = 8;
 
     private readonly List<Scene3DVisual> _visuals = [];
     private readonly List<WallVisual> _wall_visuals = [];
+    private readonly List<Scene3DWallBox> _opening_markers = [];
     private readonly List<RoomFaceVisual> _room_faces = [];
     private readonly List<ModelVisual3D> _marker_visuals = [];
     private readonly Dictionary<Visual3D, Scene3DBox> _boxes_by_visual = [];
+    private readonly Dictionary<Visual3D, Scene3DBox> _move_handles_by_visual = [];
     private readonly Scene3DCameraMotion _camera_motion = new();
     private readonly Stopwatch _camera_clock = new();
     private readonly DispatcherTimer _camera_timer;
     private Scene3DViewModel? _view_model;
     private ModelVisual3D? _wall_visual;
+    private ModelVisual3D? _move_handle_visual;
+    private Guid? _loaded_viewed_space_id;
+    private Guid? _loaded_highlight_space_id;
     private Point _mouse_down_position;
+    private Point3D _drag_start_intersection;
+    private Point3D _drag_plane_origin;
+    private Vector3D _drag_plane_normal;
+    private Scene3DBox? _drag_start_box;
+    private Scene3DBox? _preview_box;
+    private Scene3DDragMode _drag_mode;
+    private bool _is_transform_dragging;
+    private bool _drag_vertical;
     private bool _pending_highlight_flight;
     private bool _suppress_camera_apply;
+    private bool _is_applying_camera;
 
     public Scene3DView()
     {
         InitializeComponent();
 
-        // La órbita usa el botón izquierdo; un clic sin arrastre sigue
-        // seleccionando gracias al umbral de movimiento.
-        Viewport.RotateGesture = new MouseGesture(MouseAction.LeftClick);
-
-        // El corte de paredes sigue a la cámara real del visor, así también se
-        // actualiza al orbitar con el mouse y durante los vuelos animados.
+        // El mouse queda reservado para editar espacios; la cámara se navega
+        // con WASD/QE y el zoom sigue disponible con la rueda.
+        Viewport.RotateGesture = new MouseGesture(MouseAction.None);
+        Viewport.RotateGesture2 = new MouseGesture(MouseAction.None);
+        Viewport.PanGesture = new MouseGesture(MouseAction.None);
+        Viewport.PanGesture2 = new MouseGesture(MouseAction.None);
         Viewport.CameraChanged += OnViewportCameraChanged;
+        Viewport.MouseMove += OnViewportMouseMove;
 
-        // Helix marca el evento al orbitar; con handledEventsToo el clic final
-        // igual llega para seleccionar una caja.
+        // El clic final llega también cuando el arrastre marcó el evento como
+        // gestionado para editar una caja.
         Viewport.AddHandler(
             MouseLeftButtonUpEvent,
             new MouseButtonEventHandler(OnViewportMouseLeftButtonUp),
@@ -75,6 +90,9 @@ public partial class Scene3DView : UserControl
     /// </summary>
     public event Action<Guid?>? SpaceSelected;
 
+    /// <summary>Guarda la transformación aplicada al espacio desde el editor 3D.</summary>
+    public event Func<Scene3DSpaceTransform, Task<bool>>? SpaceTransformCommitted;
+
     /// <summary>
     /// Carga o reemplaza la escena con el diseño completo del nivel. El
     /// resaltado de búsqueda se ignora si no pertenece a la escena o es el piso.
@@ -86,9 +104,23 @@ public partial class Scene3DView : UserControl
         IReadOnlyDictionary<Guid, int>? item_counts = null,
         Guid? selected_space_id = null)
     {
+        var maintain_proportions = _view_model?.MaintainProportions ?? true;
+        var is_position_locked = _view_model?.IsPositionLocked ?? false;
+        var previous_camera = _view_model is not null
+            && _loaded_viewed_space_id == viewed_space_id
+            && _loaded_highlight_space_id == highlight_space_id
+            && Viewport.Camera is ProjectionCamera current_camera
+                ? new Scene3DCameraView(
+                    current_camera.Position,
+                    current_camera.Position + current_camera.LookDirection,
+                    current_camera.UpDirection)
+                : null;
+        EndTransformDrag();
+        _preview_box = null;
         if (_view_model is not null)
         {
             _view_model.PropertyChanged -= OnViewModelPropertyChanged;
+            _view_model.EditorTransformCommitRequested -= OnEditorTransformCommitRequested;
         }
 
         _view_model = new Scene3DViewModel(
@@ -96,13 +128,27 @@ public partial class Scene3DView : UserControl
             viewed_space_id,
             highlight_space_id,
             item_counts);
+        _view_model.MaintainProportions = maintain_proportions;
+        _view_model.IsPositionLocked = is_position_locked;
         _view_model.Select(selected_space_id);
         DataContext = _view_model;
         _view_model.PropertyChanged += OnViewModelPropertyChanged;
+        _view_model.EditorTransformCommitRequested += OnEditorTransformCommitRequested;
         BuildScene();
 
-        _pending_highlight_flight = _view_model.HasHighlight;
-        FlyToHighlight();
+        _loaded_viewed_space_id = viewed_space_id;
+        _loaded_highlight_space_id = highlight_space_id;
+        if (previous_camera is not null)
+        {
+            _view_model.SetCamera(previous_camera);
+            ApplyCamera();
+        }
+        else
+        {
+            _pending_highlight_flight = _view_model.HasHighlight;
+            FlyToHighlight();
+        }
+
         FocusView();
     }
 
@@ -135,6 +181,7 @@ public partial class Scene3DView : UserControl
         _visuals.Clear();
         _room_faces.Clear();
         _boxes_by_visual.Clear();
+        RemoveVerticalMoveHandle();
 
         if (_view_model is null)
         {
@@ -146,7 +193,11 @@ public partial class Scene3DView : UserControl
             _visuals.Add(item);
             foreach (var face in item.Faces)
             {
-                _room_faces.Add(new RoomFaceVisual(face, face.Model.Material));
+                _room_faces.Add(new RoomFaceVisual(
+                    item.Box.Id,
+                    item.Box.IsRoom,
+                    face,
+                    face.Model.Material));
             }
 
             if (!item.Box.IsFloor)
@@ -163,6 +214,7 @@ public partial class Scene3DView : UserControl
         BuildWalls();
         BuildMarkers();
         ApplyCamera();
+        BuildVerticalMoveHandle();
     }
 
     /// <summary>
@@ -180,6 +232,7 @@ public partial class Scene3DView : UserControl
         }
 
         _wall_visuals.Clear();
+        _opening_markers.Clear();
 
         if (_view_model is null || _view_model.WallDetails.Count == 0)
         {
@@ -189,6 +242,12 @@ public partial class Scene3DView : UserControl
         var group = new Model3DGroup();
         foreach (var wall in _view_model.WallDetails)
         {
+            if (wall.IsOpening)
+            {
+                _opening_markers.Add(wall);
+                continue;
+            }
+
             var visual = new WallVisual(wall);
             _wall_visuals.Add(visual);
             group.Children.Add(visual.Visual.Model);
@@ -233,6 +292,14 @@ public partial class Scene3DView : UserControl
 
     private void OnViewportCameraChanged(object? sender, RoutedEventArgs e)
     {
+        // Al aplicar un encuadre se asignan posición, dirección y vector arriba;
+        // cada asignación dispara este evento con la cámara a medio actualizar.
+        // Se evita recalcular el corte tres veces y se hace una sola vez al final.
+        if (_is_applying_camera)
+        {
+            return;
+        }
+
         UpdateWallVisibility();
         UpdateRoomVisibility();
     }
@@ -261,6 +328,133 @@ public partial class Scene3DView : UserControl
             _marker_visuals.Add(visual);
             Viewport.Children.Add(visual);
         }
+    }
+
+    private void BuildVerticalMoveHandle()
+    {
+        RemoveVerticalMoveHandle();
+        var box = _preview_box ?? _view_model?.SelectedBox;
+        if (box is null || box.IsFloor || box.IsRoom || _view_model?.CanMoveSelected != true)
+        {
+            return;
+        }
+
+        var handle_size = Math.Clamp(
+            Math.Min(box.Width, box.Depth) * 0.08,
+            5,
+            12);
+        var shaft_height = handle_size * 1.8;
+        var head_height = handle_size * 0.7;
+        var top_y = box.CenterY + (box.Height / 2);
+        var material = Scene3DVisualBuilder.CreateMaterial("#4F8CFF", is_selected: true);
+        var shaft_box = new Scene3DBox(
+            Guid.Empty,
+            string.Empty,
+            box.CenterX,
+            top_y + (shaft_height / 2),
+            box.CenterZ,
+            handle_size * 0.18,
+            shaft_height,
+            handle_size * 0.18,
+            0,
+            "#4F8CFF");
+        var group = new Model3DGroup();
+        var shaft = new GeometryModel3D(
+            Scene3DVisualBuilder.CreateBoxMesh(shaft_box),
+            material)
+        {
+            BackMaterial = material
+        };
+        group.Children.Add(shaft);
+
+        var head = CreateArrowHead(
+            box.CenterX,
+            top_y + shaft_height,
+            box.CenterZ,
+            handle_size * 0.8,
+            head_height,
+            material);
+        group.Children.Add(head);
+
+        _move_handle_visual = new ModelVisual3D { Content = group };
+        _move_handles_by_visual[_move_handle_visual] = box;
+        Viewport.Children.Add(_move_handle_visual);
+    }
+
+    private static GeometryModel3D CreateArrowHead(
+        double center_x,
+        double base_y,
+        double center_z,
+        double width,
+        double height,
+        Material material)
+    {
+        var half = width / 2;
+        var base_points = new[]
+        {
+            new Point3D(center_x - half, base_y, center_z - half),
+            new Point3D(center_x + half, base_y, center_z - half),
+            new Point3D(center_x + half, base_y, center_z + half),
+            new Point3D(center_x - half, base_y, center_z + half)
+        };
+        var apex = new Point3D(center_x, base_y + height, center_z);
+        var positions = new Point3DCollection();
+        var normals = new Vector3DCollection();
+        var indices = new Int32Collection();
+        for (var index = 0; index < base_points.Length; index++)
+        {
+            AddTriangle(
+                base_points[index],
+                base_points[(index + 1) % base_points.Length],
+                apex,
+                positions,
+                normals,
+                indices);
+        }
+
+        AddTriangle(base_points[0], base_points[2], base_points[1], positions, normals, indices);
+        AddTriangle(base_points[0], base_points[3], base_points[2], positions, normals, indices);
+        var mesh = new MeshGeometry3D
+        {
+            Positions = positions,
+            Normals = normals,
+            TriangleIndices = indices
+        };
+        mesh.Freeze();
+        return new GeometryModel3D(mesh, material) { BackMaterial = material };
+    }
+
+    private static void AddTriangle(
+        Point3D first,
+        Point3D second,
+        Point3D third,
+        Point3DCollection positions,
+        Vector3DCollection normals,
+        Int32Collection indices)
+    {
+        var normal = Vector3D.CrossProduct(second - first, third - first);
+        normal.Normalize();
+        var index = positions.Count;
+        positions.Add(first);
+        positions.Add(second);
+        positions.Add(third);
+        normals.Add(normal);
+        normals.Add(normal);
+        normals.Add(normal);
+        indices.Add(index);
+        indices.Add(index + 1);
+        indices.Add(index + 2);
+    }
+
+    private void RemoveVerticalMoveHandle()
+    {
+        if (_move_handle_visual is not null)
+        {
+            Viewport.Children.Remove(_move_handle_visual);
+            _move_handle_visual = null;
+        }
+
+        _move_handles_by_visual.Clear();
     }
 
     private void OnViewLoaded(object sender, RoutedEventArgs e)
@@ -325,8 +519,8 @@ public partial class Scene3DView : UserControl
             camera = new PerspectiveCamera
             {
                 FieldOfView = Scene3DCameraPlanner.default_field_of_view_degrees,
-                NearPlaneDistance = 1,
-                FarPlaneDistance = 1_000_000
+                NearPlaneDistance = Scene3DCameraPlanner.near_plane_centimeters,
+                FarPlaneDistance = Scene3DCameraPlanner.far_plane_centimeters
             };
             Viewport.Camera = camera;
         }
@@ -336,12 +530,25 @@ public partial class Scene3DView : UserControl
             return;
         }
 
+        // Se reaplican en cada encuadre por si Helix creó su propia cámara.
+        camera.NearPlaneDistance = Scene3DCameraPlanner.near_plane_centimeters;
+        camera.FarPlaneDistance = Scene3DCameraPlanner.far_plane_centimeters;
+
         var view = _view_model.Camera;
-        camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
-        camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, null);
-        camera.Position = view.Position;
-        camera.LookDirection = view.Target - view.Position;
-        camera.UpDirection = view.UpDirection;
+        _is_applying_camera = true;
+        try
+        {
+            camera.BeginAnimation(PerspectiveCamera.PositionProperty, null);
+            camera.BeginAnimation(PerspectiveCamera.LookDirectionProperty, null);
+            camera.Position = view.Position;
+            camera.LookDirection = view.Target - view.Position;
+            camera.UpDirection = view.UpDirection;
+        }
+        finally
+        {
+            _is_applying_camera = false;
+        }
+
         UpdateWallVisibility();
         UpdateRoomVisibility();
     }
@@ -417,6 +624,154 @@ public partial class Scene3DView : UserControl
     {
         _mouse_down_position = e.GetPosition(Viewport);
         Focus();
+
+        if (_view_model is null)
+        {
+            return;
+        }
+
+        var visual = Viewport3DHelper.FindNearestVisual(Viewport.Viewport, _mouse_down_position);
+        var previous_id = _view_model.SelectedId;
+        if (visual is not null && _move_handles_by_visual.TryGetValue(visual, out var move_handle_box))
+        {
+            _view_model.Select(move_handle_box.Id);
+            if (previous_id != move_handle_box.Id)
+            {
+                SpaceSelected?.Invoke(move_handle_box.Id);
+            }
+
+            BeginTransformDrag(Scene3DDragMode.MoveVertically, move_handle_box);
+            e.Handled = true;
+            return;
+        }
+
+        var box = visual is not null && _boxes_by_visual.TryGetValue(visual, out var hit_box)
+            ? hit_box
+            : null;
+        _view_model.Select(box?.Id);
+        if (previous_id != box?.Id)
+        {
+            SpaceSelected?.Invoke(box?.Id);
+        }
+
+        if (box is not null && !box.IsRoom && _view_model.CanMoveSelected)
+        {
+            _drag_vertical = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+            BeginTransformDrag(Scene3DDragMode.Move, box);
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnViewportMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_drag_mode == Scene3DDragMode.None
+            || e.LeftButton != MouseButtonState.Pressed
+            || _drag_start_box is null)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(Viewport);
+        if (!_is_transform_dragging
+            && Math.Abs(position.X - _mouse_down_position.X) <= click_drag_threshold_pixels
+            && Math.Abs(position.Y - _mouse_down_position.Y) <= click_drag_threshold_pixels)
+        {
+            return;
+        }
+
+        _is_transform_dragging = true;
+        Viewport.CaptureMouse();
+        var box = _drag_start_box;
+        Scene3DBox transformed_box;
+        if (_drag_mode == Scene3DDragMode.MoveVertically
+            || (_drag_mode == Scene3DDragMode.Move && _drag_vertical))
+        {
+            var camera = Viewport.Camera as PerspectiveCamera;
+            if (camera is null || Viewport.ActualHeight <= 0)
+            {
+                return;
+            }
+
+            var distance = (camera.Position - new Point3D(box.CenterX, box.CenterY, box.CenterZ)).Length;
+            var world_per_pixel = 2 * distance
+                * Math.Tan(camera.FieldOfView * Math.PI / 360)
+                / Viewport.ActualHeight;
+            var delta_y = -((position.Y - _mouse_down_position.Y) * world_per_pixel);
+            transformed_box = Scene3DPlacementCalculator.ResolveMove(
+                box,
+                Scene3DTransformCalculator.Move(box, 0, delta_y, 0),
+                [],
+                floor_elevation_centimeters: 0,
+                snap_to_floor: false);
+        }
+        else if (TryGetPointerOnDragPlane(position, out var pointer))
+        {
+            var delta = pointer - _drag_start_intersection;
+            transformed_box = Scene3DPlacementCalculator.ResolveMove(
+                box,
+                Scene3DTransformCalculator.Move(box, delta.X, 0, delta.Z),
+                _view_model?.WallDetails ?? [],
+                floor_elevation_centimeters: 0);
+        }
+        else
+        {
+            return;
+        }
+
+        _preview_box = transformed_box;
+        ReplaceSpaceVisual(transformed_box);
+        BuildVerticalMoveHandle();
+        e.Handled = true;
+    }
+
+    private void BeginTransformDrag(
+        Scene3DDragMode drag_mode,
+        Scene3DBox box)
+    {
+        if (Viewport.Camera is not ProjectionCamera camera)
+        {
+            return;
+        }
+
+        _drag_mode = drag_mode;
+        _drag_start_box = box;
+        _preview_box = box;
+        _is_transform_dragging = false;
+        if (drag_mode == Scene3DDragMode.MoveVertically
+            || (_drag_vertical && drag_mode == Scene3DDragMode.Move))
+        {
+            return;
+        }
+
+        _drag_plane_origin = new Point3D(box.CenterX, box.CenterY, box.CenterZ);
+        _drag_plane_normal = new Vector3D(0, 1, 0);
+
+        if (!TryGetPointerOnDragPlane(_mouse_down_position, out _drag_start_intersection))
+        {
+            _drag_plane_normal = camera.LookDirection;
+            if (!TryGetPointerOnDragPlane(_mouse_down_position, out _drag_start_intersection))
+            {
+                _drag_mode = Scene3DDragMode.None;
+                return;
+            }
+        }
+
+    }
+
+    private bool TryGetPointerOnDragPlane(Point position, out Point3D intersection)
+    {
+        Viewport3DHelper.Point2DtoPoint3D(
+            Viewport.Viewport,
+            position,
+            out var near_point,
+            out var far_point);
+        return Scene3DTransformCalculator.TryIntersectRayPlane(
+            near_point,
+            far_point - near_point,
+            _drag_plane_origin,
+            _drag_plane_normal,
+            out intersection);
     }
 
     private void OnViewportPreviewKeyDown(object sender, KeyEventArgs e)
@@ -495,8 +850,7 @@ public partial class Scene3DView : UserControl
             return;
         }
 
-        // La órbita del mouse mueve la cámara real sin pasar por el modelo;
-        // se copia antes de aplicar el paso para no perder ese encuadre.
+        // Se copia el encuadre real antes de aplicar el paso para no perderlo.
         SyncCameraFromViewport();
 
         _suppress_camera_apply = true;
@@ -518,8 +872,8 @@ public partial class Scene3DView : UserControl
     }
 
     /// <summary>
-    /// Desplaza la cámara con el teclado. Antes sincroniza la posición que
-    /// dejó la órbita del mouse; Mayús multiplica el paso.
+    /// Desplaza la cámara con el teclado. Antes sincroniza el zoom real del
+    /// visor; Mayús multiplica el paso.
     /// </summary>
     public void MoveCamera(Scene3DMoveDirection direction, bool fast = false)
     {
@@ -584,7 +938,7 @@ public partial class Scene3DView : UserControl
         }
     }
 
-    /// <summary>Copia la cámara real del visor al modelo tras una órbita.</summary>
+    /// <summary>Copia la cámara real del visor al modelo.</summary>
     private void SyncCameraFromViewport()
     {
         if (_view_model is null
@@ -606,9 +960,39 @@ public partial class Scene3DView : UserControl
             camera.UpDirection));
     }
 
-    private void OnViewportMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private async void OnViewportMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         var position = e.GetPosition(Viewport);
+        if (_drag_mode != Scene3DDragMode.None)
+        {
+            var original_box = _drag_start_box;
+            var transformed_box = _preview_box;
+            var should_commit = _is_transform_dragging;
+            EndTransformDrag();
+            if (original_box is null || transformed_box is null || !should_commit)
+            {
+                _preview_box = null;
+                BuildVerticalMoveHandle();
+                if (original_box is not null && e.ClickCount > 1)
+                {
+                    FlyToBox(original_box);
+                }
+
+                return;
+            }
+
+            var transform = ToSpaceTransform(transformed_box);
+            if (SpaceTransformCommitted is null
+                || !await SpaceTransformCommitted.Invoke(transform))
+            {
+                _preview_box = null;
+                ReplaceSpaceVisual(original_box);
+                BuildVerticalMoveHandle();
+            }
+
+            return;
+        }
+
         if (Math.Abs(position.X - _mouse_down_position.X) > click_drag_threshold_pixels
             || Math.Abs(position.Y - _mouse_down_position.Y) > click_drag_threshold_pixels)
         {
@@ -629,6 +1013,30 @@ public partial class Scene3DView : UserControl
         }
     }
 
+    private void EndTransformDrag()
+    {
+        if (Viewport.IsMouseCaptured)
+        {
+            Viewport.ReleaseMouseCapture();
+        }
+
+        _drag_mode = Scene3DDragMode.None;
+        _drag_start_box = null;
+        _is_transform_dragging = false;
+        _drag_vertical = false;
+    }
+
+    private static Scene3DSpaceTransform ToSpaceTransform(Scene3DBox box) =>
+        new(
+            box.Id,
+            (decimal)(box.CenterX - (box.Width / 2)),
+            (decimal)(box.CenterY - (box.Height / 2)),
+            (decimal)(box.CenterZ - (box.Depth / 2)),
+            (decimal)box.Width,
+            (decimal)box.Height,
+            (decimal)box.Depth,
+            (decimal)box.RotationYDegrees);
+
     private Scene3DBox? FindBox(Point position)
     {
         var visual = Viewport3DHelper.FindNearestVisual(Viewport.Viewport, position);
@@ -639,9 +1047,32 @@ public partial class Scene3DView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Scene3DViewModel.SelectedId) or nameof(Scene3DViewModel.SelectedBox))
+        if (e.PropertyName == nameof(Scene3DViewModel.SelectedId))
         {
             UpdateMaterials();
+            BuildVerticalMoveHandle();
+            return;
+        }
+
+        if (e.PropertyName == nameof(Scene3DViewModel.SelectedBox))
+        {
+            if (_preview_box is null
+                && _view_model?.SelectedBox is { } box
+                && _visuals.FirstOrDefault(item => item.Box.Id == box.Id)?.Box != box)
+            {
+                ReplaceSpaceVisual(box);
+            }
+            else
+            {
+                UpdateMaterials();
+                BuildVerticalMoveHandle();
+            }
+            return;
+        }
+
+        if (e.PropertyName == nameof(Scene3DViewModel.CanMoveSelected))
+        {
+            BuildVerticalMoveHandle();
             return;
         }
 
@@ -669,7 +1100,7 @@ public partial class Scene3DView : UserControl
         foreach (var item in _visuals)
         {
             var material = Scene3DVisualBuilder.CreateMaterial(
-                item.Box.Color,
+                item.Box.IsFloor ? Scene3DSceneBuilder.floor_color : item.Box.Color,
                 item.Box.Id == _view_model.SelectedId,
                 item.Box.Opacity,
                 item.Box.Id == _view_model.HighlightedId);
@@ -691,10 +1122,76 @@ public partial class Scene3DView : UserControl
         UpdateRoomVisibility();
     }
 
+    private void ReplaceSpaceVisual(Scene3DBox box)
+    {
+        var index = _visuals.FindIndex(item => item.Box.Id == box.Id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var previous = _visuals[index];
+        Viewport.Children.Remove(previous.Visual);
+        _boxes_by_visual.Remove(previous.Visual);
+        _room_faces.RemoveAll(face => face.SpaceId == box.Id);
+
+        var updated = Scene3DVisualBuilder.BuildVisual(box);
+        _visuals[index] = updated;
+        Viewport.Children.Insert(index, updated.Visual);
+        if (!box.IsFloor)
+        {
+            _boxes_by_visual[updated.Visual] = box;
+        }
+
+        foreach (var face in updated.Faces)
+        {
+            _room_faces.Add(new RoomFaceVisual(
+                box.Id,
+                box.IsRoom,
+                face,
+                face.Model.Material));
+        }
+
+        UpdateMaterials();
+        BuildVerticalMoveHandle();
+    }
+
+    public async Task<bool> CommitSelectedEditorTransformAsync()
+    {
+        var view_model = _view_model;
+        if (view_model?.HasPendingEditorTransform != true
+            || view_model.SelectedBox is not { } box)
+        {
+            return true;
+        }
+
+        if (SpaceTransformCommitted is null
+            || !await SpaceTransformCommitted.Invoke(ToSpaceTransform(box)))
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(_view_model, view_model))
+        {
+            view_model.MarkEditorTransformCommitted();
+        }
+
+        return true;
+    }
+
+    public void RevertSelectedEditorTransform() => _view_model?.RevertEditorTransform();
+
+    private async void OnEditorTransformCommitRequested(object? sender, EventArgs e)
+    {
+        if (!await CommitSelectedEditorTransformAsync())
+        {
+            _view_model?.RevertEditorTransform();
+        }
+    }
+
     /// <summary>
-    /// Oculta las paredes laterales de las habitaciones que la cámara mira desde
-    /// afuera. El piso y las paredes del fondo quedan visibles, así se ve el
-    /// interior aunque la habitación sea una caja.
+    /// Oculta las caras laterales de los contenedores que la cámara mira desde
+    /// afuera, para que su contenido quede visible sin transparencias.
     /// </summary>
     private void UpdateRoomVisibility()
     {
@@ -706,11 +1203,23 @@ public partial class Scene3DView : UserControl
         var camera = Viewport.Camera as ProjectionCamera;
         foreach (var face in _room_faces)
         {
-            var hide = camera is not null
-                && Scene3DWallCulling.ShouldHideFace(
-                    face.Face,
-                    camera.Position.X,
-                    camera.Position.Z);
+            if (!face.IsRoom)
+            {
+                continue;
+            }
+
+            var covered_by_door = _wall_visuals.Any(wall =>
+                wall.Wall.SpaceId == face.SpaceId
+                && Scene3DWallCulling.IsFaceCoveredByDoor(face.Face, wall.Wall))
+                || _opening_markers.Any(opening =>
+                    opening.SpaceId == face.SpaceId
+                    && Scene3DWallCulling.IsFaceCoveredByDoor(face.Face, opening));
+            var hide = covered_by_door
+                || (camera is not null
+                    && Scene3DWallCulling.ShouldHideFace(
+                        face.Face,
+                        camera.Position.X,
+                        camera.Position.Z));
             if (face.IsHidden == hide)
             {
                 continue;
@@ -728,16 +1237,26 @@ public partial class Scene3DView : UserControl
     private void OnResetView(object sender, RoutedEventArgs e) => ResetView();
 
     /// <summary>
-    /// Cara lateral de una habitación con su material original. Al ocultarla se
+    /// Cara lateral de un contenedor con su material original. Al ocultarla se
     /// quitan los materiales y al mostrarla se restauran.
     /// </summary>
     private sealed class RoomFaceVisual
     {
-        public RoomFaceVisual(Scene3DFace face, Material? visible_material)
+        public RoomFaceVisual(
+            Guid space_id,
+            bool is_room,
+            Scene3DFace face,
+            Material? visible_material)
         {
+            SpaceId = space_id;
+            IsRoom = is_room;
             Face = face;
             VisibleMaterial = visible_material;
         }
+
+        public Guid SpaceId { get; }
+
+        public bool IsRoom { get; }
 
         public Scene3DFace Face { get; }
 
@@ -766,5 +1285,12 @@ public partial class Scene3DView : UserControl
         public Material? VisibleMaterial { get; }
 
         public bool IsHidden { get; set; }
+    }
+
+    private enum Scene3DDragMode
+    {
+        None,
+        Move,
+        MoveVertically
     }
 }

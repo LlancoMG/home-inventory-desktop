@@ -6,8 +6,8 @@ Las reglas detalladas están en `docs/14-reglas-agentes.md`. Si hay conflicto, p
 ## Proyecto
 
 App de inventario doméstico: espacios jerárquicos (casa → habitación → mueble → estante → caja), artículos con lotes,
-vencimientos, stock mínimo, préstamos y notificaciones dentro de la app. Plano 2D editable y vista 3D.
-Cliente de escritorio (Windows, WPF) y cliente móvil (Android, MAUI) que se conecta a la PC. Datos locales en SQLite cifrada.
+vencimientos, stock mínimo, préstamos y notificaciones dentro de la app. Plano principal 2D y editor 3D.
+Cliente de escritorio (Windows, WPF) con API local y datos en SQLite cifrada.
 
 - Índice de documentación: `docs/00-indice.md`
 - Plan y tareas: `docs/13-planificacion.md` (cada tarea tiene un ID, por ejemplo `T-2.04`)
@@ -18,9 +18,9 @@ Cliente de escritorio (Windows, WPF) y cliente móvil (Android, MAUI) que se con
 | Repositorio | Contenido |
 |---|---|
 | `home-inventory-desktop` | Domain, Application, Infrastructure, Api, Desktop (WPF), tests, docs |
-| `home-inventory-mobile` | App Android (MAUI), tests, `contract/openapi.json` (copia del contrato de la API) |
+| `home-inventory-mobile` | Repositorio previsto para MAUI Android |
 
-El móvil NO referencia código del escritorio: solo consume la API HTTP según el contrato OpenAPI.
+El móvil no debe referenciar código del escritorio; su integración es por HTTP y OpenAPI. **Estado verificado 2026-12-04:** el checkout móvil disponible solo versiona `.gitignore`, `AGENTS.md` y `README.md`; no hay solución, fuentes, pruebas ni contrato OpenAPI. La documentación móvil conserva informes históricos que no se pueden validar desde ese checkout. Comprueba siempre los archivos presentes antes de asumir que el cliente es compilable.
 
 ## Stack (todo gratuito, no agregar nada de pago)
 
@@ -29,13 +29,15 @@ ASP.NET Core Minimal APIs · Serilog · FluentValidation · SkiaSharp · HelixTo
 xUnit + Shouldly + NSubstitute + Coverlet.
 Evitar: MediatR, AutoMapper, FluentAssertions 8+, cualquier librería con licencia comercial.
 
-## Comandos
+## Comandos (desde la raíz de `home-inventory-desktop`)
 
 ```
-dotnet build -warnaserror
-dotnet test --collect:"XPlat Code Coverage"
-dotnet format --verify-no-changes
+dotnet build HomeInventory.sln -warnaserror
+dotnet test HomeInventory.sln
+dotnet format HomeInventory.sln --verify-no-changes
 ```
+
+Última validación registrada: .NET SDK 10.0.402; 1.200 pruebas Desktop correctas (558 Domain, 73 API, 569 Desktop). Esa ejecución no recopiló cobertura.
 
 ## Reglas esenciales
 
@@ -49,7 +51,7 @@ dotnet format --verify-no-changes
 8. Respeta las capas: Domain no depende de nada; Application depende de Domain; Infrastructure implementa puertos de Application; Api y Desktop usan Application.
 9. Toda la documentación y los comentarios van en español. Los identificadores van en inglés.
 10. Ante la duda, pregunta antes de implementar.
-11. Sí puedes **instalar o actualizar el APK** en el teléfono del usuario (permiso expreso del 2026-11-15): cuando haya una versión nueva disponible, compílala e instálala con `adb install -r` y verifica que quedó instalada. No hagas el resto de las pruebas manuales en el dispositivo (usar la app, tomar capturas o manejar la pantalla): valida con pruebas automatizadas, build y análisis estático, y pídele al usuario la comprobación visual.
+11. La autorización previa para instalar APK solo aplica si el proyecto y un APK nuevo están disponibles. No reconstruyas el cliente desde artefactos ignorados o binarios locales; no hagas pruebas manuales en el dispositivo (usar la app, tomar capturas o manejar la pantalla). Valida con pruebas automatizadas, build y análisis estático, y pide al usuario la comprobación visual.
 
 ## Nomenclatura
 

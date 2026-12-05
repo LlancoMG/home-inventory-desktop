@@ -20,6 +20,7 @@ public sealed class PlanSpaceViewModel : ObservableObject
     private double _origin_x = PlanLayoutCalculator.margin;
     private double _origin_y = PlanLayoutCalculator.margin;
     private Geometry _shape_geometry = Geometry.Empty;
+    private Geometry _boundary_geometry = Geometry.Empty;
     private readonly IReadOnlyList<SpaceWallDto> _walls;
     private bool _show_details = true;
     private bool _is_selected;
@@ -69,6 +70,14 @@ public sealed class PlanSpaceViewModel : ObservableObject
     public SpaceType Type { get; }
 
     public string Color { get; }
+
+    public string BoundaryColor => "#FFFFFF";
+
+    public Geometry BoundaryGeometry
+    {
+        get => _boundary_geometry;
+        private set => SetProperty(ref _boundary_geometry, value);
+    }
 
     /// <summary>Figura con la que se dibuja el espacio.</summary>
     public SpaceShapeKind ShapeKind { get; }
@@ -316,6 +325,12 @@ public sealed class PlanSpaceViewModel : ObservableObject
         private set => SetProperty(ref _shape_geometry, value);
     }
 
+    public void ApplyBoundaryGeometry(Geometry geometry)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+        BoundaryGeometry = geometry;
+    }
+
     public void ApplyScale(double scale) =>
         ApplyScale(scale, PlanLayoutCalculator.margin, PlanLayoutCalculator.margin);
 
@@ -441,11 +456,13 @@ public sealed class PlanSpaceViewModel : ObservableObject
         Top = rectangle.Top;
         Width = rectangle.Width;
         Height = rectangle.Height;
-        ShapeGeometry = PlanShapeGeometryBuilder.Build(
+        var shape_geometry = PlanShapeGeometryBuilder.Build(
             ShapeKind,
             ShapePoints,
             rectangle.Width,
             rectangle.Height);
+        BoundaryGeometry = shape_geometry;
+        ShapeGeometry = shape_geometry;
         RebuildOpenings();
         var grid = PlanGridBuilder.BuildLocal(
             Math.Max(1, rectangle.Width),
@@ -475,7 +492,12 @@ public sealed class PlanSpaceViewModel : ObservableObject
             return;
         }
 
-        var geometry = PlanOpeningsBuilder.Build(_walls, _scale, origin_x: 0, origin_y: 0);
+        var geometry = PlanOpeningsBuilder.Build(
+            _walls,
+            _scale,
+            origin_x: 0,
+            origin_y: 0,
+            wall_color: Color);
         foreach (var wall in geometry.Walls)
         {
             WallLines.Add(wall);

@@ -19,6 +19,7 @@ public static class PlanViewportCalculator
     public const double maximum_zoom = 3.0;
     public const double pan_step_pixels = 80;
     public const double fast_pan_step_pixels = 220;
+    public const double space_drag_threshold_pixels = 8;
 
     /// <summary>Margen relativo que deja el ajuste para no pegar el contenido al borde.</summary>
     public const double fit_margin_factor = 1.06;
@@ -37,6 +38,10 @@ public static class PlanViewportCalculator
             _ => (0, 0),
         };
     }
+
+    public static bool ShouldStartSpaceDrag(double delta_x, double delta_y) =>
+        Math.Abs(delta_x) >= space_drag_threshold_pixels
+        || Math.Abs(delta_y) >= space_drag_threshold_pixels;
 
     /// <summary>
     /// Zoom que muestra todo el contenido sin recortarlo. Nunca acerca por

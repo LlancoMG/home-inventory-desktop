@@ -18,43 +18,71 @@ public sealed class Scene3DWallPlannerTests
     }
 
     [Fact]
-    public void Build_WithAWallAndADoor_CreatesTheSegmentsTheLintelAndTheLeaf()
+    public void Build_WithABoundaryWallAndADoor_DrawsOnlyTheDoorLeaf()
     {
         var viewed = CreateLayoutItem(width: 400, depth: 300, height: 250);
         var wall = CreateWall(0, 0, 400, 0, thickness: 10, height: 250, doors: [CreateDoor(100, 90, 200)]);
 
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
+        // La cara de la habitación ya hace de pared; el tramo gris generado y
+        // el dintel no deben dibujarse junto a la puerta.
+        var leaf = Assert.Single(boxes);
+        Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
+        Assert.Equal(145, leaf.CenterX, precision: 6);
+        Assert.Equal(100, leaf.CenterY, precision: 6);
+        Assert.Equal(
+            90 + (Scene3DWallPlanner.surface_overlap_centimeters * 2),
+            leaf.Width,
+            precision: 6);
+        Assert.Equal(
+            200 + (Scene3DWallPlanner.surface_overlap_centimeters * 2),
+            leaf.Height,
+            precision: 6);
+        Assert.Equal(14, leaf.Depth, precision: 6);
+    }
+
+    [Fact]
+    public void Build_WithAnInteriorWallAndADoor_CreatesTheSegmentsTheLintelAndTheLeaf()
+    {
+        var viewed = CreateLayoutItem(width: 400, depth: 300, height: 250);
+        var wall = CreateWall(0, 150, 400, 150, thickness: 10, height: 250, doors: [CreateDoor(100, 90, 200)]);
+
+        var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
+
         Assert.Equal(4, boxes.Count);
         Assert.Equal(50, boxes[0].CenterX, precision: 6);
-        Assert.Equal(0, boxes[0].CenterZ, precision: 6);
+        Assert.Equal(150, boxes[0].CenterZ, precision: 6);
         Assert.Equal(100, boxes[0].Width, precision: 6);
-        Assert.Equal(250, boxes[0].Height, precision: 6);
+        Assert.Equal(
+            250 + Scene3DWallPlanner.surface_overlap_centimeters,
+            boxes[0].Height,
+            precision: 6);
         Assert.Equal(10, boxes[0].Depth, precision: 6);
         Assert.Equal(295, boxes[1].CenterX, precision: 6);
         Assert.Equal(210, boxes[1].Width, precision: 6);
 
         var lintel = boxes[2];
         Assert.Equal(145, lintel.CenterX, precision: 6);
-        Assert.Equal(225, lintel.CenterY, precision: 6);
-        Assert.Equal(50, lintel.Height, precision: 6);
+        Assert.Equal(224.75, lintel.CenterY, precision: 6);
+        Assert.Equal(50.5, lintel.Height, precision: 6);
         Assert.Equal(Scene3DWallPlanner.wall_color, lintel.Color);
 
         // La hoja de la puerta sobresale de la pared y se distingue por su color.
         var leaf = boxes[3];
         Assert.Equal(145, leaf.CenterX, precision: 6);
         Assert.Equal(100, leaf.CenterY, precision: 6);
-        Assert.Equal(90, leaf.Width, precision: 6);
-        Assert.Equal(200, leaf.Height, precision: 6);
+        Assert.Equal(91, leaf.Width, precision: 6);
+        Assert.Equal(201, leaf.Height, precision: 6);
         Assert.Equal(14, leaf.Depth, precision: 6);
         Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
     }
 
     [Fact]
-    public void Build_WithAFullHeightDoor_DrawsTheLeafWithoutALintel()
+    public void Build_WithAFullHeightDoorOnAnInteriorWall_DrawsTheLeafWithoutALintel()
     {
         var viewed = CreateLayoutItem(width: 400, depth: 300, height: 250);
-        var wall = CreateWall(0, 0, 400, 0, height: 250, doors: [CreateDoor(100, 90, 250)]);
+        var wall = CreateWall(0, 150, 400, 150, height: 250, doors: [CreateDoor(100, 90, 250)]);
 
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
@@ -70,11 +98,8 @@ public sealed class Scene3DWallPlannerTests
 
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
-        Assert.All(boxes, box => Assert.Equal(90, box.RotationYDegrees, precision: 6));
-        Assert.Equal(50, boxes[0].CenterX, precision: 6);
-        Assert.Equal(300, boxes[0].CenterZ, precision: 6);
-
-        var leaf = boxes[^1];
+        var leaf = Assert.Single(boxes);
+        Assert.Equal(90, leaf.RotationYDegrees, precision: 6);
         Assert.Equal(50, leaf.CenterX, precision: 6);
         Assert.Equal(205, leaf.CenterZ, precision: 6);
         Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
@@ -89,8 +114,16 @@ public sealed class Scene3DWallPlannerTests
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
         var box = Assert.Single(boxes);
-        Assert.Equal(Scene3DWallPlanner.minimum_wall_height_centimeters, box.Height, precision: 6);
-        Assert.Equal(Scene3DWallPlanner.minimum_wall_height_centimeters / 2, box.CenterY, precision: 6);
+        Assert.Equal(
+            Scene3DWallPlanner.minimum_wall_height_centimeters
+                + Scene3DWallPlanner.surface_overlap_centimeters,
+            box.Height,
+            precision: 6);
+        Assert.Equal(
+            (Scene3DWallPlanner.minimum_wall_height_centimeters
+                - Scene3DWallPlanner.surface_overlap_centimeters) / 2,
+            box.CenterY,
+            precision: 6);
         Assert.Equal(0.5, box.Depth, precision: 6);
     }
 
@@ -115,12 +148,20 @@ public sealed class Scene3DWallPlannerTests
 
         var boxes = Scene3DWallPlanner.BuildForScene([viewed, child], viewed.Id);
 
-        Assert.Equal(4, boxes.Count);
-        var leaf = Assert.Single(boxes, box => box.Color == Scene3DWallPlanner.door_color);
+        // La pared del borde con puerta se reduce a la hoja; el único tramo
+        // dibujado es la puerta, desplazada a las coordenadas de la escena.
+        var leaf = Assert.Single(boxes);
+        Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
         Assert.Equal(600, leaf.CenterX, precision: 6);
         Assert.Equal(0, leaf.CenterZ, precision: 6);
-        Assert.Equal(80, leaf.Width, precision: 6);
-        Assert.Equal(210, leaf.Height, precision: 6);
+        Assert.Equal(
+            80 + (Scene3DWallPlanner.surface_overlap_centimeters * 2),
+            leaf.Width,
+            precision: 6);
+        Assert.Equal(
+            210 + (Scene3DWallPlanner.surface_overlap_centimeters * 2),
+            leaf.Height,
+            precision: 6);
     }
 
     [Fact]

@@ -24,6 +24,7 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 - `MasterKeyManager` genera 32 bytes aleatorios, los protege con DPAPI en el ámbito del usuario actual y permite exportar/importar una clave de recuperación Base64. La clave protegida se guarda en `master.key.dpapi`; nunca se registra ni se incluye en el repositorio.
 - **Cuentas:** PBKDF2-HMAC-SHA256 con sal aleatoria y formato versionado, política de contraseña mínima (8 caracteres, letra y número) y bloqueo temporal de 15 minutos tras 5 intentos fallidos. La API reutiliza `LoginHandler`; no se agregó ASP.NET Core Identity.
 - **Sesiones:** JWT de acceso de 15 minutos firmado con HMAC-SHA256 y token de refresco de 30 días. El servidor guarda solo el hash SHA-256 del refresco, lo rota en cada uso, rechaza la reutilización y lo revoca en el logout. El móvil guarda los tokens en `SecureStorage`.
+- La implementación y configuración Android de `SecureStorage` se describen en el historial móvil, pero no se pueden verificar en el checkout actual porque no contiene el proyecto ni su código fuente.
 - **Clave de firma JWT:** en el escritorio `JwtSigningKeyProvider` genera 64 bytes aleatorios una vez por instalación y los protege con DPAPI en el ámbito del usuario actual. El archivo `jwt-signing.key.dpapi` se guarda junto a la base; si se copia a otra cuenta de Windows no se puede descifrar y se genera una clave nueva.
 - **Limitación de tasa:** los endpoints `/auth` permiten 10 solicitudes por minuto y por IP; el exceso devuelve 429 como `ProblemDetails`.
 - **Aislamiento por hogar:** filtro global de EF Core, comprobación en cada caso de uso y validación del claim `household_id` contra el contexto de datos en la API (403 si no coincide).
@@ -41,7 +42,7 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Roles | Administrador, Editor y Solo lectura, aplicados en cada endpoint y caso de uso |
 | Auditoría completa | Quién cambió qué y cuándo, con visor |
 | Limitación de tasa y cabeceras de seguridad | En toda la API |
-| Análisis de dependencias | `dotnet list package --vulnerable` y Dependabot en CI |
+| Análisis de dependencias | `dotnet list package --vulnerable` en CI; Dependabot pendiente en T-11.05 |
 | Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
 

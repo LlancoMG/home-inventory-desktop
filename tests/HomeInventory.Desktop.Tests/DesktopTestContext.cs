@@ -215,7 +215,7 @@ public sealed class DesktopTestContext : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Database.ClearPool();
 
         for (var attempt = 0; attempt < 5; attempt++)
         {

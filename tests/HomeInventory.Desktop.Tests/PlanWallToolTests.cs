@@ -43,7 +43,8 @@ public sealed class PlanWallToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        var wall = Assert.Single(saved.Value!);
+        Assert.Equal(5, saved.Value!.Count);
+        var wall = Assert.Single(saved.Value!, item => item.StartX == 50 && item.StartZ == 50);
         Assert.Equal(50m, wall.StartX);
         Assert.Equal(50m, wall.StartZ);
         Assert.Equal(250m, wall.EndX);
@@ -60,13 +61,13 @@ public sealed class PlanWallToolTests
 
         var undone = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(undone.IsSuccess);
-        Assert.Empty(undone.Value!);
+        Assert.Equal(4, undone.Value!.Count);
 
         await view_model.RedoPlanCommand.ExecuteAsync();
 
         var redone = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(redone.IsSuccess);
-        Assert.Single(redone.Value!);
+        Assert.Equal(5, redone.Value!.Count);
     }
 
     [Fact]
@@ -184,7 +185,7 @@ public sealed class PlanWallToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        Assert.Empty(saved.Value!);
+        Assert.Equal(4, saved.Value!.Count);
         Assert.True(view_model.HasWallStart);
         Assert.False(view_model.IsWallPreviewValid);
         Assert.Contains("al menos 10 cm", view_model.StatusMessage);
@@ -221,7 +222,8 @@ public sealed class PlanWallToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        var wall = Assert.Single(saved.Value!);
+        Assert.Equal(shape_kind == SpaceShapeKind.Ellipse ? 52 : 7, saved.Value!.Count);
+        var wall = Assert.Single(saved.Value!, item => item.StartX == 100 && item.StartZ == 100);
         Assert.Equal(100m, wall.StartX);
         Assert.Equal(100m, wall.StartZ);
         Assert.Equal(300m, wall.EndX);
@@ -245,7 +247,7 @@ public sealed class PlanWallToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        Assert.Empty(saved.Value!);
+        Assert.Equal(4, saved.Value!.Count);
         Assert.Equal(PlanToolKind.Select, view_model.ActivePlanTool);
         Assert.False(view_model.HasWallStart);
     }
@@ -275,7 +277,7 @@ public sealed class PlanWallToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        Assert.Equal(2, saved.Value!.Count);
+        Assert.Equal(6, saved.Value!.Count);
         Assert.Contains(
             saved.Value!,
             wall => wall.StartX == 250
@@ -305,12 +307,12 @@ public sealed class PlanWallToolTests
             origin_x + (100 * scale),
             origin_y + (100 * scale));
         view_model.PreviewWallAt(
-            origin_x + (400 * scale),
+            origin_x + (300 * scale),
             origin_y + (100 * scale));
 
         // Una desviación menor que dos cuadrículas mantiene la línea recta.
         view_model.PreviewWallAt(
-            origin_x + (400 * scale),
+            origin_x + (300 * scale),
             origin_y + ((100 + (threshold * 0.4)) * scale));
 
         Assert.Equal(origin_y + (100 * scale), view_model.WallPreviewY2, precision: 6);
@@ -318,7 +320,7 @@ public sealed class PlanWallToolTests
 
         // Al superar las dos cuadrículas la pared cambia de dirección.
         view_model.PreviewWallAt(
-            origin_x + (400 * scale),
+            origin_x + (300 * scale),
             origin_y + ((100 + (threshold * 1.5)) * scale));
 
         Assert.Equal(
@@ -532,5 +534,98 @@ public sealed class PlanWallToolTests
                 && wall.EndX == 200
                 && wall.EndZ == 0);
         Assert.False(view_model.HasWallStart);
+    }
+
+    [Fact]
+    public async Task EditWallEndpoint_PersistsTheChangeAndKeepsItsOpening()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var opening = new SpaceDoorInput(100, 120, 210, IsOpening: true);
+        var save = await context.Service.SaveSpaceOpeningsAsync(new SaveSpaceOpeningsCommand(
+            room_id,
+            [new SpaceWallInput(0, 50, 400, 50, 12, 250, [opening])]));
+        Assert.True(save.IsSuccess);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        view_model.SelectPlanWall(0);
+        Assert.Equal(2, view_model.PlanWallHandles.Count);
+
+        view_model.BeginPlanWallEndpointEdit(0, is_start: true);
+        view_model.PreviewPlanWallEndpoint(
+            view_model.PlanOriginX + (20 * view_model.PlanPixelScale),
+            view_model.PlanOriginY + (50 * view_model.PlanPixelScale));
+        await view_model.CommitPlanWallEndpointEditAsync();
+
+        var updated = await context.Service.GetSpaceOpeningsAsync(room_id);
+        Assert.True(updated.IsSuccess);
+        var wall = Assert.Single(updated.Value!);
+        Assert.Equal(20m, wall.StartX);
+        Assert.Equal(50m, wall.StartZ);
+        Assert.True(Assert.Single(wall.Doors).IsOpening);
+
+        await view_model.UndoPlanCommand.ExecuteAsync();
+        var undone = await context.Service.GetSpaceOpeningsAsync(room_id);
+        Assert.True(undone.IsSuccess);
+        Assert.Equal(0m, Assert.Single(undone.Value!).StartX);
+        Assert.True(Assert.Single(Assert.Single(undone.Value!).Doors).IsOpening);
+    }
+
+    [Fact]
+    public async Task DeleteSelectedWall_RemovesItAndUndoRestoresItsDoor()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var save = await context.Service.SaveSpaceOpeningsAsync(new SaveSpaceOpeningsCommand(
+            room_id,
+            [
+                new SpaceWallInput(
+                    0,
+                    50,
+                    400,
+                    50,
+                    12,
+                    250,
+                    [new SpaceDoorInput(100, 80, 210)])
+            ]));
+        Assert.True(save.IsSuccess);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        view_model.SelectPlanWall(0);
+        await view_model.DeleteSelectedPlanWallAsync();
+
+        var deleted = await context.Service.GetSpaceOpeningsAsync(room_id);
+        Assert.True(deleted.IsSuccess);
+        Assert.Empty(deleted.Value!);
+
+        await view_model.UndoPlanCommand.ExecuteAsync();
+        var restored = await context.Service.GetSpaceOpeningsAsync(room_id);
+        Assert.True(restored.IsSuccess);
+        Assert.Single(restored.Value!);
+        Assert.Equal(80m, Assert.Single(Assert.Single(restored.Value!).Doors).Width);
+    }
+
+    [Fact]
+    public async Task PlanWallColor_InheritsTheViewedSpaceColor()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        var save = await context.Service.SaveSpaceOpeningsAsync(new SaveSpaceOpeningsCommand(
+            room_id,
+            [new SpaceWallInput(0, 0, 200, 0, 8, 250)]));
+        Assert.True(save.IsSuccess);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+
+        Assert.Equal("#4466AA", Assert.Single(view_model.PlanWalls).Color);
     }
 }

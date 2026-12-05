@@ -1,15 +1,21 @@
 ﻿using HomeInventory.Application.Spaces;
+using HomeInventory.Domain.Spaces;
 
 namespace HomeInventory.Desktop.Presentation;
 
 /// <summary>
 /// Convierte las paredes y puertas guardadas de un espacio en cajas 3D. Cada
-/// puerta abre un hueco, deja un dintel y dibuja una hoja de madera para que se
-/// distinga a simple vista. Las paredes giran con el espacio igual que el piso.
+/// puerta abre un hueco y dibuja una hoja de madera para que se distinga a
+/// simple vista. Las paredes giran con el espacio igual que el piso.
 /// Ya no se dibujan paredes de referencia: si el espacio no tiene paredes
 /// guardadas, la escena muestra solo el piso y sus cajas. Además de la caja,
 /// cada pared conserva la normal exterior que usa el corte automático de la
 /// vista 3D.
+/// Las cajas se solapan ligeramente entre sí y con el piso para que ninguna
+/// cara quede coplanar: las superficies coplanares producen parpadeo al girar
+/// la cámara. Una pared que coincide con el borde de su habitación y tiene una
+/// puerta se dibuja solo como hoja de puerta; así no aparece un tramo gris
+/// detrás ni al ocultarse las paredes.
 /// </summary>
 public static class Scene3DWallPlanner
 {
@@ -18,6 +24,14 @@ public static class Scene3DWallPlanner
     public const string wall_color = "#8A94A3";
 
     public const string door_color = "#C08A52";
+    private const double shared_wall_tolerance_centimeters = 0.5;
+
+    /// <summary>
+    /// Solape vertical y horizontal entre piezas contiguas. Es mayor que la
+    /// precisión del búfer de profundidad a las distancias habituales de la
+    /// escena y evita que dos caras coplanares se alternen al dibujarse.
+    /// </summary>
+    public const double surface_overlap_centimeters = 0.5;
 
     /// <summary>
     /// Separación mínima a cada lado de la pared para decidir cuál es el
@@ -33,7 +47,10 @@ public static class Scene3DWallPlanner
     public static IReadOnlyList<Scene3DBox> Build(
         SpaceLayoutItemDto viewed,
         IReadOnlyList<SpaceWallDto> walls) =>
-        BuildDetailed(viewed, walls).Select(wall => wall.Box).ToList();
+        BuildDetailed(viewed, walls)
+            .Where(wall => !wall.IsOpening)
+            .Select(wall => wall.Box)
+            .ToList();
 
     /// <summary>
     /// Igual que <see cref="Build"/>, pero conserva la normal exterior de cada
@@ -42,7 +59,8 @@ public static class Scene3DWallPlanner
     /// </summary>
     public static IReadOnlyList<Scene3DWallBox> BuildDetailed(
         SpaceLayoutItemDto viewed,
-        IReadOnlyList<SpaceWallDto> walls)
+        IReadOnlyList<SpaceWallDto> walls,
+        string? group_color = null)
     {
         if (walls.Count == 0)
         {
@@ -79,33 +97,51 @@ public static class Scene3DWallPlanner
                 depth,
                 rotation);
 
-            foreach (var (segment_start, segment_end) in SpaceOpeningGeometry.GetSolidSegments(wall))
-            {
-                var segment_length = (double)(segment_end - segment_start);
-                if (segment_length <= 0.01)
-                {
-                    continue;
-                }
+            // Una abertura en el borde sustituye la cara de la habitación con
+            // sus tramos y dintel, dejando el hueco visible. Las puertas siguen
+            // usando solo la hoja para no dibujar una pared detrás de ella.
+            var is_boundary_wall =
+                (outward_x * outward_x) + (outward_z * outward_z) > 1e-6;
+            var has_door = wall.Doors.Any(
+                door => door.Width > 0 && door.Height > 0.01m);
+            var has_opening = wall.Doors.Any(door => door.IsOpening);
+            var draw_wall_body = !is_boundary_wall || !has_door || has_opening;
 
-                boxes.Add(CreateWallSegment(
-                    (double)wall.StartX,
-                    (double)wall.StartZ,
-                    direction_x,
-                    direction_z,
-                    (double)segment_start,
-                    segment_length,
-                    thickness,
-                    height,
-                    height / 2,
-                    rotation,
-                    wall_rotation,
-                    floor_center_x,
-                    floor_center_z,
-                    wall_color,
-                    viewed.Id,
-                    outward_x,
-                    outward_z,
-                    is_door: false));
+            if (draw_wall_body)
+            {
+                // El fondo de la pared queda embebido en el piso para que su
+                // cara inferior no sea coplanar con la cara superior del piso.
+                var solid_bottom = -surface_overlap_centimeters;
+                var solid_height = height - solid_bottom;
+                var solid_center_y = (height + solid_bottom) / 2;
+                foreach (var (segment_start, segment_end) in SpaceOpeningGeometry.GetSolidSegments(wall))
+                {
+                    var segment_length = (double)(segment_end - segment_start);
+                    if (segment_length <= 0.01)
+                    {
+                        continue;
+                    }
+
+                    boxes.Add(CreateWallSegment(
+                        (double)wall.StartX,
+                        (double)wall.StartZ,
+                        direction_x,
+                        direction_z,
+                        (double)segment_start,
+                        segment_length,
+                        thickness,
+                        solid_height,
+                        solid_center_y,
+                        rotation,
+                        wall_rotation,
+                        floor_center_x,
+                        floor_center_z,
+                        group_color ?? wall_color,
+                        viewed.Id,
+                        outward_x,
+                        outward_z,
+                        is_door: false));
+                }
             }
 
             foreach (var door in wall.Doors)
@@ -116,8 +152,7 @@ public static class Scene3DWallPlanner
                     continue;
                 }
 
-                var lintel_height = height - door_height;
-                if (lintel_height > 0.01)
+                if (door.IsOpening)
                 {
                     boxes.Add(CreateWallSegment(
                         (double)wall.StartX,
@@ -127,29 +162,71 @@ public static class Scene3DWallPlanner
                         (double)door.OffsetCentimeters,
                         (double)door.Width,
                         thickness,
-                        lintel_height,
-                        door_height + (lintel_height / 2),
+                        door_height,
+                        door_height / 2,
                         rotation,
                         wall_rotation,
                         floor_center_x,
                         floor_center_z,
-                        wall_color,
+                        group_color ?? wall_color,
                         viewed.Id,
                         outward_x,
                         outward_z,
-                        is_door: false));
+                        is_door: false,
+                        is_opening: true));
                 }
 
+                if (draw_wall_body)
+                {
+                    var lintel_height = height - door_height;
+                    if (lintel_height > 0.01)
+                    {
+                        // El dintel baja hasta dentro de la hoja para que su
+                        // cara inferior no coincida con la cara superior.
+                        var lintel_bottom = door_height - surface_overlap_centimeters;
+                        var lintel_solid_height = height - lintel_bottom;
+                        boxes.Add(CreateWallSegment(
+                            (double)wall.StartX,
+                            (double)wall.StartZ,
+                            direction_x,
+                            direction_z,
+                            (double)door.OffsetCentimeters,
+                            (double)door.Width,
+                            thickness,
+                            lintel_solid_height,
+                            (height + lintel_bottom) / 2,
+                            rotation,
+                            wall_rotation,
+                            floor_center_x,
+                            floor_center_z,
+                            group_color ?? wall_color,
+                            viewed.Id,
+                            outward_x,
+                            outward_z,
+                            is_door: false));
+                    }
+                }
+
+                if (door.IsOpening)
+                {
+                    continue;
+                }
+
+                // La hoja se prolonga hacia el piso, el dintel y los tramos
+                // laterales. Así queda por delante de la pared, se ve desde
+                // ambos lados y no comparte caras exactas con ellas.
+                var leaf_bottom = -surface_overlap_centimeters;
+                var leaf_top = door_height + surface_overlap_centimeters;
                 boxes.Add(CreateWallSegment(
                     (double)wall.StartX,
                     (double)wall.StartZ,
                     direction_x,
                     direction_z,
-                    (double)door.OffsetCentimeters,
-                    (double)door.Width,
+                    (double)door.OffsetCentimeters - surface_overlap_centimeters,
+                    (double)door.Width + (surface_overlap_centimeters * 2),
                     thickness + 4,
-                    door_height,
-                    door_height / 2,
+                    leaf_top - leaf_bottom,
+                    (leaf_top + leaf_bottom) / 2,
                     rotation,
                     wall_rotation,
                     floor_center_x,
@@ -174,6 +251,7 @@ public static class Scene3DWallPlanner
         IReadOnlyList<SpaceLayoutItemDto> layout,
         Guid viewed_space_id) =>
         BuildForSceneDetailed(layout, viewed_space_id)
+            .Where(wall => !wall.IsOpening)
             .Select(wall => wall.Box)
             .ToList();
 
@@ -201,6 +279,7 @@ public static class Scene3DWallPlanner
             return [];
         }
 
+        var mirrored_openings = FindAdjacentOpenings(layout, viewed_space_id, spaces_by_id);
         var boxes = new List<Scene3DWallBox>();
         foreach (var item in layout)
         {
@@ -212,8 +291,13 @@ public static class Scene3DWallPlanner
             var offset_x = (double)(item.AbsoluteX - viewed.AbsoluteX);
             var offset_y = (double)(item.AbsoluteY - viewed.AbsoluteY);
             var offset_z = (double)(item.AbsoluteZ - viewed.AbsoluteZ);
-
-            foreach (var wall in BuildDetailed(item, item.Walls))
+            var walls = item.Walls
+                .Select((wall, index) =>
+                    mirrored_openings.TryGetValue((item.Id, index), out var openings)
+                        ? wall with { Doors = wall.Doors.Concat(openings).ToList() }
+                        : wall)
+                .ToList();
+            foreach (var wall in BuildDetailed(item, walls, item.Color))
             {
                 boxes.Add(wall with
                 {
@@ -228,6 +312,151 @@ public static class Scene3DWallPlanner
         }
 
         return boxes;
+    }
+
+    private static Dictionary<(Guid SpaceId, int WallIndex), List<SpaceDoorDto>> FindAdjacentOpenings(
+        IReadOnlyList<SpaceLayoutItemDto> layout,
+        Guid viewed_space_id,
+        IReadOnlyDictionary<Guid, SpaceLayoutItemDto> spaces_by_id)
+    {
+        var rooms = layout
+            .Where(item => item.Type == SpaceType.Room
+                && BelongsToLevel(item, viewed_space_id, spaces_by_id))
+            .ToList();
+        var mirrored = new Dictionary<(Guid SpaceId, int WallIndex), List<SpaceDoorDto>>();
+
+        foreach (var source_room in rooms)
+        {
+            for (var source_index = 0; source_index < source_room.Walls.Count; source_index++)
+            {
+                var source_wall = source_room.Walls[source_index];
+                foreach (var opening in source_wall.Doors.Where(door => door.IsOpening))
+                {
+                    var source_start = SpaceOpeningGeometry.PointAt(
+                        source_wall,
+                        opening.OffsetCentimeters);
+                    var source_end = SpaceOpeningGeometry.PointAt(
+                        source_wall,
+                        opening.OffsetCentimeters + opening.Width);
+                    var world_start = ToWorldPoint(source_room, source_start.X, source_start.Z);
+                    var world_end = ToWorldPoint(source_room, source_end.X, source_end.Z);
+
+                    foreach (var target_room in rooms.Where(room => room.Id != source_room.Id))
+                    {
+                        for (var target_index = 0; target_index < target_room.Walls.Count; target_index++)
+                        {
+                            if (!TryMapOpening(
+                                    target_room,
+                                    target_room.Walls[target_index],
+                                    world_start,
+                                    world_end,
+                                    out var target_offset,
+                                    out var target_width))
+                            {
+                                continue;
+                            }
+
+                            var key = (target_room.Id, target_index);
+                            if (!mirrored.TryGetValue(key, out var openings))
+                            {
+                                openings = [];
+                                mirrored.Add(key, openings);
+                            }
+
+                            if (target_room.Walls[target_index].Doors.Concat(openings).Any(existing =>
+                                existing.IsOpening
+                                && Math.Abs(existing.OffsetCentimeters - target_offset)
+                                    <= (decimal)shared_wall_tolerance_centimeters
+                                && Math.Abs(existing.Width - target_width)
+                                    <= (decimal)shared_wall_tolerance_centimeters))
+                            {
+                                continue;
+                            }
+
+                            openings.Add(new SpaceDoorDto(
+                                Guid.Empty,
+                                target_offset,
+                                target_width,
+                                opening.Height,
+                                IsOpening: true));
+                        }
+                    }
+                }
+            }
+        }
+
+        return mirrored;
+    }
+
+    private static bool TryMapOpening(
+        SpaceLayoutItemDto target_room,
+        SpaceWallDto target_wall,
+        (double X, double Z) world_start,
+        (double X, double Z) world_end,
+        out decimal offset,
+        out decimal width)
+    {
+        var target_start = ToWorldPoint(
+            target_room,
+            target_wall.StartX,
+            target_wall.StartZ);
+        var target_end = ToWorldPoint(
+            target_room,
+            target_wall.EndX,
+            target_wall.EndZ);
+        var direction_x = target_end.X - target_start.X;
+        var direction_z = target_end.Z - target_start.Z;
+        var length = Math.Sqrt((direction_x * direction_x) + (direction_z * direction_z));
+        if (length <= 0.01)
+        {
+            offset = 0;
+            width = 0;
+            return false;
+        }
+
+        direction_x /= length;
+        direction_z /= length;
+        var start_delta_x = world_start.X - target_start.X;
+        var start_delta_z = world_start.Z - target_start.Z;
+        var end_delta_x = world_end.X - target_start.X;
+        var end_delta_z = world_end.Z - target_start.Z;
+        var start_distance = Math.Abs((start_delta_x * direction_z) - (start_delta_z * direction_x));
+        var end_distance = Math.Abs((end_delta_x * direction_z) - (end_delta_z * direction_x));
+        var start_projection = (start_delta_x * direction_x) + (start_delta_z * direction_z);
+        var end_projection = (end_delta_x * direction_x) + (end_delta_z * direction_z);
+        var lower = Math.Min(start_projection, end_projection);
+        var upper = Math.Max(start_projection, end_projection);
+
+        if (start_distance > shared_wall_tolerance_centimeters
+            || end_distance > shared_wall_tolerance_centimeters
+            || lower < -shared_wall_tolerance_centimeters
+            || upper > length + shared_wall_tolerance_centimeters)
+        {
+            offset = 0;
+            width = 0;
+            return false;
+        }
+
+        offset = Math.Round((decimal)Math.Clamp(lower, 0, length), 1);
+        width = Math.Round((decimal)(upper - lower), 1);
+        return width > 0;
+    }
+
+    private static (double X, double Z) ToWorldPoint(
+        SpaceLayoutItemDto room,
+        decimal local_x,
+        decimal local_z)
+    {
+        var center_x = (double)room.Width / 2;
+        var center_z = (double)room.Depth / 2;
+        var delta_x = (double)local_x - center_x;
+        var delta_z = (double)local_z - center_z;
+        var radians = (double)room.RotationYDegrees * Math.PI / 180;
+        var cos = Math.Cos(radians);
+        var sin = Math.Sin(radians);
+        return (
+            (double)room.AbsoluteX + center_x + (delta_x * cos) + (delta_z * sin),
+            (double)room.AbsoluteZ + center_z - (delta_x * sin) + (delta_z * cos));
     }
 
     private static bool BelongsToLevel(
@@ -352,7 +581,8 @@ public static class Scene3DWallPlanner
         Guid space_id,
         double outward_x,
         double outward_z,
-        bool is_door)
+        bool is_door,
+        bool is_opening = false)
     {
         var local_x = start_x + (direction_x * (offset + (length / 2)));
         var local_z = start_z + (direction_z * (offset + (length / 2)));
@@ -374,7 +604,13 @@ public static class Scene3DWallPlanner
             thickness,
             wall_rotation,
             color);
-        return new Scene3DWallBox(box, space_id, outward_x, outward_z, is_door);
+        return new Scene3DWallBox(
+            box,
+            space_id,
+            outward_x,
+            outward_z,
+            is_door,
+            is_opening);
     }
 
     private static (double X, double Z) RotateAroundFloor(

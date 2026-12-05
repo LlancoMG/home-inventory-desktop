@@ -29,9 +29,9 @@ public sealed class Scene3DViewModelCameraTests
                 new SpaceWallDto(
                     Guid.NewGuid(),
                     0,
-                    0,
+                    100,
                     400,
-                    0,
+                    100,
                     8,
                     250,
                     [new SpaceDoorDto(Guid.NewGuid(), 100, 80, 210)])
@@ -40,7 +40,9 @@ public sealed class Scene3DViewModelCameraTests
 
         var view_model = new Scene3DViewModel([root], root.Id);
 
-        Assert.Contains(view_model.Walls, wall => wall.Color == Scene3DWallPlanner.wall_color);
+        Assert.Contains(
+            view_model.Walls,
+            wall => wall.Color == root.Color);
         Assert.Contains(view_model.Walls, wall => wall.Color == Scene3DWallPlanner.door_color);
     }
 

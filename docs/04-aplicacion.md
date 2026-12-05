@@ -133,6 +133,8 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 ### Espacios
 `CU-01` CreateSpace · `CU-02` UpdateSpace · `CU-03` MoveSpace (valida RN-01 y RN-02) · `CU-04` DeleteSpace · `CU-05` GetSpaceTree · `CU-06` GetSpaceContents · `CU-07` GetSpaceLayout (coordenadas para el plano)
 
+El editor de escritorio también usa `GetSpaceOpeningsHandler` para leer paredes y puertas de un espacio y `SaveSpaceOpeningsHandler` para reemplazar el conjunto completo de paredes y sus puertas/aberturas. El guardado valida todos los tramos y huecos antes de persistir, y marca el perímetro como inicializado incluso cuando la lista está vacía. `CreateSpace` genera paredes estándar desde la figura de una habitación y `UpdateSpace` actualiza ese perímetro cuando todavía corresponde al perímetro estándar, conservando las aberturas válidas. Estos casos se usan localmente en el escritorio; no hay endpoints API para guardar paredes o aberturas.
+
 ### Categorías
 `CU-10` CreateCategory · `CU-11` UpdateCategory · `CU-12` DefineCategoryField · `CU-13` ListCategories
 

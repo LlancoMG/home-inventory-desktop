@@ -29,7 +29,7 @@ flowchart LR
 | Infraestructura | `HomeInventory.Infrastructure` | EF Core, SQLite cifrada, fotos, claves, Open Food Facts, reloj | 05 |
 | API | `HomeInventory.Api` | Endpoints HTTP, autenticación JWT, contrato OpenAPI | 06 |
 | Escritorio | `HomeInventory.Desktop` | WPF, MVVM, plano 2D, vista 3D, host de la API | 07 |
-| Móvil | `HomeInventory.Mobile` (repo aparte) | MAUI Android, cliente de la API | 08 |
+| Móvil | `HomeInventory.Mobile` (repo aparte, esperado) | Cliente Android MAUI de la API; las fuentes no están presentes en el checkout actual | 08 |
 | Transversal | notificaciones, seguridad, calidad, DevOps | Alertas, cifrado, pruebas, CI | 09 a 12 |
 
 ## 3. Reglas de dependencia
@@ -62,22 +62,30 @@ No se usa MediatR (pasó a licencia comercial). Cada caso de uso es una clase co
 
 ```text
 home-inventory-desktop/
-  AGENTS.md  CLAUDE.md
-  .github/  workflows/  copilot-instructions.md  dependabot.yml
-  docs/  00-indice.md ... 15-adr.md  adr/
+AGENTS.md  CLAUDE.md
+.github/workflows/ci.yml
+contract/openapi.json  scripts/export-openapi.ps1
+docs/  00-indice.md ... 15-adr.md  adr/
   src/
     HomeInventory.Domain/
     HomeInventory.Application/
     HomeInventory.Infrastructure/
     HomeInventory.Api/            biblioteca con los endpoints
     HomeInventory.Desktop/        WPF (host de la API)
-    HomeInventory.Server/         futuro: servicio sin interfaz
   tests/
-    HomeInventory.Domain.Tests/  ...Application.Tests/  ...Infrastructure.Tests/
-    HomeInventory.Api.Tests/     ...Desktop.Tests/       HomeInventory.Benchmarks/
-  HomeInventory.slnx  Directory.Build.props  Directory.Packages.props
+  HomeInventory.Domain.Tests/
+  HomeInventory.Api.TestHost/
+  HomeInventory.Api.Tests/
+  HomeInventory.Desktop.Tests/
+HomeInventory.sln  Directory.Build.props  Directory.Packages.props
   global.json  .editorconfig
+
+home-inventory-mobile/             repositorio separado
+.gitignore  AGENTS.md  README.md
+# El checkout actual aún no contiene la solución, el código, las pruebas ni el contrato móvil.
 ```
+
+`HomeInventory.Server`, proyectos de prueba por capas adicionales y benchmarks siguen siendo posibilidades futuras; no forman parte de la solución actual.
 
 ## 6. Flujo de ejemplo: mover un artículo desde el celular
 

@@ -136,17 +136,20 @@ public sealed class Scene3DTests
         Assert.Equal(Scene3DSceneBuilder.floor_thickness_centimeters, floor.Height);
         Assert.Equal(600, floor.Depth);
         Assert.Equal(90, floor.RotationYDegrees);
-        Assert.Equal("#4466AA", floor.Color);
+        Assert.Equal(Scene3DSceneBuilder.floor_color, floor.Color);
         Assert.Equal(1, floor.Opacity);
     }
 
     [Fact]
-    public void Build_WithNestedDescendants_AttenuatesThemAndIgnoresOtherSubtrees()
+    public void Build_WithNestedDescendants_KeepsThemOpaqueAndIgnoresOtherSubtrees()
     {
         var root = CreateLayoutItem(name: "Casa");
         var child = CreateLayoutItem(parent_id: root.Id, name: "Sala");
         var grandchild = CreateLayoutItem(parent_id: child.Id, name: "Mueble");
-        var great_grandchild = CreateLayoutItem(parent_id: grandchild.Id, name: "Caja");
+        var great_grandchild = CreateLayoutItem(
+            parent_id: grandchild.Id,
+            name: "Caja",
+            type: SpaceType.Box);
         var other_subtree = CreateLayoutItem(parent_id: Guid.NewGuid(), name: "Otra casa");
 
         var boxes = Scene3DSceneBuilder.Build(
@@ -155,12 +158,11 @@ public sealed class Scene3DTests
 
         Assert.Equal(4, boxes.Count);
         Assert.Equal(1, boxes.Single(box => box.Id == child.Id).Opacity);
-        Assert.Equal(
-            Scene3DSceneBuilder.nested_opacity,
-            boxes.Single(box => box.Id == grandchild.Id).Opacity);
-        Assert.Equal(
-            Scene3DSceneBuilder.nested_opacity,
-            boxes.Single(box => box.Id == great_grandchild.Id).Opacity);
+        Assert.Equal(1, boxes.Single(box => box.Id == grandchild.Id).Opacity);
+        Assert.Equal(1, boxes.Single(box => box.Id == great_grandchild.Id).Opacity);
+        Assert.True(boxes.Single(box => box.Id == child.Id).IsOpenContainer);
+        Assert.True(boxes.Single(box => box.Id == grandchild.Id).IsOpenContainer);
+        Assert.False(boxes.Single(box => box.Id == great_grandchild.Id).IsOpenContainer);
         Assert.DoesNotContain(boxes, box => box.Id == other_subtree.Id);
     }
 
@@ -319,6 +321,9 @@ public sealed class Scene3DTests
         Assert.Equal(24, mesh.Positions.Count);
         Assert.Equal(24, mesh.Normals.Count);
         Assert.Equal(36, mesh.TriangleIndices.Count);
+        Assert.Equal(
+            Scene3DVisualBuilder.floor_contact_offset_centimeters,
+            mesh.Positions.Min(point => point.Y));
         Assert.True(mesh.IsFrozen);
     }
 
@@ -328,17 +333,29 @@ public sealed class Scene3DTests
         var root = CreateLayoutItem(type: SpaceType.Home, name: "Casa");
         var room = CreateLayoutItem(parent_id: root.Id, type: SpaceType.Room, name: "Sala");
         var furniture = CreateLayoutItem(parent_id: root.Id, type: SpaceType.Furniture, name: "Mesa");
+        var shelf = CreateLayoutItem(parent_id: furniture.Id, type: SpaceType.Shelf, name: "Estante");
 
-        var boxes = Scene3DSceneBuilder.Build([root, room, furniture], root.Id);
+        var boxes = Scene3DSceneBuilder.Build([root, room, furniture, shelf], root.Id);
 
         Assert.True(boxes.Single(box => box.Id == room.Id).IsRoom);
         Assert.False(boxes.Single(box => box.Id == furniture.Id).IsRoom);
+        Assert.True(boxes.Single(box => box.Id == room.Id).IsOpenContainer);
+        Assert.True(boxes.Single(box => box.Id == furniture.Id).IsOpenContainer);
+        Assert.Equal(
+            Scene3DSceneBuilder.furniture_container_opacity,
+            boxes.Single(box => box.Id == furniture.Id).Opacity);
+        Assert.Equal(1, boxes.Single(box => box.Id == room.Id).Opacity);
+        Assert.False(boxes.Single(box => box.Id == shelf.Id).IsOpenContainer);
     }
 
     [Fact]
     public void VisualBuilder_ForARoom_CreatesFourSideFacesAndAFloorWithoutATop()
     {
-        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0) with { IsRoom = true };
+        var box = CreateBox(center_x: 0, center_y: 60, center_z: 0) with
+        {
+            IsRoom = true,
+            IsOpenContainer = true
+        };
 
         var visual = Scene3DVisualBuilder.BuildVisual(box);
 
@@ -350,9 +367,98 @@ public sealed class Scene3DTests
     }
 
     [Fact]
+    public void VisualBuilder_ForARoomOnTheLevelFloor_KeepsItsFloorAboveTheLevelFloor()
+    {
+        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0) with
+        {
+            IsRoom = true,
+            IsOpenContainer = true
+        };
+
+        var visual = Scene3DVisualBuilder.BuildVisual(box);
+
+        Assert.Equal(5, visual.Models.Count);
+        Assert.Equal(4, visual.Faces.Count);
+        var floor = Assert.IsType<GeometryModel3D>(
+            Assert.IsType<Model3DGroup>(visual.Visual.Content).Children[4]);
+        var mesh = Assert.IsType<MeshGeometry3D>(floor.Geometry);
+        Assert.All(mesh.Positions, point => Assert.Equal(0.1, point.Y));
+    }
+
+    [Fact]
+    public void VisualBuilder_ForFurnitureContainers_InsetsSideFacesToAvoidCoplanarSurfaces()
+    {
+        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0) with
+        {
+            IsOpenContainer = true
+        };
+
+        var visual = Scene3DVisualBuilder.BuildVisual(box);
+        var mesh_positions = visual.Models
+            .Select(model => Assert.IsType<MeshGeometry3D>(model.Geometry).Positions);
+
+        Assert.All(
+            mesh_positions.SelectMany(positions => positions),
+            point =>
+            {
+                Assert.InRange(point.X, -49.9, 49.9);
+                Assert.InRange(point.Z, -49.9, 49.9);
+            });
+    }
+
+    [Fact]
+    public void VisualBuilder_ForRooms_InsetsSideFacesToAvoidCoplanarSurfaces()
+    {
+        var box = CreateBox(center_x: 0, center_y: 60, center_z: 0) with
+        {
+            IsRoom = true,
+            IsOpenContainer = true
+        };
+
+        var visual = Scene3DVisualBuilder.BuildVisual(box);
+        var mesh_positions = visual.Models
+            .Select(model => Assert.IsType<MeshGeometry3D>(model.Geometry).Positions);
+
+        // Dos habitaciones contiguas comparten el plano de su borde; sin esta
+        // separación las caras serían coplanares y parpadearían al girar.
+        Assert.All(
+            mesh_positions.SelectMany(positions => positions),
+            point =>
+            {
+                Assert.InRange(point.X, -49.9, 49.9);
+                Assert.InRange(point.Z, -49.9, 49.9);
+            });
+    }
+
+    [Fact]
+    public void VisualBuilder_OffsetsNestedContainerFloorBelowTheContainedFurniture()
+    {
+        var container = CreateBox(center_x: 0, center_y: 50, center_z: 0) with
+        {
+            IsOpenContainer = true,
+            NestingDepth = 1
+        };
+        var furniture = CreateBox(center_x: 0, center_y: 10, center_z: 0, side: 20) with
+        {
+            NestingDepth = 1
+        };
+
+        var container_floor = Assert.IsType<MeshGeometry3D>(
+            Scene3DVisualBuilder.BuildVisual(container).Models[^1].Geometry);
+        var furniture_mesh = Scene3DVisualBuilder.CreateBoxMesh(furniture);
+
+        Assert.All(container_floor.Positions, point => Assert.Equal(0.1, point.Y));
+        Assert.Contains(furniture_mesh.Positions, point => point.Y == 0.2);
+    }
+
+    [Fact]
     public void WallCulling_HidesTheRoomFaceTheCameraLooksAtFromOutside()
     {
-        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0) with { IsRoom = true };
+        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0) with
+        {
+            IsRoom = true,
+            IsOpenContainer = true
+        };
         var visual = Scene3DVisualBuilder.BuildVisual(box);
         var front = visual.Faces.Single(face => face.OutwardZ > 0.5);
 
@@ -480,6 +586,117 @@ public sealed class Scene3DTests
     }
 
     [Fact]
+    public void PlacementCalculator_StopsAtAWallAndSlidesAlongIt()
+    {
+        var furniture = CreateBox(center_x: 0, center_y: 50, center_z: 30, side: 20);
+        var wall = new Scene3DWallBox(
+            new Scene3DBox(
+                Guid.NewGuid(),
+                "Pared",
+                0,
+                50,
+                0,
+                200,
+                200,
+                10,
+                0,
+                "#888888"),
+            Guid.NewGuid(),
+            0,
+            1,
+            IsDoor: false);
+
+        var moved = Scene3DPlacementCalculator.ResolveMove(
+            furniture,
+            Scene3DTransformCalculator.Move(furniture, 20, 0, -60),
+            [wall]);
+
+        Assert.Equal(20, moved.CenterX, precision: 2);
+        Assert.Equal(15.25, moved.CenterZ, precision: 2);
+    }
+
+    [Fact]
+    public void PlacementCalculator_PreventsMovingDeeperIntoAWallButAllowsMovingOut()
+    {
+        var furniture = CreateBox(center_x: 0, center_y: 50, center_z: 14, side: 20);
+        var wall = new Scene3DWallBox(
+            new Scene3DBox(
+                Guid.NewGuid(),
+                "Pared",
+                0,
+                50,
+                0,
+                200,
+                200,
+                10,
+                0,
+                "#888888"),
+            Guid.NewGuid(),
+            0,
+            1,
+            IsDoor: false);
+
+        var pushed_into_wall = Scene3DPlacementCalculator.ResolveMove(
+            furniture,
+            Scene3DTransformCalculator.Move(furniture, 0, 0, -20),
+            [wall]);
+        var moved_out = Scene3DPlacementCalculator.ResolveMove(
+            furniture,
+            Scene3DTransformCalculator.Move(furniture, 0, 0, 16),
+            [wall]);
+
+        Assert.Equal(14, pushed_into_wall.CenterZ, precision: 2);
+        Assert.Equal(30, moved_out.CenterZ, precision: 2);
+    }
+
+    [Fact]
+    public void PlacementCalculator_ClampsToTheFloorAndDoesNotTreatDoorLeavesAsWalls()
+    {
+        var furniture = CreateBox(center_x: 0, center_y: 50, center_z: 30, side: 20);
+        var door = new Scene3DWallBox(
+            new Scene3DBox(
+                Guid.NewGuid(),
+                "Puerta",
+                0,
+                50,
+                0,
+                200,
+                200,
+                10,
+                0,
+                "#888888"),
+            Guid.NewGuid(),
+            0,
+            1,
+            IsDoor: true);
+
+        var moved = Scene3DPlacementCalculator.ResolveMove(
+            furniture,
+            Scene3DTransformCalculator.Move(furniture, 0, -80, -60),
+            [door]);
+
+        Assert.Equal(-30, moved.CenterZ, precision: 2);
+        Assert.Equal(0, moved.CenterY - (moved.Height / 2), precision: 2);
+    }
+
+    [Fact]
+    public void PlacementCalculator_VerticalMoveDoesNotSnapSmallElevationsBackToTheFloor()
+    {
+        var furniture = CreateBox(center_x: 0, center_y: 10, center_z: 30, side: 20);
+        var requested = Scene3DTransformCalculator.Move(furniture, 0, 5, 0);
+
+        var moved = Scene3DPlacementCalculator.ResolveMove(
+            furniture,
+            requested,
+            [],
+            floor_elevation_centimeters: 0,
+            snap_to_floor: false);
+
+        Assert.Equal(15, moved.CenterY, precision: 2);
+        Assert.Equal(5, moved.CenterY - (moved.Height / 2), precision: 2);
+    }
+
+    [Fact]
     public void ViewModel_WithoutSpaces_HasNoSelectionAndShowsTheHint()
     {
         var view_model = new Scene3DViewModel([], Guid.NewGuid());
@@ -514,7 +731,65 @@ public sealed class Scene3DTests
     }
 
     [Fact]
-    public void ViewModel_Select_AttenuatedDescendant_AddsTheHint()
+    public void ViewModel_Editor_ResizesProportionallyAndKeepsTheFurnitureAboveTheFloor()
+    {
+        var room = CreateLayoutItem(type: SpaceType.Room);
+        var furniture = CreateLayoutItem(
+            parent_id: room.Id,
+            type: SpaceType.Furniture,
+            position_y: 0);
+        var view_model = new Scene3DViewModel([room, furniture], room.Id);
+        view_model.Select(furniture.Id);
+
+        view_model.EditorWidthMillimeters = 6000;
+
+        Assert.True(view_model.IsEditorVisible);
+        Assert.Equal(6000, view_model.EditorWidthMillimeters);
+        Assert.Equal(5000, view_model.EditorHeightMillimeters);
+        Assert.Equal(2400, view_model.EditorDepthMillimeters);
+        Assert.Equal(0, view_model.EditorDistanceFromFloorMillimeters);
+        Assert.True(view_model.HasPendingEditorTransform);
+
+        view_model.EditorDistanceFromFloorMillimeters = 300;
+        Assert.Equal(300, view_model.EditorDistanceFromFloorMillimeters);
+        view_model.EditorDistanceFromFloorMillimeters = -100;
+        Assert.Equal(0, view_model.EditorDistanceFromFloorMillimeters);
+
+        view_model.EditorRotationYDegrees = 450;
+        Assert.Equal(90, view_model.EditorRotationYDegrees);
+
+        view_model.MarkEditorTransformCommitted();
+        Assert.False(view_model.HasPendingEditorTransform);
+    }
+
+    [Fact]
+    public void ViewModel_Editor_CanScaleWithoutProportionsAndLockPosition()
+    {
+        var room = CreateLayoutItem(type: SpaceType.Room);
+        var furniture = CreateLayoutItem(
+            parent_id: room.Id,
+            type: SpaceType.Furniture,
+            position_y: 0);
+        var view_model = new Scene3DViewModel([room, furniture], room.Id);
+        view_model.Select(furniture.Id);
+        view_model.MaintainProportions = false;
+
+        view_model.EditorWidthMillimeters = 5000;
+
+        Assert.Equal(5000, view_model.EditorWidthMillimeters);
+        Assert.Equal(2500, view_model.EditorHeightMillimeters);
+        Assert.Equal(1200, view_model.EditorDepthMillimeters);
+
+        view_model.IsPositionLocked = true;
+        view_model.EditorDistanceFromFloorMillimeters = 2500;
+
+        Assert.False(view_model.CanMoveSelected);
+        Assert.Equal(0, view_model.EditorDistanceFromFloorMillimeters);
+        Assert.Equal(5000, view_model.EditorWidthMillimeters);
+    }
+
+    [Fact]
+    public void ViewModel_Select_NestedDescendantDoesNotAdvertiseTransparency()
     {
         var root = CreateLayoutItem(name: "Casa");
         var child = CreateLayoutItem(parent_id: root.Id, name: "Sala");
@@ -523,7 +798,7 @@ public sealed class Scene3DTests
 
         view_model.Select(grandchild.Id);
 
-        Assert.Equal("Mueble · 300 × 250 × 120 cm · atenuado", view_model.SelectionText);
+        Assert.Equal("Mueble · 300 × 250 × 120 cm", view_model.SelectionText);
     }
 
     [Fact]
@@ -995,7 +1270,6 @@ public sealed class Scene3DTests
                 Assert.Equal(5, faces.Count);
                 Assert.Contains(faces, face => face.Material is null);
                 Assert.Contains(faces, face => face.Material is not null);
-                Assert.NotNull(faces[^1].Material);
             }
             catch (Exception exception)
             {
@@ -1037,7 +1311,13 @@ public sealed class Scene3DTests
 
                     Assert.Equal(2, box_visuals.Count);
                     Assert.True(view_model.Boxes[0].IsFloor);
-                    Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                    var camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
+                    Assert.Equal(
+                        Scene3DCameraPlanner.near_plane_centimeters,
+                        camera.NearPlaneDistance);
+                    Assert.Equal(
+                        Scene3DCameraPlanner.far_plane_centimeters,
+                        camera.FarPlaneDistance);
 
                     window.ResetView();
 

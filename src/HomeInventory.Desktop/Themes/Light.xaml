@@ -25,7 +25,7 @@
   <SolidColorBrush x:Key="WarningBrush" Color="#B7791F" />
   <SolidColorBrush x:Key="PlanSelectionBrush" Color="#D97706" />
   <SolidColorBrush x:Key="PlanDropBrush" Color="#059669" />
-  <SolidColorBrush x:Key="PlanSearchBrush" Color="#2563EB" />
+  <SolidColorBrush x:Key="PlanSearchBrush" Color="#B8860B" />
   <SolidColorBrush x:Key="PlanContainerBrush" Color="#94A3B8" />
   <SolidColorBrush x:Key="PlanWallBrush" Color="#37474F" Opacity="0.9" />
   <SolidColorBrush x:Key="PlanDoorBrush" Color="#B45309" Opacity="0.9" />

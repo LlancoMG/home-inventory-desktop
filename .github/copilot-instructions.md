@@ -3,6 +3,7 @@
 Este archivo va en `.github/copilot-instructions.md`.
 
 Sigue estrictamente las reglas de `AGENTS.md` (raíz del repositorio) y de `docs/14-reglas-agentes.md`.
+Lee también `memory.md` y comprueba el estado real de los repositorios antes de dar por presentes o compilables sus proyectos. En particular, el checkout móvil actual no incluye código fuente ni pruebas.
 
 Resumen mínimo:
 - Identificadores en inglés; documentación y comentarios en español.

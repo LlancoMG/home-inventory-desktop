@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Domain.Spaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Spaces;
@@ -18,10 +19,10 @@ public sealed class GetSpaceOpeningsHandler
         GetSpaceOpeningsQuery query,
         CancellationToken cancellation_token = default)
     {
-        var space_exists = await _db_context.Spaces
-            .AnyAsync(space => space.Id == query.SpaceId, cancellation_token);
-
-        if (!space_exists)
+        var space = await _db_context.Spaces
+            .AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Id == query.SpaceId, cancellation_token);
+        if (space is null)
         {
             return Result<IReadOnlyList<SpaceWallDto>>.Failure(SpaceErrors.NotFound);
         }
@@ -36,6 +37,22 @@ public sealed class GetSpaceOpeningsHandler
             .AsNoTracking()
             .Where(door => wall_ids.Contains(door.WallId))
             .ToListAsync(cancellation_token);
+
+        if (walls.Count == 0 && !space.WallPerimeterInitialized)
+        {
+            var perimeter_walls = SpaceWallPerimeterBuilder.Build(space)
+                .Select(wall => new SpaceWallDto(
+                    Guid.Empty,
+                    wall.StartX,
+                    wall.StartZ,
+                    wall.EndX,
+                    wall.EndZ,
+                    SpaceWallPerimeterBuilder.standard_wall_thickness_centimeters,
+                    space.Height,
+                    []))
+                .ToList();
+            return Result<IReadOnlyList<SpaceWallDto>>.Success(perimeter_walls);
+        }
 
         return Result<IReadOnlyList<SpaceWallDto>>.Success(
             SpaceOpeningMapper.Map(walls, doors));

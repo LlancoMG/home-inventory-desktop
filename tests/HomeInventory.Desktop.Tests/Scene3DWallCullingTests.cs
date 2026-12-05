@@ -1,4 +1,5 @@
-﻿using HomeInventory.Application.Spaces;
+﻿using System.Windows.Media.Media3D;
+using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Presentation;
 using HomeInventory.Domain.Spaces;
 using Xunit;
@@ -68,20 +69,74 @@ public sealed class Scene3DWallCullingTests
     }
 
     [Fact]
-    public void ShouldHide_DoorLeafAndLintelFollowTheirWall()
+    public void ShouldHide_OnABoundaryWallWithADoor_OnlyTheLeafExistsAndStaysVisible()
     {
         var viewed = CreateLayoutItem(width: 400, depth: 300);
         var wall = CreateWall(400, 0, 400, 300, doors: [CreateDoor(100, 80, 210)]);
 
         var detailed = Scene3DWallPlanner.BuildDetailed(viewed, [wall]);
 
+        var door = Assert.Single(detailed);
+        Assert.True(door.IsDoor);
+        Assert.False(Scene3DWallCulling.ShouldHide(door, 1000, 150));
+        Assert.False(Scene3DWallCulling.ShouldHide(door, 0, 150));
+    }
+
+    [Fact]
+    public void ShouldHide_OnAnInteriorWallWithADoor_LintelAndSegmentsFollowTheWall()
+    {
+        var viewed = CreateLayoutItem(width: 400, depth: 300);
+        var wall = CreateWall(0, 150, 400, 150, doors: [CreateDoor(100, 80, 210)]);
+
+        var detailed = Scene3DWallPlanner.BuildDetailed(viewed, [wall]);
+
         Assert.Contains(detailed, item => item.IsDoor);
+        var door = Assert.Single(detailed, item => item.IsDoor);
+        Assert.False(Scene3DWallCulling.ShouldHide(door, 200, 1000));
+        Assert.False(Scene3DWallCulling.ShouldHide(door, 200, 0));
         Assert.All(
-            detailed,
-            item => Assert.True(Scene3DWallCulling.ShouldHide(item, 1000, 150)));
+            detailed.Where(item => !item.IsDoor),
+            item => Assert.True(Scene3DWallCulling.ShouldHide(item, 200, 1000)));
         Assert.All(
-            detailed,
-            item => Assert.False(Scene3DWallCulling.ShouldHide(item, 0, 150)));
+            detailed.Where(item => !item.IsDoor),
+            item => Assert.False(Scene3DWallCulling.ShouldHide(item, 200, 0)));
+    }
+
+    [Fact]
+    public void IsFaceCoveredByDoor_MatchesTheDoorPlaneAndRejectsOtherWalls()
+    {
+        var face = new Scene3DFace(new GeometryModel3D(), 0, 1, 200, 0);
+        var door = new Scene3DWallBox(
+            new Scene3DBox(Guid.Empty, string.Empty, 200, 100, 0, 80, 200, 14, 0, "#C08A52"),
+            Guid.NewGuid(),
+            0,
+            1,
+            IsDoor: true);
+
+        Assert.True(Scene3DWallCulling.IsFaceCoveredByDoor(face, door));
+        Assert.False(Scene3DWallCulling.IsFaceCoveredByDoor(
+            face,
+            door with { Box = door.Box with { CenterZ = 20 } }));
+        Assert.False(Scene3DWallCulling.IsFaceCoveredByDoor(
+            face,
+            door with { OutwardX = 1, OutwardZ = 0 }));
+        Assert.False(Scene3DWallCulling.IsFaceCoveredByDoor(
+            face,
+            door with { IsDoor = false }));
+    }
+
+    [Fact]
+    public void IsFaceCoveredByDoor_UsesWallOrientationWhenItsOutwardNormalIsUnknown()
+    {
+        var face = new Scene3DFace(new GeometryModel3D(), 0, 1, 200, 0);
+        var door = new Scene3DWallBox(
+            new Scene3DBox(Guid.Empty, string.Empty, 200, 100, 0, 80, 200, 14, 0, "#C08A52"),
+            Guid.NewGuid(),
+            0,
+            0,
+            IsDoor: true);
+
+        Assert.True(Scene3DWallCulling.IsFaceCoveredByDoor(face, door));
     }
 
     [Fact]
@@ -102,7 +157,7 @@ public sealed class Scene3DWallCullingTests
     }
 
     [Fact]
-    public void ShouldHide_WithoutAnOutwardNormal_KeepsTheWallVisible()
+    public void ShouldHide_WithoutAnOutwardNormal_UsesTheWallOrientation()
     {
         var viewed = CreateLayoutItem(width: 400, depth: 300);
         var wall = CreateWall(0, 150, 400, 150);
@@ -111,7 +166,8 @@ public sealed class Scene3DWallCullingTests
 
         Assert.Equal(0, detailed.OutwardX, precision: 6);
         Assert.Equal(0, detailed.OutwardZ, precision: 6);
-        Assert.False(Scene3DWallCulling.ShouldHide(detailed, 1000, 1000));
+        Assert.True(Scene3DWallCulling.ShouldHide(detailed, 1000, 1000));
+        Assert.False(Scene3DWallCulling.ShouldHide(detailed, 1000, -1000));
     }
 
     [Fact]

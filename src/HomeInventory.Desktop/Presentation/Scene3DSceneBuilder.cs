@@ -5,19 +5,24 @@ namespace HomeInventory.Desktop.Presentation;
 
 /// <summary>
 /// Convierte el diseño de un espacio en cajas para la escena 3D. Se dibuja el
-/// piso del espacio que se está viendo, los hijos directos con su color sólido
-/// y los descendientes más profundos atenuados. Las coordenadas del layout son
-/// absolutas; acá se restan las del espacio visto para que la escena empiece en
-/// el origen. Un tamaño vacío o negativo no debe hacer desaparecer el espacio:
-/// se dibuja con un mínimo visible. La rotación se normaliza a [0, 360).
+/// piso del espacio que se está viendo, los hijos y sus descendientes con su
+/// color sólido. Los contenedores con contenido se abren a la cámara. Las
+/// coordenadas del layout son absolutas; acá se restan las del espacio visto
+/// para que la escena empiece en el origen. Un tamaño vacío o negativo no debe
+/// hacer desaparecer el espacio: se dibuja con un mínimo visible. La rotación
+/// se normaliza a [0, 360).
 /// </summary>
 public static class Scene3DSceneBuilder
 {
     public const double minimum_side_centimeters = 5;
 
-    public const double nested_opacity = 0.35;
+    public const double nested_opacity = 1;
+
+    public const double furniture_container_opacity = 0.35;
 
     public const double floor_thickness_centimeters = 1;
+
+    public const string floor_color = "#59636F";
 
     public static IReadOnlyList<Scene3DBox> Build(
         IReadOnlyList<SpaceLayoutItemDto> layout,
@@ -33,6 +38,10 @@ public static class Scene3DSceneBuilder
         {
             spaces_by_id[item.Id] = item;
         }
+        var parent_ids = layout
+            .Select(item => item.ParentId)
+            .OfType<Guid>()
+            .ToHashSet();
 
         if (!spaces_by_id.TryGetValue(viewed_space_id, out var viewed))
         {
@@ -57,7 +66,16 @@ public static class Scene3DSceneBuilder
                 continue;
             }
 
-            boxes.Add(ToBox(item, viewed, depth == 1 ? 1 : nested_opacity));
+            var contains_spaces = parent_ids.Contains(item.Id);
+            var opacity = contains_spaces && item.Type != SpaceType.Room
+                ? furniture_container_opacity
+                : depth == 1 ? 1 : nested_opacity;
+            boxes.Add(ToBox(
+                item,
+                viewed,
+                opacity,
+                is_open_container: item.Type == SpaceType.Room || contains_spaces,
+                nesting_depth: depth.Value));
         }
 
         return boxes;
@@ -66,7 +84,9 @@ public static class Scene3DSceneBuilder
     public static Scene3DBox ToBox(
         SpaceLayoutItemDto space,
         SpaceLayoutItemDto viewed,
-        double opacity)
+        double opacity,
+        bool is_open_container = false,
+        int nesting_depth = 0)
     {
         var width = SanitizeSide(space.Width);
         var height = SanitizeSide(space.Height);
@@ -85,7 +105,13 @@ public static class Scene3DSceneBuilder
             PlanSpaceColor.Normalize(space.Color, space.Type),
             opacity,
             IsFloor: false,
-            IsRoom: space.Type == SpaceType.Room);
+            IsRoom: space.Type == SpaceType.Room,
+            IsOpenContainer: is_open_container || space.Type == SpaceType.Room,
+            NestingDepth: nesting_depth)
+        {
+            ShapeKind = space.ShapeKind,
+            ShapePoints = space.ShapePoints
+        };
     }
 
     /// <summary>
@@ -139,9 +165,13 @@ public static class Scene3DSceneBuilder
             floor_thickness_centimeters,
             depth,
             NormalizeRotation(viewed.RotationYDegrees),
-            PlanSpaceColor.Normalize(viewed.Color, viewed.Type),
+            floor_color,
             1,
-            IsFloor: true);
+            IsFloor: true)
+        {
+            ShapeKind = viewed.ShapeKind,
+            ShapePoints = viewed.ShapePoints
+        };
     }
 
     public static double NormalizeRotation(decimal rotation_y_degrees)

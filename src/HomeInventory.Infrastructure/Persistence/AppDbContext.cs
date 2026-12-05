@@ -189,6 +189,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         ConfigureDecimal(builder.Property(door => door.OffsetCentimeters));
         ConfigureDecimal(builder.Property(door => door.Width));
         ConfigureDecimal(builder.Property(door => door.Height));
+        builder.Property(door => door.IsOpening).IsRequired();
         builder.HasIndex(door => new { door.HouseholdId, door.WallId });
         builder.HasQueryFilter(door => door.HouseholdId == HouseholdId && door.DeletedAtUtc == null);
     }

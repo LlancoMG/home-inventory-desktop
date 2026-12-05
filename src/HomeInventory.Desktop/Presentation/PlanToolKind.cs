@@ -12,6 +12,7 @@ public enum PlanToolKind
     Ellipse,
     Polygon,
     Door,
+    Opening,
     Wall,
 }
 
@@ -19,8 +20,8 @@ public static class PlanToolKindExtensions
 {
     /// <summary>
     /// Figura que crea cada herramienta. Devuelve <c>false</c> para la
-    /// selección y para las herramientas de puertas y paredes, que no crean
-    /// espacios.
+    /// selección y para las herramientas de puertas, aberturas y paredes, que
+    /// no crean espacios.
     /// </summary>
     public static bool TryGetShapeKind(this PlanToolKind tool, out SpaceShapeKind shape_kind)
     {

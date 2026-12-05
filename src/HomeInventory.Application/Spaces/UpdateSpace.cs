@@ -49,6 +49,18 @@ public sealed class UpdateSpaceHandler
             return Result<long>.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
+        var existing_walls = await _db_context.SpaceWalls
+            .Where(wall => wall.SpaceId == space.Id)
+            .OrderBy(wall => wall.SortOrder)
+            .ToListAsync(cancellation_token);
+        var update_standard_perimeter = SpaceWallPerimeterBuilder.Matches(space, existing_walls);
+        var existing_wall_ids = existing_walls.Select(wall => wall.Id).ToHashSet();
+        List<SpaceDoor> existing_doors = existing_wall_ids.Count == 0
+            ? []
+            : await _db_context.SpaceDoors
+                .Where(door => existing_wall_ids.Contains(door.WallId))
+                .ToListAsync(cancellation_token);
+
         var details_result = space.UpdateDetails(
             command.Name,
             command.Description ?? space.Description,
@@ -93,6 +105,69 @@ public sealed class UpdateSpaceHandler
             if (!shape_result.IsSuccess)
             {
                 return Result<long>.Failure(new Error(shape_result.Error!.Code, shape_result.Error.Message, ErrorType.Validation));
+            }
+        }
+
+        if (update_standard_perimeter)
+        {
+            var perimeter = SpaceWallPerimeterBuilder.Build(space);
+            if (existing_doors.Count > 0 && perimeter.Count != existing_walls.Count)
+            {
+                return Result<long>.Failure(new Error(
+                    "Space.OpeningsRequireSamePerimeter",
+                    "Quita las puertas o aberturas antes de cambiar la cantidad de lados de la habitación.",
+                    ErrorType.Validation));
+            }
+
+            var rebuilt_walls = new List<(SpaceWall Wall, IReadOnlyList<SpaceDoor> Doors)>();
+            for (var index = 0; index < perimeter.Count; index++)
+            {
+                var segment = perimeter[index];
+                var wall_result = SpaceWall.Create(
+                    _db_context.HouseholdId,
+                    space.Id,
+                    segment.StartX,
+                    segment.StartZ,
+                    segment.EndX,
+                    segment.EndZ,
+                    SpaceWallPerimeterBuilder.standard_wall_thickness_centimeters,
+                    space.Height,
+                    index);
+                if (!wall_result.IsSuccess)
+                {
+                    return Result<long>.Failure(
+                        new Error(wall_result.Error!.Code, wall_result.Error.Message, ErrorType.Validation));
+                }
+
+                var doors = new List<SpaceDoor>();
+                foreach (var old_door in existing_doors.Where(door =>
+                    existing_walls.FindIndex(wall => wall.Id == door.WallId) == index))
+                {
+                    var door_result = SpaceDoor.Create(
+                        _db_context.HouseholdId,
+                        wall_result.Value!,
+                        old_door.OffsetCentimeters,
+                        old_door.Width,
+                        old_door.Height,
+                        old_door.IsOpening);
+                    if (!door_result.IsSuccess)
+                    {
+                        return Result<long>.Failure(
+                            new Error(door_result.Error!.Code, door_result.Error.Message, ErrorType.Validation));
+                    }
+
+                    doors.Add(door_result.Value!);
+                }
+
+                rebuilt_walls.Add((wall_result.Value!, doors));
+            }
+
+            _db_context.SpaceDoors.RemoveRange(existing_doors);
+            _db_context.SpaceWalls.RemoveRange(existing_walls);
+            foreach (var (wall, doors) in rebuilt_walls)
+            {
+                _db_context.SpaceWalls.Add(wall);
+                _db_context.SpaceDoors.AddRange(doors);
             }
         }
 

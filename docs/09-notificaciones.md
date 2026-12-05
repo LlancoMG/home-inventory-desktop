@@ -40,7 +40,7 @@ Nueva → Leída → (Pospuesta hasta una fecha) → Descartada o Resuelta autom
 ## 6. Presentación
 
 - **Escritorio:** icono de campana con contador en la barra superior; al abrirlo, lista ordenada por severidad y fecha; clic lleva al artículo o espacio y lo resalta en el plano. Aviso emergente discreto dentro de la ventana para las críticas.
-- **Móvil:** pantalla de notificaciones y contador en la barra; se actualiza al abrir la app y cada pocos segundos mientras está en primer plano (sin servicios en segundo plano en Android).
+- **Móvil:** el historial documenta una pantalla de notificaciones y contador que se actualiza al abrir la app y en primer plano. El checkout móvil actual no contiene el proyecto ni permite verificar ese comportamiento.
 - Solo se ven cuando la app está abierta; se acumulan mientras tanto.
 
 Implementado en `T-8.07`: la campana de la barra superior muestra el número de avisos sin leer y abre `NotificationsWindow`. La ventana presenta la lista ordenada, marca uno o todos como leídos, pospone 1, 3 o 7 días y descarta. El contador se refresca al iniciar, al actualizar la pantalla y al cerrar el centro de notificaciones. La navegación al artículo o espacio desde la lista queda para una tarea posterior. En la corrección del 2026-11-21 la lista vuelve a mostrarse (el estilo global de `ListViewItem` usaba un presentador de `GridView`), con título de 16 px, mensaje de 13 px y la entidad afectada («Artículo», «Lote de stock» o «Préstamo») junto al tipo y la fecha.

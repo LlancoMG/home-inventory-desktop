@@ -1,55 +1,42 @@
 # Inventario del Hogar
 
-Base inicial del cliente de escritorio para el inventario doméstico local-first.
+Aplicación local-first de inventario doméstico para Windows. La solución reúne dominio, casos de uso, persistencia, API HTTP y cliente WPF; el cliente Android se mantiene en un repositorio separado.
 
 ## Estado actual
 
-- Solución separada en `Domain`, `Application`, `Infrastructure`, `Api` y `Desktop`.
-- Dominio inicial con jerarquía de espacios y reglas de lotes.
-- Catálogo de espacios en memoria para validar el flujo de la interfaz.
-- Ventana WPF inicial con buscador, árbol de espacios, plano 2D de demostración y panel de detalle.
-- Endpoint de salud preparado en `/api/v1/health`.
-- Pruebas unitarias xUnit para las reglas iniciales de espacios y lotes.
-- Categorías con campos dinámicos y artículos con creación obligatoria del primer lote.
-- Traslados parciales, fusión de lotes compatibles y movimientos de stock inmutables.
-- Objetos de valor para dimensiones, posiciones y cantidades, con layout espacial absoluto.
-- Persistencia inicial con EF Core y SQLite, filtros por hogar, eliminación lógica y concurrencia optimista.
-- Spike SQLCipher/FTS5 verificado con búsqueda tolerante a tildes.
-- Migración inicial EF Core y seeder idempotente de categorías del sistema.
-- Búsqueda FTS5 indexada por hogar, con ranking y tolerancia a tildes.
-- Base Application con resultados tipados, errores, usuario actual y puerto de datos.
-- Gestor de clave maestra Windows con DPAPI y recuperación exportable.
-- Casos de uso de espacios CU-01 a CU-07 (crear, actualizar, mover, eliminar con cascada opcional, árbol jerárquico, contenido y layout 2D/3D).
-- Casos de uso de categorías CU-10 a CU-13 (crear, actualizar, definir campos dinámicos y listar con campos).
+- Escritorio WPF con API ASP.NET Core alojada en el mismo proceso, acceso a SQLite cifrada y autenticación por cuentas del hogar.
+- Casos de uso de espacios, categorías, artículos, lotes y movimientos de stock, búsqueda FTS5, adjuntos, préstamos y notificaciones.
+- Plano principal 2D y escena/editor 3D con paredes, puertas y aberturas persistentes. La búsqueda resalta el contenedor en el plano principal, sin navegar a subplanos.
+- Migraciones EF Core incrementales, pruebas de dominio, API y escritorio, y workflow de CI en GitHub Actions.
+- El plan, los requisitos y la documentación de arquitectura están en [`docs/00-indice.md`](docs/00-indice.md) y [`docs/13-planificacion.md`](docs/13-planificacion.md).
 
-La preparación inicial todavía requiere completar Visual Studio Community con las cargas de escritorio y MAUI, Android SDK, Git/repositorios, ejercicios de aprendizaje, CI y hooks locales. Esas tareas permanecen sin marcar en `docs/13-planificacion.md` porque no hay evidencia ejecutable de que estén completas.
+### Estado del repositorio móvil
 
-La persistencia SQLite cifrada, autenticación, casos de uso completos y la API alojada se incorporarán en las tareas siguientes del plan. La demostración actual no guarda datos.
+La documentación conserva el historial de implementación móvil, pero el checkout disponible de `home-inventory-mobile` no contiene una solución MAUI, código fuente, pruebas ni copia versionada del contrato OpenAPI. Por eso no se puede compilar ni validar el cliente móvil desde este workspace. Verifica [`docs/08-movil.md`](docs/08-movil.md) y el README de ese repositorio antes de asumir que esos artefactos están disponibles.
 
 ## Requisitos
 
-- SDK de .NET 10.
-- Windows 10/11 para ejecutar el proyecto WPF.
+- Windows 10/11 para ejecutar WPF.
+- .NET SDK 10; `global.json` selecciona la línea 10.0.
 
 ## UX/UI
 
-La guía reutilizable para mejorar la interfaz WPF está disponible en
-`../../.github/skills/desktop-ux-ui/SKILL.md`. Define tokens visuales, estados de
-interacción, accesibilidad y validaciones sin añadir dependencias de pago.
+La guía reutilizable para la interfaz WPF está en
+[`../../.github/skills/desktop-ux-ui/SKILL.md`](../../.github/skills/desktop-ux-ui/SKILL.md).
 
 ## Comandos
 
+Ejecuta desde la raíz de este repositorio:
+
 ```powershell
-dotnet build -warnaserror
+dotnet build HomeInventory.sln -warnaserror
+dotnet test HomeInventory.sln
+dotnet format HomeInventory.sln --verify-no-changes
 dotnet run --project src/HomeInventory.Desktop
-dotnet test --collect:"XPlat Code Coverage"
-dotnet format --verify-no-changes
 ```
 
-Para abrir el escritorio sin mostrar una consola, ejecuta
-`ejecutar_escritorio.vbs`. Si necesitas compilar, usa antes
-`ejecutar_escritorio.bat`.
+Para abrir el escritorio sin mostrar una consola, ejecuta `ejecutar_escritorio.vbs`. Si necesitas compilar primero, usa `ejecutar_escritorio.bat`.
 
-La validación actual se ejecutó con .NET SDK 10.0.402: compilación completa sin warnings, 97 pruebas correctas y 88,33 % de cobertura de líneas, excluyendo migraciones generadas.
+### Validación registrada
 
-La arquitectura sigue los documentos de `docs/02-arquitectura.md`, `docs/03-dominio.md` y `docs/04-aplicacion.md`.
+El 2026-12-04, con .NET SDK 10.0.402, `dotnet test HomeInventory.sln --no-restore` compiló la solución y pasó las 1.200 pruebas: Domain 558, API 73 y Desktop 569. Esta ejecución no recopiló cobertura; consulta CI para una medición de cobertura vigente.

@@ -93,8 +93,26 @@ public sealed class GetSpaceLayoutHandler
                     l.Space.ShapeKind,
                     l.Space.ShapePoints);
 
-                return walls_by_space.TryGetValue(l.Space.Id, out var space_walls)
-                    ? item with { Walls = space_walls }
+                if (walls_by_space.TryGetValue(l.Space.Id, out var space_walls))
+                {
+                    return item with { Walls = space_walls };
+                }
+
+                IReadOnlyList<SpaceWallDto> perimeter_walls = l.Space.WallPerimeterInitialized
+                    ? []
+                    : SpaceWallPerimeterBuilder.Build(l.Space)
+                    .Select(wall => new SpaceWallDto(
+                        Guid.Empty,
+                        wall.StartX,
+                        wall.StartZ,
+                        wall.EndX,
+                        wall.EndZ,
+                        SpaceWallPerimeterBuilder.standard_wall_thickness_centimeters,
+                        l.Space.Height,
+                        []))
+                    .ToList();
+                return perimeter_walls.Count > 0
+                    ? item with { Walls = perimeter_walls }
                     : item;
             })
             .OrderBy(l => l.Name)

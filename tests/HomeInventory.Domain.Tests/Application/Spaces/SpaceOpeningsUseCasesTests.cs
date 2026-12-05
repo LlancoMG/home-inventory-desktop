@@ -98,6 +98,10 @@ public sealed class SpaceOpeningsUseCasesTests : IDisposable
 
         Assert.True(result.IsSuccess);
         Assert.Empty(_db_context.SpaceWalls);
+        var reloaded = await new GetSpaceOpeningsHandler(_db_context)
+            .HandleAsync(new GetSpaceOpeningsQuery(space_id));
+        Assert.True(reloaded.IsSuccess);
+        Assert.Empty(reloaded.Value!);
     }
 
     [Fact]
@@ -133,7 +137,7 @@ public sealed class SpaceOpeningsUseCasesTests : IDisposable
 
         Assert.False(result.IsSuccess);
         Assert.Equal("SpaceWall.InvalidLength", result.Error!.Code);
-        Assert.Empty(_db_context.SpaceWalls);
+        Assert.Equal(4, await _db_context.SpaceWalls.CountAsync(wall => wall.SpaceId == space_id));
     }
 
     [Fact]

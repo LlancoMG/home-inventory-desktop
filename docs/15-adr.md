@@ -71,6 +71,8 @@ Consecuencias: ventajas, costos y riesgos.
 ### ADR-017 · Ramas cortas, commits convencionales y hooks locales
 **Contexto:** repos privados en plan gratuito con posibles límites de protección de ramas. **Decisión:** trunk-based con PR, commits convencionales en español y hooks Husky.Net. **Consecuencias:** historial limpio y `main` protegido por convención y herramienta local.
 
+**Estado del checkout (2026-12-04):** la decisión sigue vigente, pero no se encontró configuración de hooks versionada en el repositorio actual; la protección local registrada históricamente no es reproducible desde este checkout.
+
 ### ADR-018 · Spike de MAUI en Android (T-6.01)
 **Contexto:** ADR-004 dejó MAUI como decisión provisional y T-6.01 debía confirmarla en un celular real. **Decisión:** mantener MAUI para Android; el workload, el build `net10.0-android` y un APK firmado se probaron en un moto g32, donde la app arranca, renderiza y responde. **Consecuencias:** se requiere Android SDK y JDK 17; para instalar un APK de Debug manualmente hay que usar `-p:EmbedAssembliesIntoApk=true`. Detalle en `docs/adr/018-spike-maui-android.md`.
 

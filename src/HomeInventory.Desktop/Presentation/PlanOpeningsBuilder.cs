@@ -7,7 +7,16 @@ public sealed record PlanWallLine(
     double Y1,
     double X2,
     double Y2,
-    double Thickness);
+    double Thickness,
+    int WallIndex = -1,
+    string Color = "#8A94A3",
+    bool IsSelected = false);
+
+public sealed record PlanWallHandle(
+    double Left,
+    double Top,
+    int WallIndex,
+    bool IsStart);
 
 /// <summary>Hoja de una puerta dibujada como una línea perpendicular al muro.</summary>
 public sealed record PlanDoorLeaf(
@@ -32,7 +41,9 @@ public static class PlanOpeningsBuilder
         IReadOnlyList<SpaceWallDto> walls,
         double scale,
         double origin_x = PlanLayoutCalculator.margin,
-        double origin_y = PlanLayoutCalculator.margin)
+        double origin_y = PlanLayoutCalculator.margin,
+        string wall_color = "#8A94A3",
+        int selected_wall_index = -1)
     {
         if (scale <= 0)
         {
@@ -42,8 +53,9 @@ public static class PlanOpeningsBuilder
         var wall_lines = new List<PlanWallLine>();
         var door_leaves = new List<PlanDoorLeaf>();
 
-        foreach (var wall in walls)
+        for (var wall_index = 0; wall_index < walls.Count; wall_index++)
         {
+            var wall = walls[wall_index];
             var thickness = Math.Max(minimum_thickness_pixels, (double)wall.Thickness * scale);
             foreach (var (start, end) in SpaceOpeningGeometry.GetSolidSegments(wall))
             {
@@ -54,7 +66,10 @@ public static class PlanOpeningsBuilder
                     origin_y + ((double)start_z * scale),
                     origin_x + ((double)end_x * scale),
                     origin_y + ((double)end_z * scale),
-                    thickness));
+                    thickness,
+                    wall_index,
+                    wall_color,
+                    wall_index == selected_wall_index));
             }
 
             var length = SpaceOpeningGeometry.Length(wall);
@@ -68,6 +83,11 @@ public static class PlanOpeningsBuilder
 
             foreach (var door in wall.Doors)
             {
+                if (door.IsOpening)
+                {
+                    continue;
+                }
+
                 var (door_x, door_z) = SpaceOpeningGeometry.PointAt(
                     wall,
                     door.OffsetCentimeters);

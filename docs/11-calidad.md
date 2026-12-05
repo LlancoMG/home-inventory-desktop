@@ -13,7 +13,7 @@ Lograr una app **rápida, intuitiva y sin errores** mediante pruebas automática
 | Unitarias | Dominio (reglas RN-xx), validadores, ViewModels | xUnit, Shouldly, NSubstitute | La mayor parte |
 | Integración | Casos de uso con SQLite real, migraciones, FTS5, API completa | xUnit, `WebApplicationFactory` | Muchas |
 | Interfaz | Pruebas de humo de la ventana WPF y flujos críticos | FlaUI (MIT) | Pocas |
-| Móvil | ViewModels y cliente de la API; pruebas en dispositivo más adelante | xUnit, NSubstitute | Moderadas |
+| Móvil | Historial de pruebas de ViewModels y cliente; el checkout actual no incluye proyecto ni pruebas | xUnit, NSubstitute (según el historial) | No verificable en este checkout |
 | Rendimiento | Búsqueda, plano, arranque | BenchmarkDotNet, generador de datos | Por fase |
 
 Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas de pago. Se usa Shouldly; `AwesomeAssertions` es alternativa gratuita.
@@ -25,6 +25,7 @@ Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas
 - Se excluye de la medición únicamente: código generado, migraciones, clases `Program`, XAML y code-behind trivial, y los proyectos de pruebas.
 - Aclaración honesta: el 80 % de la «interfaz» se alcanza probando los ViewModels sin dibujar nada, más unas pocas pruebas de humo de las ventanas; probar cada píxel automáticamente no es realista ni útil.
 - Cobertura alta no basta: cada regla de negocio necesita casos válidos e inválidos.
+- Validación ejecutada el 2026-12-04: las 1.200 pruebas de la solución Desktop pasaron (558 Domain, 73 API y 569 Desktop). Esa ejecución no recopiló cobertura; no tratar porcentajes históricos como medición actual.
 
 ## 4. Convenciones de prueba
 

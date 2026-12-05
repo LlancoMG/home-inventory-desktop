@@ -39,6 +39,8 @@ La ruta se configura por variable o ajuste para poder cambiarla (por ejemplo, a 
 ```mermaid
 erDiagram
   HOUSEHOLD ||--o{ SPACE : tiene
+  SPACE ||--o{ SPACE_WALL : delimita
+  SPACE_WALL ||--o{ SPACE_DOOR : contiene
   HOUSEHOLD ||--o{ USER_ACCOUNT : tiene
   SPACE ||--o{ SPACE : contiene
   SPACE ||--o{ STOCK_LOT : guarda
@@ -52,7 +54,7 @@ erDiagram
   USER_ACCOUNT ||--o{ NOTIFICATION : recibe
 ```
 
-Las columnas siguen las entidades del documento 03. Tablas en `snake_case` plural (`stock_lots`, `stock_movements`).
+Las columnas siguen las entidades del documento 03. Tablas en `snake_case` plural (`stock_lots`, `stock_movements`, `space_walls`, `space_doors`). `space_walls` pertenece a un espacio; `space_doors` pertenece a un tramo y guarda el desplazamiento, ancho, altura e indicador `IsOpening`.
 
 ## 6. Convenciones de tablas
 
@@ -83,6 +85,8 @@ En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresA
 En `T-8.01` se añadieron `contacts` (`Name`, `Phone`, `Notes`) y `loans` (`ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAtUtc`, `ExpectedReturnDate`, `ReturnedAtUtc`, `Status`, `Notes`). `Status` se guarda como texto (`Open`/`Returned`; el vencido se calcula) e incluye los índices `(Status, ExpectedReturnDate)`, `ItemId` y `ContactId`. Las migraciones `AddContacts` y `AddLoans` son incrementales y no destructivas.
 
 En `T-8.06` se añadió `alert_settings` (`Id`, `ExpiryAlertDays`, `WarrantyAlertDays`, `LoanDueSoonDays` y las columnas comunes de auditoría). `Id` coincide con `HouseholdId`, de modo que existe como máximo una configuración por hogar; el filtro global limita las consultas al hogar actual. La migración `AddAlertSettings` es incremental y no destructiva.
+
+En `T-9.11` se añadieron `space_walls` y `space_doors` para persistir la geometría de paredes y sus huecos. `AddSpaceOpenings` agrega ambas tablas; `AddWallOpenings` añade `IsOpening` con valor predeterminado `false`, preservando las puertas existentes. `AddWallPerimeterInitialization` añade `spaces.WallPerimeterInitialized` para conservar perímetros vacíos elegidos explícitamente y evitar que el perímetro estándar se regenere al cargar el plano.
 
 ## 7. Índices sugeridos
 
@@ -126,6 +130,8 @@ La consulta a Open Food Facts (`T-6.10`, ADR-021) tampoco modifica el esquema ni
 - Migraciones de EF Core, incrementales y versionadas. Nunca se edita una migración ya aplicada.
 - Antes de aplicar una migración al arrancar se **hace una copia de la base**.
 - Los datos semilla (categorías y campos del sistema) son idempotentes.
+- `AddWallOpenings` añade `IsOpening` a `space_doors` con valor predeterminado `false`; así las puertas existentes conservan su interpretación y el editor puede persistir huecos sin hoja ni cambio en los datos de la habitación.
+- `AddWallPerimeterInitialization` añade `spaces.WallPerimeterInitialized`. Las habitaciones nuevas guardan paredes estándar; en espacios antiguos el plano puede dibujar el perímetro estándar mientras el indicador sea `false`. Al guardar explícitamente paredes, puertas o aberturas se marca como inicializado, incluso si el usuario dejó el perímetro vacío, para no regenerarlo después.
 
 ## 11. Respaldo
 

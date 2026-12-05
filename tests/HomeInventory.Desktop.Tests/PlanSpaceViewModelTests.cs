@@ -1,4 +1,5 @@
-﻿using HomeInventory.Desktop.Presentation;
+﻿using HomeInventory.Application.Spaces;
+using HomeInventory.Desktop.Presentation;
 using HomeInventory.Desktop.ViewModels;
 using HomeInventory.Domain.Spaces;
 using Xunit;
@@ -50,6 +51,60 @@ public sealed class PlanSpaceViewModelTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => plan_space.ApplyScale(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => plan_space.ApplyScale(-1));
+    }
+
+    [Fact]
+    public void BoundaryColor_IsWhiteForRooms()
+    {
+        var first = new PlanSpaceViewModel(new PlanSpaceGeometry(
+            Guid.Parse("20000000-0000-0000-0000-000000000001"),
+            "Sala",
+            SpaceType.Room,
+            "#4466AA",
+            0,
+            0,
+            400,
+            300,
+            0,
+            1));
+        var second = new PlanSpaceViewModel(new PlanSpaceGeometry(
+            Guid.Parse("30000000-0000-0000-0000-000000000001"),
+            "Cocina",
+            SpaceType.Room,
+            "#4466AA",
+            0,
+            0,
+            400,
+            300,
+            0,
+            1));
+
+        Assert.Equal("#FFFFFF", first.BoundaryColor);
+        Assert.Equal("#FFFFFF", second.BoundaryColor);
+    }
+
+    [Fact]
+    public void WallLines_UseTheSpaceFillColor()
+    {
+        var plan_space = new PlanSpaceViewModel(new PlanSpaceGeometry(
+            Guid.NewGuid(),
+            "Sala",
+            SpaceType.Room,
+            "#18B7A0",
+            0,
+            0,
+            400,
+            300,
+            0,
+            1)
+        {
+            Walls = [new SpaceWallDto(Guid.NewGuid(), 50, 50, 250, 50, 8, 250, [])]
+        });
+
+        plan_space.ApplyScale(1);
+
+        Assert.Single(plan_space.WallLines);
+        Assert.Equal(plan_space.Color, plan_space.WallLines[0].Color);
     }
 
     [Fact]

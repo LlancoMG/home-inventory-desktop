@@ -36,9 +36,9 @@ Si Avalonia fuera necesaria en el futuro (Linux o macOS), los ViewModels y la ca
 ```
 
 - Buscador siempre arriba; atajo `Ctrl+K` o `Ctrl+F`.
-- El árbol de espacios ya no se muestra: la navegación usa el plano, la vista 3D, las migas de pan y el buscador. El panel izquierdo contiene la paleta de herramientas del plano 2D (seleccionar, crear rectángulo, óvalo o polígono, colocar puertas, dibujar paredes y ajustar la vista).
+- El árbol de espacios ya no se muestra: todo ocurre en el plano principal de la casa. El buscador, el plano y la vista 3D seleccionan espacios sin abrir subplanos de habitación ni de mueble. El panel izquierdo contiene la paleta de herramientas del plano 2D (seleccionar, crear rectángulo, óvalo o polígono, colocar puertas, dibujar paredes y ajustar la vista).
 - El panel derecho se pliega para ganar espacio y recuerda su estado.
-- Al elegir un resultado de búsqueda: el panel derecho muestra datos y foto, y el plano resalta la ubicación.
+- Al elegir un resultado de búsqueda: el panel derecho muestra datos y foto, y el plano principal resalta en dorado el mueble contenedor, sin cambiar de nivel ni entrar a su interior.
 
 ### 3.1 Bandeja y servidor local
 
@@ -53,14 +53,14 @@ En `T-5.05` la app hospeda la API dentro del mismo proceso. Al cerrar la ventana
 
 1. El usuario escribe; se espera unos 150 ms sin teclear (debounce) y se consulta `SearchItems`.
 2. Se despliega la **lista de coincidencias** bajo el buscador (nombre, categoría, ubicación abreviada, cantidad).
-3. Al seleccionar un nombre: datos a la derecha, ruta completa (Casa › Cocina › Alacena › Estante 2) y resaltado en la vista central, entrando al nivel correcto del plano.
+3. Al seleccionar un nombre: datos a la derecha, ruta completa (Casa › Cocina › Alacena › Estante 2) y resaltado en dorado del mueble contenedor en el plano principal de la casa, sin cambiar de nivel ni abrir el interior de los muebles.
 4. Filtros rápidos: categoría, espacio, «vence pronto», «stock bajo», «prestados».
 
 ## 5. Plano 2D (vista aérea) — prioridad alta
 
 Es la vista principal por ser la más simple y útil.
 
-- **Niveles:** el plano muestra los hijos del espacio actual desde arriba: al abrir una casa, sus habitaciones; al entrar en una habitación, sus muebles; al entrar en un mueble, estantes y cajas. Doble clic entra; hay migas de pan para volver.
+- **Plano único:** el plano muestra siempre la casa completa desde arriba, con las habitaciones y sus muebles, estantes y cajas anidados. Seleccionar un espacio no cambia de nivel; el detalle y las acciones se muestran en el panel y la tabla inferior. El doble clic solo enfoca y acerca el espacio dentro del plano principal.
 - **Dibujo:** cada espacio usa un **rectángulo, un óvalo o un polígono libre** de su color con el nombre; el color y la figura los define el espacio.
 - **Edición con el mouse:** arrastrar para mover, tiradores para redimensionar y rotar, imanes a una cuadrícula y a los bordes de los espacios vecinos, zoom con la rueda, desplazamiento con botón central o `Espacio` + arrastre. El clic derecho sobre el plano crea un espacio en ese punto.
 - **Artículos:** se arrastran desde el panel o el buscador hacia un espacio del plano (cambia la ubicación), y entre espacios en el propio plano. Dentro de cajas y estantes se muestran como lista o pequeños marcadores.
@@ -79,7 +79,7 @@ En `T-7.05` (2026-11-10) la **navegación jerárquica** queda completa: un doble
 
 En `T-7.06` (2026-11-11) se pueden **mover artículos arrastrándolos** desde la lista «Contenido del espacio» o desde el buscador hasta un subespacio del plano. El resultado del buscador incluye un tirador «⠿» que inicia el arrastre sin seleccionar la fila, de modo que el panel no se cierre antes de soltar. Mientras se arrastra, el espacio compatible (habitación, mueble, estante o caja) se resalta en verde; al soltar se confirma el movimiento, se trasladan todos los lotes activos del artículo y se recargan los datos sin cambiar el nivel que se está viendo. La casa, que solo agrupa la jerarquía, rechaza el arrastre.
 
-En `T-7.07` (2026-11-11) al elegir un **resultado de búsqueda** el plano se sitúa en el nivel padre del espacio que contiene el artículo y **resalta ese espacio con un borde azul**. Si el artículo está directamente en una habitación, se sube al nivel de la casa; si está en un mueble, se muestra la habitación con el mueble resaltado. El resaltado desaparece al navegar a otro espacio, al borrar la búsqueda o al mover el artículo.
+En `T-7.07` (2026-11-11) al elegir un **resultado de búsqueda** el plano se sitúa en el nivel que contiene al **contenedor de primer nivel** del artículo y lo resalta con un **borde dorado**. Si el artículo está en una caja o un estante dentro de un mueble, se muestra la habitación y se resalta el mueble completo, sin entrar a su interior. Si está directamente en una habitación, se resalta la habitación en el plano de su padre. El resaltado desaparece al navegar a otro espacio, al borrar la búsqueda o al mover el artículo.
 
 En `T-7.08` (2026-11-11) los cambios de diseño del plano se pueden **deshacer y rehacer** con `Ctrl+Z` y `Ctrl+Y` (o `Ctrl+Mayús+Z`), o con los botones «↶» y «↷». Cada movimiento, redimensionado o giro guardado añade un comando a una pila de hasta 50 pasos; deshacer y rehacer guardan el diseño en la base de datos con el control de versión habitual. La pila se limpia al cambiar de nivel, y los atajos se ignoran mientras se escribe en un cuadro de texto. La misma pila se reutilizará en el editor 3D.
 
@@ -115,9 +115,9 @@ El spike cubrió 251 de 259 líneas de `Scene3D*` (96,9 %) con 27 pruebas y qued
 En `T-9.02` (2026-11-15) la escena se construye con el diseño completo de `GetSpaceLayout` (`SpaceLayoutItemDto` con posiciones absolutas), no con los `SpaceDto` del nivel:
 
 - Se dibuja el **piso del espacio actual** como una caja fina de 1 cm (`Id = Guid.Empty`, `IsFloor = true`), con la cara superior en Y = 0. El piso no es seleccionable: un clic en él limpia la selección.
-- Los **hijos directos** se dibujan sólidos (`Opacity = 1`) y los **descendientes** más profundos con opacidad `0,35`; los espacios de otras ramas se filtran. Es el mismo criterio visual que el plano 2D.
+- Los **hijos y descendientes** se dibujan opacos para que las paredes bloqueen la vista correctamente; los contenedores con contenido se abren a la cámara ocultando las caras cercanas. Los espacios de otras ramas se filtran.
 - Las coordenadas absolutas se restan respecto del espacio visto, así que la escena empieza en el origen; la rotación se normaliza a [0, 360) y un lado menor que 5 cm se dibuja con ese mínimo.
-- `Scene3DViewModel` recibe el layout y el id del espacio visto. La selección ignora el piso y el encabezado agrega «atenuado» cuando la caja es un descendiente.
+- `Scene3DViewModel` recibe el layout y el id del espacio visto. La selección ignora el piso.
 - `IDialogService.ShowScene3D(layout, viewed_space_id)` y `MainViewModel.OpenScene3DCommand` abren la ventana con el layout del nivel. Si el layout no está disponible, `Scene3DSceneBuilder.BuildFallbackLayout` arma un diseño mínimo con el espacio actual y sus hijos directos.
 - `Scene3DSceneBuilder` cubre el 99,2 % de líneas y 93,3 % de ramas; `Scene3DVisualBuilder` y `Scene3DViewModel`, el 100 %. La suite del escritorio queda en **266 pruebas Desktop** y **848** en total (Domain 509 · API 73 · Desktop 266).
 
@@ -216,15 +216,54 @@ En la corrección del 2026-11-30 el dibujo de paredes se vuelve encadenado y la 
 - **Espacios con el mouse:** con Rectángulo u Óvalo se marca una esquina con el primer clic y se define el tamaño arrastrando y soltando, o moviendo el mouse y haciendo un segundo clic en la esquina opuesta. Al terminar se abre el formulario con la posición, el ancho, la profundidad y el nombre de la habitación. Una vista previa muestra la figura y las medidas en centímetros, en verde si es válida y en rojo si es demasiado pequeña.
 - **Espacios poligonales:** con Polígono se agregan vértices con clics; el doble clic o un clic sobre el primer vértice cierra la figura y abre el formulario con los puntos normalizados. `Esc` o cambiar de herramienta descarta el borrador en cualquier momento.
 - **Contorno cerrado = habitación:** si la cadena de paredes vuelve al punto inicial, se pide el nombre y la forma, se crea una habitación hija con esa figura y las paredes del contorno se trasladan de la habitación padre a la nueva. El contorno puede ser de tres o más lados y se guarda como polígono.
-- **Interior visible en 3D:** las habitaciones (`SpaceType.Room`) se dibujan como cinco caras separadas (piso y cuatro paredes) y `Scene3DView` oculta las caras laterales que la cámara mira desde afuera. Las paredes guardadas siguen el mismo corte, de modo que en una habitación se ven el piso, los muebles y las paredes del fondo, nunca el techo. El corte se recalcula al orbitar, con `WASD` y durante los vuelos.
+- **Interior visible en 3D:** los contenedores con contenido se dibujan como caras separadas; las paredes cercanas de las habitaciones se ocultan y no se dibuja techo. El piso principal tiene un color propio, y los pisos interiores se separan ligeramente para evitar superficies coplanares. Los muebles contenedores conservan sus paredes semitransparentes; los offsets entre niveles evitan el parpadeo al tocar otras superficies. Las puertas quedan visibles desde ambos lados y la cara de referencia de la habitación no se dibuja detrás de la hoja.
+- **Edición 3D:** al seleccionar un mueble, el panel derecho muestra ancho, profundidad y altura en milímetros, escala proporcional, distancia al suelo, giro Y y bloqueo de posición. Se puede mover en X/Z arrastrando el mueble; las paredes detienen el movimiento, permiten deslizar y atraen el mueble al quedar cerca. El arrastre con `Mayús`, la flecha vertical y la distancia al suelo permiten subir o bajar sin atravesar el piso; estos controles manuales pueden atravesar paredes. El candado bloquea todos los cambios de posición, pero no el tamaño ni el giro. Ya no hay tiradores de redimensionamiento en la escena. El mouse queda reservado para seleccionar y mover; `WASD`, `Q`/`E` y la rueda siguen navegando la cámara. Los cambios de posición, tamaño y giro se guardan en centímetros y se recarga el nivel.
+- **Validación:** compilación con advertencias tratadas como errores.
 - Cobertura: pruebas nuevas de encadenado, cancelación, umbral de dos cuadrículas, cierre de habitación, borrador de rectángulo y polígono, y caras ocultas de una habitación en la vista 3D. La suite queda en **1.144 pruebas** (Domain 557 · API 73 · Desktop 514).
+
+En la corrección del 2026-12-01 se estabiliza la vista 3D y se limpia el dibujo de las puertas:
+
+- **Sin parpadeo por caras coplanares:** además de los pisos interiores, las caras laterales de las habitaciones se separan 0,1 cm de su borde lógico, de modo que dos habitaciones contiguas (o una habitación y el piso del nivel) no comparten plano. Los tramos de pared se hunden 0,5 cm en el piso, el dintel se solapa con la hoja y la hoja sobresale 0,5 cm del hueco. La cámara usa planos de recorte de 5 y 100.000 cm en lugar de 1 y 1.000.000, lo que reparte mejor la precisión del búfer de profundidad.
+- **Corte una vez por encuadre:** `ApplyCamera` asigna posición, dirección y vector arriba con una marca interna; `CameraChanged` ignora esos eventos intermedios y el corte de paredes y caras se recalcula una sola vez, al final. Los cambios externos de cámara (rueda, animaciones) siguen actualizando el corte.
+- **Puertas en el borde de una habitación:** si una pared coincide con el borde de su habitación y contiene puertas, no se dibujan sus tramos macizos ni el dintel gris: solo queda la hoja, que se ve desde ambos lados. La cara de habitación que quedaría detrás también se omite. Las paredes interiores conservan sus tramos y su dintel.
+- **Validación:** 535 pruebas de escritorio y 1.165 en total (Domain 557 · API 73 · Desktop 535); compilación con advertencias tratadas como errores.
+
+En la corrección del 2026-12-01 se incorpora la herramienta **Abertura**:
+
+- Dos clics sobre una misma pared persistida definen los extremos del hueco; los puntos se ajustan a la pared y no se acepta el interior de la habitación ni el espacio sin pared. La altura es de 210 cm (limitada a la altura de la pared), y el dintel se conserva.
+- El hueco se distingue de una puerta mediante `IsOpening`: en el plano 2D se omite la hoja y se interrumpe el muro; en 3D se conservan los tramos laterales y el dintel con las proporciones reales. La habitación, sus medidas, forma, posición y color no cambian.
+- `Ctrl+Z` y `Ctrl+Y` deshacen y rehacen la abertura junto con el historial de paredes y puertas. La migración aditiva `AddWallOpenings` incorpora el indicador sin modificar los registros de puertas existentes.
+
+En la corrección del 2026-12-01 las paredes guardadas se pueden seleccionar, editar y eliminar:
+
+- Al seleccionar un tramo aparecen controles en sus extremos; al arrastrarlos se actualiza la pared con el mismo ajuste a otros tramos. `Supr` elimina la pared seleccionada con el historial habitual. Editar o eliminar conserva las puertas y aberturas restantes del conjunto.
+- El color de las paredes se toma de la habitación a la que pertenecen. En 3D, los pisos y habitaciones conservan su forma rectangular, ovalada o poligonal y las paredes siguen ese color, en vez de mostrar un contorno rectangular genérico.
+- La creación encadenada y el cierre del perímetro para crear una habitación siguen funcionando.
+- Validación: 547 pruebas de escritorio pasan.
+
+En la corrección del 2026-12-01:
+
+- Seleccionar un espacio en 3D no inicia una transformación ni mueve la cámara. El arrastre de muebles captura el puntero solo al superar el umbral de movimiento.
+- Las aberturas se reflejan en paredes coincidentes de habitaciones contiguas al construir la escena 3D, para que el hueco se vea desde ambos lados sin duplicar datos guardados.
+- Las paredes 2D y 3D usan el color de relleno elegido para cada habitación. Los bordes blancos del plano 2D se interrumpen en puertas y aberturas, también en el borde de una habitación contigua que comparte el hueco; el resaltado de selección conserva prioridad.
+- Seleccionar un espacio en el plano 2D no inicia el arrastre ni reinicia el desplazamiento actual: el puntero debe desplazarse al menos 8 px. El paneo del lienzo no cambia las posiciones guardadas de los espacios.
+- La órbita 3D con Q/E conserva la distancia y el campo de visión actuales de la cámara.
+
+En la corrección del 2026-12-04 la búsqueda y la navegación quedan en el plano principal:
+
+- **Plano único:** la vista 2D y la 3D muestran siempre la casa completa, con todas las habitaciones y los muebles anidados. Ya no hay subplanos de habitación ni de mueble: seleccionar, crear, editar o eliminar un espacio recarga el plano principal sin cambiar de nivel.
+- **Búsqueda:** al elegir un resultado, el panel derecho muestra el artículo y el plano principal resalta en dorado el mueble contenedor (o la habitación si el artículo está directamente en ella). Un artículo guardado en una caja dentro de un estante dentro de una alacena resalta la alacena completa, sin abrir su interior, tanto en 2D como en 3D.
+- **Navegación:** se retiraron las migas de pan, el botón «Subir», los atajos `Alt` + `←` / `Retroceso` y la navegación del árbol oculto. El doble clic solo enfoca y acerca el espacio dentro del plano principal; el menú contextual permite crear subespacios, agregar artículos, editar y eliminar sin cambiar de plano.
+- **Color:** el borde del resultado de búsqueda es dorado en ambos temas y conserva 3 px de grosor también en los muebles anidados.
+- **Validación:** 569 pruebas de escritorio y 1.200 en total (Domain 558 · API 73 · Desktop 569); compilación con advertencias tratadas como errores.
 
 ## 7. Editor 3D
 
-- Arrastrar espacios con el mouse sobre el plano de suelo (ejes X y Z); eje vertical con una tecla modificadora.
-- Manipuladores para rotar y redimensionar; imanes y límites dentro del espacio padre; colisiones simples entre hermanos.
-- Arrastrar artículos de un contenedor a otro (casa, caja, estante o mueble).
-- Mismas operaciones y misma pila de deshacer que el plano 2D.
+La selección de un mueble en la vista 3D habilita el inspector lateral: las tres dimensiones se editan en milímetros y, por defecto, mantienen las proporciones. Junto a esos controles se muestra el mismo detalle del plano, con nombre, tipo, descripción, dimensiones, subespacios, lotes y acciones para editar, crear subespacios, agregar artículos o eliminar. Así se puede administrar el contenido del mueble sin perder la selección 3D. El giro permitido es alrededor del eje Y. El candado bloquea cualquier cambio de posición, sin impedir la escala o el giro. La selección permanece activa después de guardar y recargar los cambios.
+
+El arrastre sobre el suelo modifica X/Z, se detiene ante las paredes, desliza a lo largo de ellas y se imanta al suelo y a las paredes próximas. La flecha superior, `Mayús` + arrastre y el campo de distancia al suelo mueven el mueble en Y sin volver a pegarlo al suelo durante movimientos pequeños; estos controles permiten atravesar paredes, pero nunca dejan que el objeto quede bajo el suelo. Las dimensiones, la posición y el giro se persisten al confirmar y al recargar la escena. `Ctrl+Z` y `Ctrl+Y`, y los botones de deshacer/rehacer, comparten el historial entre los cambios del plano 2D y del editor 3D.
+
+Las paredes interiores sin un lado exterior definido también se recortan desde el lado de la cámara. Las hojas de las puertas permanecen visibles desde ambos lados, y la cara de habitación que quedaría detrás de una puerta se omite.
 
 ## 8. Pantallas y diálogos
 

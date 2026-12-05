@@ -110,7 +110,8 @@ public sealed class PlanDoorToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        var wall = Assert.Single(saved.Value!);
+        Assert.Equal(4, saved.Value!.Count);
+        var wall = Assert.Single(saved.Value!, item => item.Doors.Count > 0);
         var door = Assert.Single(wall.Doors);
         Assert.Equal(80m, door.Width);
         Assert.Equal(210m, door.Height);
@@ -307,7 +308,7 @@ public sealed class PlanDoorToolTests
 
         var saved = await context.Service.GetSpaceOpeningsAsync(room_id);
         Assert.True(saved.IsSuccess);
-        Assert.Empty(saved.Value!);
+        Assert.Equal(4, saved.Value!.Count);
         Assert.False(view_model.HasDoorPreview);
         Assert.Equal(PlanToolKind.Select, view_model.ActivePlanTool);
     }
