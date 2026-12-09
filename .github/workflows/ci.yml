@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build-test:
-    name: Compilar, probar y exportar contrato
+    name: Compilar y probar
     runs-on: windows-latest
     steps:
       - name: Obtener el código
@@ -31,16 +31,6 @@ jobs:
 
       - name: Revisar paquetes vulnerables
         run: dotnet list HomeInventory.sln package --vulnerable --include-transitive
-
-      - name: Exportar contrato OpenAPI
-        run: pwsh -File scripts/export-openapi.ps1 -Configuration Release
-
-      - name: Subir contrato OpenAPI
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi
-          path: contract/openapi.json
-          if-no-files-found: error
 
       - name: Subir cobertura
         if: always()
