@@ -1,0 +1,865 @@
+﻿using HomeInventory.Application.Common;
+using HomeInventory.Domain.Items;
+
+namespace HomeInventory.Application.Assistant;
+
+public enum AssistantConversationState
+{
+    Idle,
+    AwaitingDuplicateResolution,
+    AwaitingDestination,
+    AwaitingConfirmation,
+    AwaitingDetails
+}
+
+public enum AssistantPendingKind
+{
+    PhotoLoad,
+    TextLoad,
+    OptionalDetails
+}
+
+public enum AssistantPendingStep
+{
+    ResolveDuplicates,
+    ChooseDestination,
+    ConfirmLoad,
+    ConfirmTextLoad,
+    AskOptionalField
+}
+
+/// <summary>
+/// Datos opcionales que se piden después de guardar un artículo escrito en el
+/// chat. El orden es fijo y cada uno se puede omitir.
+/// </summary>
+public enum AssistantOptionalField
+{
+    ExpiryDate,
+    Quantity,
+    Description,
+    Brand,
+    Category,
+    MinimumStock
+}
+
+public enum AssistantCancelOutcome
+{
+    Cancelled,
+    NothingToCancel,
+    Expired
+}
+
+public enum AssistantDuplicateAction
+{
+    CreateNew,
+    AddToExisting,
+    Skip
+}
+
+public sealed record AssistantDuplicateMatch(
+    Guid ItemId,
+    string Name,
+    string CategoryName,
+    string LocationPath,
+    decimal TotalQuantity,
+    UnitOfMeasure Unit,
+    string MatchedBy);
+
+public sealed record AssistantDraftItem(
+    string Name,
+    string CategoryName,
+    decimal Quantity,
+    UnitOfMeasure Unit,
+    DateOnly? ExpiryDate = null,
+    string? Brand = null,
+    string? Barcode = null,
+    bool IsEstimated = false,
+    IReadOnlyDictionary<string, string>? Attributes = null)
+{
+    public Guid CategoryId { get; init; }
+
+    public AssistantDuplicateMatch? Duplicate { get; init; }
+
+    public AssistantDuplicateAction? DuplicateAction { get; init; }
+
+    /// <summary>
+    /// La cantidad vino en el pedido («agregá 2 leches»); el alta por texto no
+    /// vuelve a preguntarla entre los datos opcionales.
+    /// </summary>
+    public bool QuantityProvided { get; init; }
+
+    public bool NeedsDuplicateResolution => Duplicate is not null && DuplicateAction is null;
+}
+
+public sealed record AssistantPendingOperation(
+    string Token,
+    AssistantPendingStep Step,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt,
+    IReadOnlyList<AssistantDraftItem> Items,
+    AssistantDestination? Destination = null)
+{
+    public AssistantPendingKind Kind { get; init; } = AssistantPendingKind.PhotoLoad;
+
+    public string? DestinationQuery { get; init; }
+
+    public IReadOnlyList<AssistantDestination> DestinationOptions { get; init; } = [];
+
+    public IReadOnlyList<AssistantCategoryOption> CategoryOptions { get; init; } = [];
+
+    public UnitOfMeasure? PendingUnit { get; init; }
+
+    public IReadOnlyList<AssistantCategoryField> PendingChoiceFields { get; init; } = [];
+
+    public AssistantCategoryField? PendingChoiceField { get; init; }
+
+    public Guid? SavedItemId { get; init; }
+
+    public string? SavedItemName { get; init; }
+
+    public AssistantOptionalField? OptionalField { get; init; }
+
+    public IReadOnlyList<AssistantOptionalField> RemainingFields { get; init; } = [];
+
+    public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
+
+    public int? NextDuplicateIndex()
+    {
+        for (var index = 0; index < Items.Count; index++)
+        {
+            if (Items[index].NeedsDuplicateResolution)
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+}
+
+public sealed record AssistantConfirmedLoad(
+    string Token,
+    IReadOnlyList<AssistantDraftItem> Items,
+    AssistantDestination Destination,
+    DateTimeOffset ConfirmedAt);
+
+/// <summary>
+/// Estado de una conversación por chat. Mantiene una sola operación pendiente,
+/// con token opaco, vencimiento y consumo único: un botón repetido o viejo no
+/// puede duplicar un alta.
+/// </summary>
+public sealed class AssistantConversation
+{
+    public const int maximum_items = 10;
+    public static readonly TimeSpan default_pending_lifetime = TimeSpan.FromMinutes(10);
+
+    private readonly object _sync = new();
+    private AssistantPendingOperation? _pending;
+    private Guid? _last_destination_id;
+
+    public AssistantConversation(long chat_id)
+    {
+        ChatId = chat_id;
+    }
+
+    public long ChatId { get; }
+
+    public AssistantConversationState State
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return PendingState(_pending);
+            }
+        }
+    }
+
+    public AssistantPendingOperation? Pending
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _pending;
+            }
+        }
+    }
+
+    public Guid? LastDestinationId
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _last_destination_id;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Inicia una carga pendiente. El destino todavía no se conoce: la
+    /// conversación queda esperando que el usuario lo elija.
+    /// </summary>
+    public Result<AssistantPendingOperation> BeginLoad(
+        IReadOnlyList<AssistantDraftItem> items,
+        DateTimeOffset now,
+        TimeSpan? lifetime = null)
+    {
+        lock (_sync)
+        {
+            ExpireIfNeeded(now);
+
+            if (items is null || items.Count == 0)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NoItems);
+            }
+
+            if (items.Count > maximum_items)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.TooManyItems);
+            }
+
+            if (_pending is not null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.OperationInProgress);
+            }
+
+            var effective_lifetime = lifetime ?? default_pending_lifetime;
+            if (effective_lifetime <= TimeSpan.Zero)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidLifetime);
+            }
+
+            var copied_items = items.ToArray();
+            var initial_step = copied_items.Any(item => item.NeedsDuplicateResolution)
+                ? AssistantPendingStep.ResolveDuplicates
+                : AssistantPendingStep.ChooseDestination;
+
+            _pending = new AssistantPendingOperation(
+                Guid.CreateVersion7().ToString("N"),
+                initial_step,
+                now,
+                now.Add(effective_lifetime),
+                copied_items);
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> BeginTextLoad(
+        AssistantDraftItem item,
+        string? destination_query,
+        DateTimeOffset now,
+        TimeSpan? lifetime = null)
+    {
+        lock (_sync)
+        {
+            ExpireIfNeeded(now);
+
+            if (item is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NoItems);
+            }
+
+            if (_pending is not null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.OperationInProgress);
+            }
+
+            var effective_lifetime = lifetime ?? default_pending_lifetime;
+            if (effective_lifetime <= TimeSpan.Zero)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidLifetime);
+            }
+
+            var initial_step = item.NeedsDuplicateResolution
+                ? AssistantPendingStep.ResolveDuplicates
+                : AssistantPendingStep.ChooseDestination;
+
+            var query = string.IsNullOrWhiteSpace(destination_query)
+                ? null
+                : destination_query.Trim();
+
+            _pending = new AssistantPendingOperation(
+                Guid.CreateVersion7().ToString("N"),
+                initial_step,
+                now,
+                now.Add(effective_lifetime),
+                [item])
+            {
+                Kind = AssistantPendingKind.TextLoad,
+                DestinationQuery = query
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> BeginRetryLoad(
+        IReadOnlyList<AssistantDraftItem> failed_items,
+        AssistantDestination destination,
+        DateTimeOffset now,
+        TimeSpan? lifetime = null)
+    {
+        lock (_sync)
+        {
+            ExpireIfNeeded(now);
+
+            if (failed_items is null || failed_items.Count == 0)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NoItems);
+            }
+
+            if (failed_items.Count > maximum_items)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.TooManyItems);
+            }
+
+            if (_pending is not null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.OperationInProgress);
+            }
+
+            if (destination is null || destination.SpaceId == Guid.Empty)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DestinationRequired);
+            }
+
+            var effective_lifetime = lifetime ?? default_pending_lifetime;
+            if (effective_lifetime <= TimeSpan.Zero)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidLifetime);
+            }
+
+            _pending = new AssistantPendingOperation(
+                Guid.CreateVersion7().ToString("N"),
+                AssistantPendingStep.ConfirmLoad,
+                now,
+                now.Add(effective_lifetime),
+                [.. failed_items],
+                destination);
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Pasa a la fase de datos opcionales después de guardar el artículo. La
+    /// operación pendiente deja de bloquear una carga nueva cuando se complete o
+    /// se cancele.
+    /// </summary>
+    public Result<AssistantPendingOperation> BeginOptionalDetails(
+        Guid item_id,
+        string item_name,
+        DateTimeOffset now,
+        TimeSpan? lifetime = null,
+        IReadOnlyCollection<AssistantOptionalField>? skipped_fields = null)
+    {
+        lock (_sync)
+        {
+            ExpireIfNeeded(now);
+
+            if (item_id == Guid.Empty || string.IsNullOrWhiteSpace(item_name))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NoItems);
+            }
+
+            if (_pending is not null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.OperationInProgress);
+            }
+
+            var effective_lifetime = lifetime ?? default_pending_lifetime;
+            if (effective_lifetime <= TimeSpan.Zero)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidLifetime);
+            }
+
+            var fields = new[]
+            {
+                AssistantOptionalField.ExpiryDate,
+                AssistantOptionalField.Quantity,
+                AssistantOptionalField.Description,
+                AssistantOptionalField.Brand,
+                AssistantOptionalField.Category,
+                AssistantOptionalField.MinimumStock
+            };
+            if (skipped_fields is { Count: > 0 })
+            {
+                fields = fields.Where(field => !skipped_fields.Contains(field)).ToArray();
+            }
+
+            _pending = new AssistantPendingOperation(
+                Guid.CreateVersion7().ToString("N"),
+                AssistantPendingStep.AskOptionalField,
+                now,
+                now.Add(effective_lifetime),
+                [])
+            {
+                Kind = AssistantPendingKind.OptionalDetails,
+                SavedItemId = item_id,
+                SavedItemName = item_name.Trim(),
+                OptionalField = fields[0],
+                RemainingFields = fields[1..]
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Avanza al siguiente dato opcional. Cuando ya no quedan campos, devuelve la
+    /// operación con <see cref="AssistantPendingOperation.OptionalField"/> nulo y
+    /// libera la conversación.
+    /// </summary>
+    public Result<AssistantPendingOperation> CompleteOptionalField(
+        string token,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (_pending.Kind != AssistantPendingKind.OptionalDetails)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (_pending.RemainingFields.Count == 0)
+            {
+                var completed = _pending with
+                {
+                    OptionalField = null,
+                    RemainingFields = []
+                };
+                _pending = null;
+                return Result<AssistantPendingOperation>.Success(completed);
+            }
+
+            var remaining = _pending.RemainingFields.ToArray();
+            _pending = _pending with
+            {
+                OptionalField = remaining[0],
+                RemainingFields = remaining[1..],
+                PendingUnit = null,
+                PendingChoiceField = null,
+                PendingChoiceFields = []
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> ResolveDuplicate(
+        string token,
+        int item_index,
+        AssistantDuplicateAction action,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (item_index < 0 || item_index >= _pending.Items.Count)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidDuplicateIndex);
+            }
+
+            var items = _pending.Items.ToArray();
+            if (items[item_index].Duplicate is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidDuplicateIndex);
+            }
+
+            items[item_index] = items[item_index] with { DuplicateAction = action };
+            var has_unresolved = items.Any(item => item.NeedsDuplicateResolution);
+            var has_active = items.Any(item => item.DuplicateAction != AssistantDuplicateAction.Skip);
+
+            var next_step = has_unresolved
+                ? AssistantPendingStep.ResolveDuplicates
+                : AssistantPendingStep.ChooseDestination;
+
+            var updated = _pending with
+            {
+                Step = next_step,
+                Items = items
+            };
+
+            _pending = !has_unresolved && !has_active ? null : updated;
+            return Result<AssistantPendingOperation>.Success(updated);
+        }
+    }
+
+    public Result<AssistantPendingOperation> SetDestinationOptions(
+        string token,
+        IReadOnlyList<AssistantDestination> options,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            _pending = _pending with
+            {
+                DestinationOptions = [.. options]
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> SetCategoryOptions(
+        string token,
+        IReadOnlyList<AssistantCategoryOption> options,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            _pending = _pending with
+            {
+                CategoryOptions = [.. options]
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> SetPendingUnit(
+        string token,
+        UnitOfMeasure? unit,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            _pending = _pending with { PendingUnit = unit };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> BeginChoiceFields(
+        string token,
+        IReadOnlyList<AssistantCategoryField> fields,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null || _pending.Kind != AssistantPendingKind.OptionalDetails)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            var remaining = fields?.Where(field => field.Options.Count > 0).ToArray() ?? [];
+            _pending = _pending with
+            {
+                PendingChoiceField = remaining.Length == 0 ? null : remaining[0],
+                PendingChoiceFields = remaining.Length <= 1 ? [] : remaining[1..]
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> CompleteChoiceField(
+        string token,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null || _pending.Kind != AssistantPendingKind.OptionalDetails)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (_pending.PendingChoiceFields.Count == 0)
+            {
+                _pending = _pending with { PendingChoiceField = null };
+                return Result<AssistantPendingOperation>.Success(_pending);
+            }
+
+            var remaining = _pending.PendingChoiceFields.ToArray();
+            _pending = _pending with
+            {
+                PendingChoiceField = remaining[0],
+                PendingChoiceFields = remaining[1..]
+            };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> ReopenDestinationSelection(
+        string token,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (_pending.Items.Any(item => item.NeedsDuplicateResolution))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DuplicateResolutionRequired);
+            }
+
+            _pending = _pending with
+            {
+                Step = AssistantPendingStep.ChooseDestination,
+                Destination = null
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    public Result<AssistantPendingOperation> ChooseDestination(
+        string token,
+        AssistantDestination destination,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (_pending.Items.Any(item => item.NeedsDuplicateResolution))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DuplicateResolutionRequired);
+            }
+
+            if (destination is null || destination.SpaceId == Guid.Empty)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DestinationRequired);
+            }
+
+            _pending = _pending with
+            {
+                Step = _pending.Kind == AssistantPendingKind.TextLoad
+                    ? AssistantPendingStep.ConfirmTextLoad
+                    : AssistantPendingStep.ConfirmLoad,
+                Destination = destination,
+                DestinationOptions = []
+            };
+
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Consume la operación y devuelve los datos listos para escribir. La
+    /// segunda llamada con el mismo token ya no encuentra nada pendiente.
+    /// </summary>
+    public Result<AssistantConfirmedLoad> Confirm(string token, DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (ExpireIfNeeded(now))
+            {
+                return Result<AssistantConfirmedLoad>.Failure(AssistantErrors.PendingExpired);
+            }
+
+            if (_pending is null)
+            {
+                return Result<AssistantConfirmedLoad>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantConfirmedLoad>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            if (_pending.Step is not (AssistantPendingStep.ConfirmLoad or AssistantPendingStep.ConfirmTextLoad)
+                || _pending.Destination is null)
+            {
+                return Result<AssistantConfirmedLoad>.Failure(AssistantErrors.DestinationRequired);
+            }
+
+            var active_items = _pending.Items
+                .Where(item => item.DuplicateAction != AssistantDuplicateAction.Skip)
+                .ToArray();
+
+            var confirmed = new AssistantConfirmedLoad(
+                _pending.Token,
+                active_items,
+                _pending.Destination,
+                now);
+
+            _last_destination_id = _pending.Destination.SpaceId;
+            _pending = null;
+
+            return Result<AssistantConfirmedLoad>.Success(confirmed);
+        }
+    }
+
+    /// <summary>
+    /// Cancela la operación. Si se pasa un token, debe coincidir para que un
+    /// botón viejo no cancele una operación nueva.
+    /// </summary>
+    public Result<AssistantCancelOutcome> Cancel(string? token, DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            if (_pending is null)
+            {
+                return Result<AssistantCancelOutcome>.Success(AssistantCancelOutcome.NothingToCancel);
+            }
+
+            if (_pending.IsExpired(now))
+            {
+                _pending = null;
+                return Result<AssistantCancelOutcome>.Success(AssistantCancelOutcome.Expired);
+            }
+
+            if (!string.IsNullOrWhiteSpace(token)
+                && !string.Equals(token, _pending.Token, StringComparison.Ordinal))
+            {
+                return Result<AssistantCancelOutcome>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            _pending = null;
+            return Result<AssistantCancelOutcome>.Success(AssistantCancelOutcome.Cancelled);
+        }
+    }
+
+    public void PruneExpired(DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            ExpireIfNeeded(now);
+        }
+    }
+
+    private bool ExpireIfNeeded(DateTimeOffset now)
+    {
+        if (_pending is not null && _pending.IsExpired(now))
+        {
+            _pending = null;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static AssistantConversationState PendingState(AssistantPendingOperation? pending) =>
+        pending?.Step switch
+        {
+            AssistantPendingStep.ResolveDuplicates => AssistantConversationState.AwaitingDuplicateResolution,
+            AssistantPendingStep.ChooseDestination => AssistantConversationState.AwaitingDestination,
+            AssistantPendingStep.ConfirmLoad => AssistantConversationState.AwaitingConfirmation,
+            AssistantPendingStep.ConfirmTextLoad => AssistantConversationState.AwaitingConfirmation,
+            AssistantPendingStep.AskOptionalField => AssistantConversationState.AwaitingDetails,
+            _ => AssistantConversationState.Idle
+        };
+}

@@ -4,7 +4,7 @@
 
 ## 1. Propósito
 
-La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan tanto el escritorio (llamada directa) como la API (para el móvil). Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
+La capa de aplicación contiene los **casos de uso**: lo que el sistema hace, paso a paso, usando el dominio. La usan el escritorio y el asistente de Telegram, ambos con llamada directa en el mismo proceso. Proyecto: `HomeInventory.Application`. No conoce WPF, HTTP ni EF Core concretos.
 
 ### Estado implementado de T-2.01 a T-2.06
 
@@ -40,7 +40,7 @@ En `T-2.05` se completaron los casos de uso de stock `CU-30` a `CU-35` en `HomeI
 - **`CU-35` GetMovementHistory:** historial cronológico de movimientos de stock con filtrado por artículo o lote.
 
 En `T-2.06` se completó la búsqueda `CU-40` en `HomeInventory.Application.Search`:
-- **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`). Desde 2026-11-06 también resuelve el código de barras por coincidencia exacta antes de combinar con FTS5, para que el escaneo móvil encuentre artículos antiguos sin reindexar.
+- **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`). Desde 2026-11-06 también resuelve el código de barras por coincidencia exacta antes de combinar con FTS5, para encontrar artículos antiguos por código sin reindexar.
 
 En `T-4.01` se añadió la base de cuentas en `HomeInventory.Application.Users`:
 - **`CU-70` Register:** crea una cuenta en el hogar actual con nombre de usuario normalizado y contraseña validada por la política mínima.
@@ -72,11 +72,7 @@ En `T-4.05` se añadieron las preferencias por cuenta:
 - **`PreferencesWindow`:** permite elegir tema, idioma (por ahora `es`) y unidad por defecto desde el botón de ajustes (⚙).
 - El botón de tema de la barra superior guarda el cambio; la unidad elegida se propone al crear un artículo nuevo.
 
-En `T-5.02` se implementó `CU-72 RefreshToken` en `HomeInventory.Application.Users`:
-- **`AuthSessionService`:** crea la sesión, rota el refresco y lo revoca; usa `IAppDbContext`, `IClock` y el puerto `IAccessTokenIssuer`.
-- **`RefreshToken`:** entidad de dominio con hash, vencimiento, revocación y hash de reemplazo; el token original nunca se persiste.
-- **`IAccessTokenIssuer`:** puerto que la capa Api implementa con JWT; mantiene Application independiente de ASP.NET Core.
-- Los errores de refresco inválido se exponen como `Auth.InvalidRefreshToken` (`401`) y los cuerpos vacíos como `Auth.RefreshTokenRequired` (`400`).
+`CU-72 RefreshToken` (`AuthSessionService` e `IAccessTokenIssuer`, de `T-5.02`) servía a la API del móvil y se retiró con ella (ADR-024). La entidad `RefreshToken` y su tabla también se eliminaron (migración `RemoveRefreshTokens`).
 
 
 ## 2. Patrón de caso de uso
@@ -121,12 +117,21 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 | `IPasswordHasher` | Hash y verificación de contraseñas; la implementación PBKDF2 vive en Infrastructure |
 | `IClock` | Hora actual (permite pruebas deterministas) |
 | `IFileStorage` | Guardado de fotos cifradas |
-| `IBarcodeLookup` | Consulta de códigos de barras (Open Food Facts) |
+| `IAssistantModel` | Interpreta texto y fotos; devuelve una intención y datos estructurados (F14) |
+| `IAssistantInventory` | Consulta y escribe en el inventario en nombre de un chat autorizado (F14) |
+| `ITelegramGateway` | Envía y recibe mensajes, botones y fotos por long polling (F14) |
+| `IAssistantSecretStore` | Guarda y recupera el token del bot y la clave de Gemini con DPAPI (F14) |
 | Paginación | `PagedResult<T>` con `Page`, `PageSize`, `TotalCount` |
 
-### Consulta de códigos de barras
+### Consulta de códigos de barras (retirada)
 
-`LookupBarcodeHandler` (`CU-25`) normaliza el código, exige entre 6 y 14 dígitos ASCII y delega en el puerto `IBarcodeLookup`; devuelve `Barcode.Empty` o `Barcode.InvalidFormat` antes de consultar. Infrastructure implementa el puerto con Open Food Facts y una caché en memoria (ADR-021). El resultado es un `BarcodeProductDto` con `Barcode`, `Name`, `Brand`, `Quantity`, `ImageUrl` y `Source`, pensado solo para completar el formulario: el artículo no se guarda hasta que el usuario lo confirma.
+`LookupBarcodeHandler` (`CU-25`) y el puerto `IBarcodeLookup` (Open Food Facts con caché en memoria) solo los usaba la API del móvil y se retiraron con ella (ADR-024). El campo «código de barras» del artículo se conserva.
+
+### Asistente por Telegram (F14, en curso)
+
+El asistente no es un chatbot con acceso libre a la base. `AssistantOrchestrator` recibe un mensaje o una foto, aplica primero reglas deterministas (comandos y búsqueda FTS) y solo llama a `IAssistantModel` cuando hace falta interpretar lenguaje natural o mirar una imagen. El modelo devuelve JSON con un conjunto cerrado de intenciones; el orquestador valida nombres, cantidades, unidades y categorías, resuelve el espacio destino y muestra un resumen. La escritura se ejecuta con `CreateItem`/`AddStock` recién cuando el usuario confirma con un botón. El modelo nunca recibe identificadores internos ni ejecuta consultas por su cuenta.
+
+Los estados pendientes (destino, confirmación, edición) viven en memoria con vencimiento y se identifican con un token opaco; no se guardan en la base. Las fotos se procesan en memoria, se reencuadran y se reescriben sin metadatos antes de enviarlas a Gemini, y se descartan al terminar (ADR-023).
 
 ## 4. Catálogo de casos de uso
 
@@ -139,7 +144,7 @@ El editor de escritorio también usa `GetSpaceOpeningsHandler` para leer paredes
 `CU-10` CreateCategory · `CU-11` UpdateCategory · `CU-12` DefineCategoryField · `CU-13` ListCategories
 
 ### Artículos
-`CU-20` CreateItem (con primer lote) · `CU-21` UpdateItem · `CU-22` DeleteItem · `CU-23` GetItemDetail (datos y ruta de ubicación) · `CU-24` AttachPhoto · `CU-25` LookupBarcode
+`CU-20` CreateItem (con primer lote) · `CU-21` UpdateItem · `CU-22` DeleteItem · `CU-23` GetItemDetail (datos y ruta de ubicación) · `CU-24` AttachPhoto · ~~`CU-25` LookupBarcode~~ (retirado)
 
 ### Stock
 `CU-30` AddStock · `CU-31` RemoveStock · `CU-32` AdjustStock · `CU-33` TransferLot · `CU-34` MoveItem (traslado completo) · `CU-35` GetMovementHistory
@@ -175,7 +180,7 @@ Implementado en `T-8.04`:
 
 Implementado en `T-8.05`:
 
-- `AlertEvaluationBackgroundService` (Api) ejecuta `EvaluateAlertsHandler` en un ámbito propio al arrancar y después cada hora, con `PeriodicTimer` y cancelación limpia. El host lo activa con `AddHomeInventoryAlertEvaluation`; los errores se registran sin detener el servicio.
+- `AlertEvaluationService` (Desktop) ejecuta `EvaluateAlertsHandler` con un contexto propio al iniciar la sesión y después cada hora, con `PeriodicTimer` y cancelación limpia. Los errores se registran en `crash.log` sin detener el servicio. Hasta el 2026-12-09 lo hacía `AlertEvaluationBackgroundService` dentro del host de la API (ADR-024).
 
 Implementado en `T-8.06`:
 
@@ -192,8 +197,27 @@ Implementado en `T-8.08`:
 - `ChangedByOtherNotifications.NotifyItemChangedAsync` genera avisos `ChangedByOther` (tipo `Info`) para todos los miembros del hogar excepto el autor. Se invoca antes del `SaveChangesAsync` de `MoveItem`, `DeleteItem`, `AddStock`, `RemoveStock`, `AdjustStock` y `TransferLot`, de modo que el cambio y el aviso se guardan en la misma transacción.
 - La clave de deduplicación `ChangedByOther:Item:{artículo}:{autor}:{destinatario}:{yyyyMMdd}` agrupa los cambios del mismo artículo, autor y día. El aviso guarda el nombre del artículo (incluso si ya se eliminó lógicamente) y el nombre visible del autor. `EvaluateAlertsHandler` no resuelve ni reabre estos avisos.
 
+### Asistente (F14, en curso)
+`CU-80` InterpretAssistantMessage · `CU-81` AnalyzeInventoryPhoto · `CU-82` ConfirmAssistantLoad · `CU-83` ListAssistantDestinations
+
+Implementado en `T-14.01` (2026-12-06): los puertos `IAssistantModel` e `IAssistantInventory`, el contrato neutral de mensajes y respuestas, el parser de comandos (`/buscar`, `/stock`, `/cargar`, `/ayuda`, `/cancelar`) y la máquina de estados `AssistantConversation` con su almacén en memoria. Cada chat tiene una sola operación pendiente, con token opaco, vencimiento de 10 minutos y consumo único; el destino se elige antes de confirmar y un botón viejo o repetido no puede duplicar el alta.
+
+Implementado en `T-14.02` (2026-12-06): `ITelegramGateway`/`TelegramGateway` con `getUpdates` de long polling (0 a 50 s), `deleteWebhook`, `sendMessage` con teclado en línea, `answerCallbackQuery` y descarga de la foto más grande con `getFile`. Traduce texto, fotos, documentos de imagen y pulsaciones de botones al contrato neutral, rechaza rutas de archivo inseguras, limita los mensajes a 4096 caracteres y los datos de botón a 64 bytes, y no registra el token. La deduplicación usa `update_id` y `JsonTelegramUpdateStore` guarda el último valor en `telegram.lastsync.json`.
+
+Implementado en `T-14.03` (2026-12-06): `GeminiAssistantModel` llama a la API de Gemini por HTTPS sin SDK, con la clave en la cabecera `x-goog-api-key`. Pide `application/json` con un esquema cerrado para texto (intención, consulta y hasta cinco sinónimos) y para fotos (hasta diez artículos con nombre, categoría, marca, cantidad, unidad, vencimiento, código de barras, atributos y confianza). Valida localmente la intención contra el conjunto cerrado, exige el nombre de cada artículo, descarta campos opcionales inválidos y omite las partes de razonamiento del modelo. Limita el texto a 4.000 caracteres, la foto a 20 MB, la llamada a 30 s y la concurrencia a dos; reintenta `429`, `408` y `5xx` con espera exponencial, jitter y `Retry-After`, y devuelve errores estables sin exponer la clave.
+
+Implementado en `T-14.04` (2026-12-06): `AssistantQueryHandler` responde consultas de ubicación y stock sin escribir nada. `AssistantQueryPlanner` detecta la intención por palabras de cantidad, quita artículos, preposiciones y signos, y arma la consulta para FTS5; si no hay coincidencias, pide al modelo una consulta y hasta cinco sinónimos y vuelve a buscar. Las coincidencias únicas se responden con nombre, categoría, ruta completa, cantidad y unidad; el stock agrega el desglose por lote, vencimientos y aviso de mínimo. Con varias coincidencias se muestran hasta cinco botones con tokens opacos de 10 minutos y consumo de sesión; un comando explícito (`/buscar`, `/stock`) conserva su intención aunque el modelo sugiera otra.
+
+Implementado en `T-14.05` (2026-12-06): `AssistantOrchestrator` (`CU-80`) y `AssistantPhotoLoadHandler` (`CU-81`, `CU-82`, `CU-83`) completan el flujo de alta desde foto. La imagen se descarga en memoria, `IAssistantPhotoSanitizer`/`SkiaAssistantPhotoSanitizer` la reencuadra hasta 1600 px en JPEG calidad 85 sin EXIF y los buffers se limpian en `finally`. `AssistantCandidateValidator` limita a diez artículos, exige nombre, acota cantidad (0,1 a 9999), normaliza unidades, resuelve categorías existentes o «Otros», valida códigos de 6 a 14 dígitos, filtra atributos por campos permitidos de la categoría y marca lo dudoso como estimado. Antes de pedir destino busca duplicados por código de barras y nombre exacto para ofrecer sumar al existente, crear nuevo u omitir; los destinos muestran espacios hoja recientes o buscan por nombre sin crear espacios desde el chat. La vista previa se divide con `AssistantMessageChunker` si supera los 4096 caracteres y la escritura ejecuta `CreateItem`/`AddStock` por artículo recién al confirmar con token de un solo uso, con reintento para fallidos.
+
+Implementado en `T-14.06` (2026-12-07): la seguridad cierra el circuito del asistente. `DpapiAssistantSecretStore` guarda el token y la clave en `assistant-telegram.token.dpapi` y `assistant-gemini.key.dpapi` con DPAPI del usuario actual; `AssistantSettingsService` expone solo máscaras. `AssistantPairingService` emite códigos de 6 dígitos válidos 10 minutos, de un solo uso y con 5 intentos por minuto; `AssistantMessageGuard` autoriza el chat, exige mención en grupos y aplica cuotas; `AssistantRateLimiter` limita 20 mensajes por minuto, 200 por día y 10 fotos por día. `FileAssistantAuditLog` escribe `assistant.audit.jsonl` sin texto, fotos ni secretos. `AssistantHostService` arranca tras el login, llama a `deleteWebhook`, itera `getUpdates`, responde callbacks, se detiene al salir y usa la cuenta vinculada (o la de sesión) para `CreatedByUserId`. Ajustes permite cargar, borrar y enmascarar credenciales, elegir modelo, probar la conexión, activar el bot y revocar chats.
+
+Implementado en `T-14.08` (2026-12-08): `AssistantTextLoadPlanner` reconoce frases como «guardá leche en la heladera» y `/nuevo`; `AssistantTextLoadHandler` muestra una vista previa con nombre y destino y solo escribe al pulsar «Guardar» (cantidad inicial 1 y categoría de alimentos por defecto). Después abre una secuencia de seis campos opcionales —vencimiento, cantidad y unidad, descripción, marca, categoría y stock mínimo—, cada uno omitible con «Omitir» y cerrable con «Terminar»; los cambios usan `SetLotExpiryHandler`, `SetItemStockHandler`, `UpdateItemHandler` y `ChangeItemCategoryHandler`. `AssistantMealPlanner` y `AssistantMealHandler` atienden `/comidas`, `/sugerencias`, `/cocinar` o preguntas naturales: leen hasta 80 alimentos de categorías afines, envían a Gemini solo nombre, cantidad, unidad y vencimiento, y muestran sugerencias con ingredientes usados y extras opcionales. Las sugerencias no escriben en la base ni abren estado pendiente.
+
+Implementado en `T-14.09` (2026-12-08): el asistente busca artículos y espacios sin distinguir mayúsculas ni tildes y acepta coincidencias parciales sobre el nombre (`NormalizeComparison` y búsqueda normalizada en `AssistantInventoryAdapter`). `AssistantItemActionPlanner` y `AssistantItemActionHandler` agregan eliminar y mover con búsqueda, selección cuando hay varias coincidencias, destino con «Otro» y confirmación por botones; la eliminación vacía primero los lotes activos con `RemoveStockHandler` y luego aplica el borrado lógico recuperable de `DeleteItemHandler`, y el movimiento usa `MoveItemHandler` con reindexado de la búsqueda. El alta por texto muestra categorías, unidades y campos `Choice` como botones con «Otro (escribir)» y conserva los datos extra existentes al actualizar. Las notas de voz (`voice`) se descargan en memoria, se transcriben con `TranscribeAudioAsync` (máximo 1 minuto y 4.000 caracteres) y siguen exactamente el flujo del texto, con un límite de 10 audios por día.
+
 ### Cuentas
-`CU-70` Register · `CU-71` Login · `CU-72` RefreshToken · `CU-73` ChangePassword · `CU-74` ListHouseholdMembers · `CU-75` UpdatePreferences
+`CU-70` Register · `CU-71` Login · ~~`CU-72` RefreshToken~~ (retirado) · `CU-73` ChangePassword · `CU-74` ListHouseholdMembers · `CU-75` UpdatePreferences
 
 ## 5. Reglas de la capa
 
@@ -210,4 +234,4 @@ Pruebas unitarias de cada manejador con base de datos SQLite en memoria (real, n
 
 ## 7. Documentos relacionados
 
-02 Arquitectura · 03 Dominio · 05 Datos · 06 API
+02 Arquitectura · 03 Dominio · 05 Datos · 06 Conectividad

@@ -40,6 +40,8 @@ public partial class Scene3DView : UserControl
     private ModelVisual3D? _move_handle_visual;
     private Guid? _loaded_viewed_space_id;
     private Guid? _loaded_highlight_space_id;
+    private Guid? _applied_selected_id;
+    private Guid? _applied_highlighted_id;
     private Point _mouse_down_position;
     private Point3D _drag_start_intersection;
     private Point3D _drag_plane_origin;
@@ -181,6 +183,8 @@ public partial class Scene3DView : UserControl
         _visuals.Clear();
         _room_faces.Clear();
         _boxes_by_visual.Clear();
+        _applied_selected_id = null;
+        _applied_highlighted_id = null;
         RemoveVerticalMoveHandle();
 
         if (_view_model is null)
@@ -1097,28 +1101,47 @@ public partial class Scene3DView : UserControl
             return;
         }
 
+        var selected_id = _view_model.SelectedId;
+        var highlighted_id = _view_model.HighlightedId;
+        var previous_selected_id = _applied_selected_id;
+        var previous_highlighted_id = _applied_highlighted_id;
+
         foreach (var item in _visuals)
         {
+            var is_selected = item.Box.Id == selected_id;
+            var is_highlighted = item.Box.Id == highlighted_id;
+            var was_selected = item.Box.Id == previous_selected_id;
+            var was_highlighted = item.Box.Id == previous_highlighted_id;
+
+            // Con 300 o más cajas, recrear todos los materiales en cada clic
+            // cuesta caro: solo se refresca la caja que cambió de estado.
+            if (is_selected == was_selected && is_highlighted == was_highlighted)
+            {
+                continue;
+            }
+
             var material = Scene3DVisualBuilder.CreateMaterial(
                 item.Box.IsFloor ? Scene3DSceneBuilder.floor_color : item.Box.Color,
-                item.Box.Id == _view_model.SelectedId,
+                is_selected,
                 item.Box.Opacity,
-                item.Box.Id == _view_model.HighlightedId);
+                is_highlighted);
             foreach (var model in item.Models)
             {
                 model.Material = material;
                 model.BackMaterial = material;
             }
+
+            // Las caras ocultas tienen material nulo; se refresca solo el
+            // material visible de la caja que cambió antes de aplicar el corte.
+            foreach (var face in _room_faces.Where(face => face.SpaceId == item.Box.Id))
+            {
+                face.VisibleMaterial = face.Face.Model.Material;
+                face.IsHidden = false;
+            }
         }
 
-        // Las caras ocultas tienen material nulo; se refresca el material
-        // visible de todas antes de volver a aplicar el corte.
-        foreach (var face in _room_faces)
-        {
-            face.VisibleMaterial = face.Face.Model.Material;
-            face.IsHidden = false;
-        }
-
+        _applied_selected_id = selected_id;
+        _applied_highlighted_id = highlighted_id;
         UpdateRoomVisibility();
     }
 
@@ -1152,6 +1175,10 @@ public partial class Scene3DView : UserControl
                 face.Model.Material));
         }
 
+        // El visual nuevo se construye sin selección ni resaltado: se fuerza
+        // una aplicación completa para que recupere el estado actual.
+        _applied_selected_id = null;
+        _applied_highlighted_id = null;
         UpdateMaterials();
         BuildVerticalMoveHandle();
     }

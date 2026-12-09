@@ -11,9 +11,9 @@ Lograr una app **rápida, intuitiva y sin errores** mediante pruebas automática
 | Nivel | Qué prueba | Herramientas | Cantidad |
 |---|---|---|---|
 | Unitarias | Dominio (reglas RN-xx), validadores, ViewModels | xUnit, Shouldly, NSubstitute | La mayor parte |
-| Integración | Casos de uso con SQLite real, migraciones, FTS5, API completa | xUnit, `WebApplicationFactory` | Muchas |
+| Integración | Casos de uso con SQLite real, migraciones y FTS5 | xUnit | Muchas |
 | Interfaz | Pruebas de humo de la ventana WPF y flujos críticos | FlaUI (MIT) | Pocas |
-| Móvil | Historial de pruebas de ViewModels y cliente; el checkout actual no incluye proyecto ni pruebas | xUnit, NSubstitute (según el historial) | No verificable en este checkout |
+| Asistente (F14) | Intenciones, estados, validación de Gemini, lista blanca, límites, auditoría y ciclo de vida del host | xUnit con `HttpMessageHandler` falso y dobles del gateway | Media |
 | Rendimiento | Búsqueda, plano, arranque | BenchmarkDotNet, generador de datos | Por fase |
 
 Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas de pago. Se usa Shouldly; `AwesomeAssertions` es alternativa gratuita.
@@ -21,17 +21,18 @@ Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas
 ## 3. Cobertura mínima del 80 %
 
 - Medida con `coverlet.collector` y `ReportGenerator`; la CI recopila y publica la cobertura como artefacto. El umbral automático del 80 % global o del código nuevo se activará al normalizar la medición en F12.
-- Cuenta: dominio, aplicación, infraestructura propia, API y la **lógica de interfaz** (ViewModels y servicios de las apps).
+- Cuenta: dominio, aplicación, infraestructura propia y la **lógica de interfaz** (ViewModels y servicios del escritorio).
 - Se excluye de la medición únicamente: código generado, migraciones, clases `Program`, XAML y code-behind trivial, y los proyectos de pruebas.
 - Aclaración honesta: el 80 % de la «interfaz» se alcanza probando los ViewModels sin dibujar nada, más unas pocas pruebas de humo de las ventanas; probar cada píxel automáticamente no es realista ni útil.
 - Cobertura alta no basta: cada regla de negocio necesita casos válidos e inválidos.
-- Validación ejecutada el 2026-12-04: las 1.200 pruebas de la solución Desktop pasaron (558 Domain, 73 API y 569 Desktop). Esa ejecución no recopiló cobertura; no tratar porcentajes históricos como medición actual.
+- Validación ejecutada el 2026-12-09, tras retirar la API y el móvil (ADR-024): las 1.474 pruebas de la solución pasaron (886 Domain y 588 Desktop), en `Release` y con `-m:1`. Se quitaron las 73 pruebas de API y las de sesiones con token, clave JWT, host de la API y consulta de códigos de barras; se agregaron 8 de `AlertEvaluationService`. No se recopiló cobertura.
+- Validación anterior, del 2026-12-08: las 1.551 pruebas de la solución Desktop pasaron (893 Domain, 73 API y 585 Desktop, incluidas 3 de rendimiento 3D, las 40 de T-14.08 sobre alta por texto, datos opcionales, sugerencias de comidas y adaptador de inventario, las 65 de T-14.06, la regresión del gateway de Telegram sin `BaseAddress` y las 43 de T-14.09 sobre búsqueda normalizada, eliminación/movimiento, botones de campos cerrados y notas de voz). Se ejecutó con `-m:1` porque la prueba de rendimiento 3D es sensible a la carga paralela de las tres suites. En `HomeInventory.Domain.Tests` se recopiló cobertura sobre los componentes nuevos del asistente; la solución completa sigue sin umbral automático de cobertura.
 
 ## 4. Convenciones de prueba
 
 - Nombre: `Metodo_Escenario_ResultadoEsperado`. Estructura Arrange, Act, Assert.
 - Independientes del orden, la red y la hora real (`IClock` falso).
-- La API se prueba con `WebApplicationFactory` y `TestServer`; las pruebas no abren puertos.
+- El asistente usa `HttpMessageHandler` falsos para Telegram y Gemini; nunca se llaman servicios externos en CI. Las fotos de prueba se generan sintéticamente y se verifica que no queden temporales.
 - Constructores de datos de prueba (builders) para entidades.
 - Un bug se corrige escribiendo primero la prueba que lo reproduce.
 - Prohibido saltar, ignorar o borrar pruebas para que pase el build.
@@ -54,9 +55,13 @@ El límite absoluto aceptado es de **menos de 1 minuto** en cualquier operación
 | Búsqueda (50.000 artículos) | menos de 500 ms | 60 s |
 | Abrir un nivel del plano 2D (hasta 500 espacios) | menos de 1 s | 60 s |
 | Arrastrar en el plano o la vista 3D | 30 cuadros por segundo o más | — |
-| Respuesta de la API (consulta simple) | menos de 150 ms | 60 s |
 | Evaluación de alertas (50.000 lotes) | menos de 2 s | 60 s |
 | Alta de un artículo con foto | menos de 3 s | 60 s |
+| Consulta de ubicación o stock (sin IA) | menos de 1 s | 60 s |
+| Consulta con Gemini | menos de 8 s | 60 s |
+| Foto: descarga, análisis y vista previa | menos de 20 s | 60 s |
+| Memoria por foto analizada | menos de 50 MB | 100 MB |
+| Arranque del bot sin bloquear la interfaz | menos de 2 s | 60 s |
 
 Si una meta no se cumple, se registra como tarea de optimización; si se supera el límite, bloquea la entrega.
 
@@ -67,13 +72,14 @@ Si una meta no se cumple, se registra como tarea de optimización; si se supera 
 - Listas virtualizadas y carga bajo demanda por nivel.
 - Miniaturas en caché; fotos grandes solo al abrir el detalle.
 - Geometrías 3D compartidas y sin efectos costosos.
+- Fotos del asistente reencuadradas antes de la IA, concurrencia acotada y ninguna llamada de red en el hilo de interfaz.
 
 ## 8. Registros y errores
 
 - **Serilog** a archivos locales rotativos en `logs\`, con niveles y plantillas estructuradas.
-- Manejo global de excepciones en escritorio y móvil: mensaje amable al usuario y detalle técnico al registro.
+- Manejo global de excepciones en el escritorio: mensaje amable al usuario y detalle técnico al registro.
 - Pantalla de «Registro de errores» opcional en Ajustes.
-- Sin telemetría ni envío de datos a terceros.
+- Sin telemetría ni envío de datos a terceros. La única excepción opt-in es el asistente: envía texto o fotos a Gemini y usa Telegram como transporte, con aviso previo. Sus registros no incluyen tokens, claves, imágenes ni el texto completo.
 
 ## 9. Definición de terminado (resumen)
 

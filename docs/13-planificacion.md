@@ -8,7 +8,7 @@
 - Se trabaja **una tarea por vez**, de arriba hacia abajo. Al terminarla (con pruebas y documentación) se marca la casilla y se agrega la fecha: `- [x] **T-1.01** ... (2026-11-03)`.
 - Los agentes marcan las casillas solo después de cumplir la definición de terminado.
 
-**Advertencia de estado (2026-12-04):** las tareas móviles T-6.x conservan sus marcas e informes históricos, pero el checkout disponible de `home-inventory-mobile` no contiene solución MAUI, código fuente, pruebas ni contrato OpenAPI versionados. T-0.10 también conserva su marca histórica, aunque este checkout no versiona la configuración de hooks mencionada por la tarea. Estos resultados no se pueden reproducir ahora. Recuperar/verificar los archivos y repetir las validaciones antes de considerar el hito M2 o la protección local como vigentes; no borrar el historial de tareas.
+**Nota (2026-12-09):** las fases F5, F6 y F13 y el hito M2/M6 se retiraron con ADR-024; el celular se usa solo mediante el bot de Telegram (F14). T-0.10 conserva su marca histórica, aunque este checkout no versiona la configuración de hooks mencionada por la tarea.
 
 ## 2. Resumen de fases
 
@@ -19,16 +19,16 @@
 | F2 | Casos de uso | 49 | M1 |
 | F3 | Escritorio base | 61 | M1 |
 | F4 | Cuentas y hogar | 23 | M2 |
-| F5 | API y conectividad | 43 | M2 |
-| F6 | Móvil Android (MVP) | 73 | M2 |
+| F5 | API y conectividad (retirada) | 43 | M2 |
+| F6 | Móvil Android (MVP, retirada) | 73 | M2 |
 | F7 | Plano 2D | 48 | M3 |
 | F8 | Préstamos y notificaciones | 50 | M3 |
 | F9 | Vista 3D | 32 | M4 |
 | F10 | Editor 3D | 34 | M4 |
 | F11 | Seguridad y respaldo | 42 | M5 |
 | F12 | Calidad, rendimiento y publicación | 30 | M5 |
-| F13 | Móvil sin conexión | 68 | M6 |
-| F14 | Inteligencia artificial (opcional) | 50 | — |
+| F13 | Móvil sin conexión (retirada) | — | — |
+| F14 | Asistente con Telegram y Gemini (opcional) | 68 | — |
 | F15 | Futuro (sin estimar) | — | — |
 
 ## 3. Hitos y calendario estimado
@@ -38,22 +38,23 @@ Los tiempos suponen que las horas indicadas (mínimo 2 y máximo 6) son **por se
 | Hito | Qué se logra | Horas acumuladas | Semanas a 2 h | Semanas a 4 h | Semanas a 6 h |
 |---|---|---|---|---|---|
 | M1 | Inventario funcional en la PC (árbol, artículos, lotes, fotos, búsqueda) | 196 | 98 | 49 | 33 |
-| M2 | **PC + celular conectados** (cuentas, API, app móvil con escaneo y fotos) | 335 | 168 | 84 | 56 |
+| M2 | *(retirado con ADR-024)* Cuentas, API y app móvil; hoy el celular usa el bot de Telegram | 335 | 168 | 84 | 56 |
 | M3 | Plano 2D editable, préstamos y notificaciones | 433 | 217 | 108 | 72 |
 | M4 | Vista y editor 3D | 499 | 250 | 125 | 83 |
 | M5 | Versión 1.0: segura, medida y con instalador | 571 | 286 | 143 | 95 |
-| M6 | Celular sin conexión con resolución de conflictos | 639 | 320 | 160 | 107 |
+| M6 | *(retirado con ADR-024: no hay celular sin conexión)* | — | — | — | — |
 
-Lectura honesta: es un proyecto grande para empezar de cero. A 4 horas por semana, el hito de PC y celular conectados llega en unos 19 meses. Para acortarlo se puede recortar el alcance (por ejemplo, posponer el plano 2D hasta después del móvil, como ya está ordenado) o aumentar las horas. Las estimaciones se recalibran al terminar F1 con el ritmo real.
+Lectura honesta: es un proyecto grande para empezar de cero. Para acortarlo se puede recortar el alcance o aumentar las horas. Las estimaciones se recalibran al terminar F1 con el ritmo real.
 
 ## 4. Orden y dependencias
 
-F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F11 → F12 → F13 → F14.
+F0 → F1 → F2 → F3 → F4 → F7 → F8 → F9 → F10 → F11 → F12 → F14. (F5, F6 y F13 se retiraron con ADR-024.)
 
-- F5 (API) necesita F4 (cuentas). F6 (móvil) necesita F5.
+- F5 (API) y F6 (móvil) se completaron y luego se retiraron con ADR-024; ninguna fase vigente depende de ellas.
 - F7 (plano) necesita F1 (servicio de diseño) y F3 (pantalla base).
 - F9 y F10 reutilizan el servicio de diseño y la pila de deshacer de F7.
-- Se priorizó llegar pronto a «PC + celular» (M2), como se pidió; el plano 2D viene justo después.
+- F14 es **opcional** y solo necesita F1–F4; no bloquea M5.
+- El acceso desde el celular lo cubre F14 (asistente de Telegram); F5, F6 y F13 se retiraron con ADR-024.
 
 ## 5. Fases y tareas
 
@@ -120,77 +121,13 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-4.04** `ICurrentUser` real y autoría de cada cambio · 4 h · M · Claude (2026-10-28)
 - [x] **T-4.05** Preferencias de usuario (tema, valores por defecto) · 3 h · S · Copilot (2026-10-28)
 
-### F5 · API y conectividad (43 h)
+### F5 · API y conectividad (retirada)
 
-- [x] **T-5.01** Proyecto `Api`: Minimal APIs, OpenAPI, `ProblemDetails` y versionado `/api/v1` · 5 h · M · Claude (2026-10-28)
-- [x] **T-5.02** Autenticación JWT con token de refresco rotativo y limitación de tasa en `/auth` · 6 h · M · Claude (2026-10-28)
-- [x] **T-5.03** Endpoints de espacios, artículos, stock, búsqueda, préstamos y notificaciones · 10 h · M · Claude (2026-11-15)
-  - 2026-10-29: implementados espacios, categorías, artículos, búsqueda y stock con pruebas de integración.
-  - 2026-11-15: completados préstamos (`GET /loans`, `POST /loans`, `POST /loans/{id}/return`) y notificaciones (`GET /notifications?onlyUnread=&since=`, `POST /notifications/{id}/read`) con pruebas de integración.
-- [x] **T-5.04** Endpoints de fotos (subida, descarga y miniaturas) · 4 h · M · Claude (2026-10-30)
-- [x] **T-5.05** Hospedar Kestrel dentro de la app de escritorio e icono en la bandeja del sistema · 5 h · M · Claude (2026-10-30)
-- [x] **T-5.06** Concurrencia con `ETag` y `If-Match` (409 en conflicto) · 3 h · M · Claude (2026-10-30)
-- [x] **T-5.07** Guía y prueba de Tailscale, HTTPS y firewall (documentar en `docs/`) · 3 h · M · Claude (2026-10-30)
-- [x] **T-5.08** Pruebas de integración de la API con `WebApplicationFactory` · 5 h · M · Claude (2026-10-30)
-- [x] **T-5.09** Exportar `openapi.json` en la CI como artefacto · 2 h · M · Simple (2026-10-31)
+Las tareas T-5.01 a T-5.09 (API con Minimal APIs, JWT con refresco, endpoints, fotos por HTTP, Kestrel dentro del escritorio, `ETag`, guía de Tailscale, pruebas de integración y exportación de `openapi.json`) se completaron entre el 2026-10-28 y el 2026-11-15. El 2026-12-09 se retiraron junto con el cliente móvil (ADR-024). Del trabajo de T-5.05 se conserva el icono en la bandeja del sistema; la evaluación de alertas pasó a `AlertEvaluationService` en el escritorio.
 
-### F6 · Móvil Android MVP (73 h)
+### F6 · Móvil Android MVP (retirada)
 
-- [x] **T-6.01** Spike: MAUI en Android con un celular real; decidir si se mantiene o se usa el plan B (ADR) · 5 h · M · Claude (2026-11-01)
-  - 2026-11-01: APK firmado instalado y ejecutado en un moto g32 real; la UI renderiza y responde. Se mantiene MAUI (ADR-018) y no se activa el plan B.
-- [x] **T-6.02** Estructura del repo móvil, DI, Shell y tema oscuro · 5 h · M · Claude (2026-11-01)
-  - Solución `HomeInventory.Mobile.sln`, DI, Shell de 3 pestañas y tema oscuro persistente; 6 pruebas y validación en un moto g32.
-- [x] **T-6.03** Cliente de la API generado desde OpenAPI y manejo de «PC no disponible» · 6 h · M · Claude (2026-11-01)
-  - Kiota + `Microsoft.Kiota.Bundle` + `Microsoft.Extensions.Http.Resilience`; `ApiConnectionService` traduce los fallos de red y Ajustes ofrece «Reintentar». 30 pruebas y 100 % de cobertura propia.
-- [x] **T-6.04** Pantalla de conexión, inicio de sesión y `SecureStorage` · 6 h · M · Claude (2026-11-01)
-  - `AuthService` con refresh a 30 s, `SecureStorageSessionStore`, `ApiAuthenticationProvider`, pantalla de conexión modal y ajustes de servidor; 104 pruebas y 95,48 % de cobertura propia.
-  - Verificado en el moto g32 (2026-11-02) con la API en la LAN: arranque sin sesión, conexión válida e inválida, login correcto e incorrecto, persistencia tras cerrar la app, ajustes con sesión, cambio de servidor y cierre de sesión. Se corrigió que «Sesión cerrada.» siguiera visible al volver a iniciar sesión; la suite móvil queda en 127 pruebas y 95,17 % de cobertura propia.
-- [x] **T-6.05** Buscador y detalle de artículo · 8 h · M · Copilot (2026-11-02)
-  - `SearchViewModel` con cancelación, estados y navegación; `ItemDetailViewModel` con ubicación, datos y lotes; `ItemCatalogFormatter` para unidades, cantidades, fechas y estados.
-  - 127 pruebas y 95,17 % de cobertura propia; clases nuevas ≥ 80 %; build 0/0 y `dotnet format` limpio.
-  - Verificado en el moto g32 (2026-11-02) contra la API en la LAN: búsqueda de «fideos» con 1 resultado y detalle completo (ubicación, categoría, marca, descripción, código de barras, unidad y lote con vencimiento y estado), «No encontramos artículos.» y «No se pudo buscar…» con el servidor detenido, recuperado al reiniciarlo.
-- [x] **T-6.06** Espacios: árbol o lista y contenido · 6 h · M · Copilot (2026-11-03)
-- [x] **T-6.07** Alta y edición de artículo con campos dinámicos · 10 h · M · Claude (2026-11-06)
-  - `ItemEditorViewModel` y `ItemEditorPage` con ruta `item-editor`: alta desde Buscar («+ Nuevo») y Espacios («Nuevo aquí»), edición desde el detalle («Editar artículo»), espacio preseleccionado con `spaceId` y categoría fija en edición.
-  - Campos dinámicos con `ItemEditorFieldRow` y normalización de `extraData` en `ItemExtraDataBuilder`; `PUT` con `If-Match` y conservación de notas, etiquetas, precio, garantía, serie y aviso de vencimiento.
-  - 225 pruebas y 95,33 % de cobertura propia (`ItemEditorViewModel` 89,09 %, clases nuevas auxiliares 100 %); build 0/0 y `dotnet format` limpio; `TryParseDecimal` con `NumberStyles.Float` y `EntryHandler` con `NumberFlagDecimal` para cantidades decimales.
-  - Verificado en el moto g32 (2026-11-06): alta de «Arroz integral» con 2,5 u y cuatro campos dinámicos, detalle con lote, validación de nombre, edición con recarga (versión 2), conflicto 409 por `If-Match`, error con el servidor detenido y recuperación (versión 5), y «Nuevo aquí» con espacio preseleccionado.
-- [x] **T-6.08** Fotos con cámara y galería · 5 h · M · Copilot (2026-11-06)
-  - `IPhotoPicker`/`MauiPhotoPicker` con `MediaPicker` (cámara y galería) y `IItemPhotoUploader`/`ItemPhotoUploader` que envía `multipart/form-data` a `POST /api/v1/attachments` con `ownerType=item` e `isPrimary=true`.
-  - Sección «Foto» en el detalle con «Hacer foto», «Elegir de galería», vista previa y mensajes en `ItemPhotoMessages`; permisos de Android (`CAMERA`, almacenamiento con `maxSdkVersion=32` y `<queries>` de `IMAGE_CAPTURE`).
-  - Alcance acordado: solo subir y previsualizar; la foto no se recupera al reabrir el artículo porque la API no lista adjuntos, lo que queda para `T-13.05`.
-  - 25 pruebas nuevas (250 en total, 0 errores) y 95,51 % de cobertura propia (`ItemPhotoUploader` 100 %, `ItemDetailViewModel` 100 %, `UploadPhotoAsync` 88,88 %); build 0/0 y `dotnet format` limpio.
-  - Comprobación manual en el teléfono pendiente a cargo del usuario.
-- [x] **T-6.09** Escaneo de códigos de barras · 6 h · S · Claude (2026-11-06)
-  - `ZXing.Net.Maui.Controls` 0.10.4 (MIT, ADR-020), `UseBarcodeReader()`, página modal `BarcodeScanPage` y servicio `IBarcodeScanner`/`MauiBarcodeScanner` con permiso `CAMERA` y estados de éxito, cancelación, permiso denegado, no disponible y fallo.
-  - «Escanear» en el formulario rellena el código de barras; «Escanear» en Buscar busca el artículo por el código leído y, si no existe, muestra «No encontramos ningún artículo con el código «{código}».».
-  - `SearchItemsHandler` resuelve el código por coincidencia exacta en `items` y lo combina con FTS5 sin duplicados ni cambios en el contrato; así encuentra artículos antiguos sin reindexar.
-  - 22 pruebas móviles nuevas (272 en total) y 4 de escritorio en `SearchItemsTests` (284 en `Domain.Tests`); 95,74 % de cobertura móvil propia (`ScanAsync` y `ScanBarcodeAsync` 100 %); build Android 0/0 y `dotnet format` limpio.
-  - Comprobación manual en el teléfono pendiente a cargo del usuario.
-- [x] **T-6.10** Autocompletado con Open Food Facts (endpoint del servidor con caché) · 5 h · S · Claude (2026-11-07)
-  - `GET /api/v1/lookup/barcode/{code}` autenticado con `LookupBarcodeHandler` (6–14 dígitos ASCII), `OpenFoodFactsBarcodeLookup` (10 s, User-Agent propio) y `CachedBarcodeLookup` (24 h aciertos, 1 h no encontrados, 500 entradas, sin migración ni paquetes; ADR-021). 400/404/503 con `ErrorType.Unavailable`.
-  - Contrato regenerado con `scripts/export-openapi.ps1`, copiado a `contract/openapi.json` y cliente Kiota actualizado.
-  - En el editor móvil, el escaneo autocompleta nombre y marca si están vacíos y muestra la imagen del producto; los fallos se informan sin bloquear el formulario (`IsLookingUp`, `lookup_not_found`, `lookup_failed`).
-  - Pruebas: 37 nuevas de escritorio (426 en total: 311 `Domain`, 57 `Api`, 58 `Desktop`) y 7 móviles (279 en total); cobertura de los archivos nuevos ≥ 85 % y 95,63 % móvil propio (`LookupBarcodeAsync` 86,84 %, `ScanBarcodeAsync` 100 %). Build 0/0 y `dotnet format` limpio.
-  - Comprobado en el teléfono el 2026-11-08: producto conocido (nombre, marca e imagen), código desconocido y fallo de red; los valores escritos a mano no se sobrescriben.
-  - Ajuste posterior (2026-11-08): al crear un artículo se muestra «Artículo guardado correctamente.» con un botón «Aceptar» que vuelve a Buscar (`//search`) y limpia la pila de navegación; la edición sigue volviendo al detalle. `IsSaved`, `AcceptCommand` y `AppRoutes.Home`; 3 pruebas nuevas (282 móviles) y 95,66 % de cobertura propia (`AcceptAsync` y `ShowSaved` 100 %). Build Android 0/0 y `dotnet format` limpio.
-- [x] **T-6.11** Ajuste de stock y traslado de lotes · 5 h · M · Copilot (2026-11-08)
-  - En el detalle, cada lote muestra «Ajustar» y «Trasladar». Ambas acciones abren la ruta `stock-lot` con el identificador del lote, el modo, la cantidad actual, el espacio de origen y una etiqueta legible.
-  - `StockLotViewModel` valida antes de llamar a la API: ajuste con cantidad ≥ 0 y traslado con cantidad > 0 que no supere la del lote, destino obligatorio y distinto del origen. Usa `POST /api/v1/stock-lots/{id}/adjust` y `/transfer` de los builders Kiota ya generados.
-  - El modo traslado carga `GET /api/v1/spaces/tree`, aplana el árbol con `SpaceOptionBuilder` y excluye el espacio actual. Los errores se separan en `invalid_request`, `lot_not_found`, `save_failed`, `load_failed` y `no_destinations`; al volver, el detalle se recarga en `OnAppearing`.
-  - Sin paquetes nuevos ni cambios de contrato. 28 pruebas nuevas (310 móviles, 0 errores) y 95,96 % de cobertura propia: `StockLotViewModel` 100 % de líneas y 80 % de ramas, `ItemLotRow` 96,77 %. Build Android 0/0 y `dotnet format` limpio.
-  - Comprobado en el teléfono el 2026-11-08: ajuste de cantidad y traslado total y parcial a otro espacio; el detalle refleja los cambios al volver.
-- [x] **T-6.12** Pruebas de ViewModels, CI móvil y APK firmado · 6 h · M · Claude (2026-11-08)
-  - Se cerraron los huecos de cobertura de ViewModels: `ReadExtraValue` con texto, booleano, número, nulo y objetos de Kiota; campos sin clave; artículos sin `extraData`; `Subtitle`, `UnitOption.ToString`, `ItemLotRow.SpaceId`, getters de comandos y ramas de `ItemEditorFieldRow`.
-  - 19 pruebas nuevas (329 móviles, 0 errores) y 96,59 % de cobertura propia de líneas / 84,31 % de ramas. `SearchViewModel`, `ItemEditorFieldRow`, `UnitOption` e `ItemLotRow` al 100 % de líneas; build Android 0 errores y `dotnet format` limpio.
-  - `.github/workflows/ci.yml`: restore, `dotnet format --verify-no-changes`, pruebas con cobertura, build Android Debug y artefactos de cobertura y APK. Usa .NET 10, Java 17 y `maui-android`.
-  - `.github/workflows/android-release.yml`: se ejecuta con etiquetas `v*` o manualmente; restaura el keystore desde `ANDROID_KEYSTORE_BASE64`, exige los secretos de firma y publica APK/AAB firmados. El `.csproj` activa `AndroidKeyStore` solo cuando recibe `AndroidSigningKeyStore`; no se versionan credenciales.
-  - Firma validada localmente con un keystore temporal: `dotnet publish -c Release` generó APK y AAB firmados y `jarsigner -verify` terminó correctamente. Documentado en `docs/08-movil.md` §3.13 y `README.md`.
-  - Ajuste posterior (2026-11-08): el alta permite tomar o elegir una foto, mostrar su vista previa y subirla después de crear el artículo. Si la subida falla, el artículo se conserva y se invita a añadir la foto desde el detalle. 14 pruebas nuevas (343 móviles) y cobertura completa de las líneas nuevas.
-  - Ajuste posterior (2026-11-08): el detalle del artículo expone `primaryAttachmentId` (foto principal o la primera disponible) y la edición previsualiza la foto existente; en edición se ocultan los botones de foto y se indica que se cambia desde el detalle. 2 pruebas móviles nuevas (345 en total) y 4 de escritorio; cobertura móvil 96,46 % de líneas / 84,62 % de ramas. Contrato OpenAPI y cliente Kiota regenerados.
-  - Ajuste posterior (2026-11-08): al abrir el detalle de un artículo con foto, se descarga y muestra su foto principal; un fallo de descarga no oculta los datos ni los lotes. 2 pruebas móviles nuevas (347 en total); cobertura móvil 96,41 % de líneas / 84,64 % de ramas. APK reinstalado en el moto g32.
-
-**Resultado de M2:** carga y consulta desde el celular conectado a la PC.
+Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en el repositorio `home-inventory-mobile`. El 2026-12-09 el cliente móvil se retiró y el bot de Telegram (F14) lo reemplaza (ADR-024). El detalle histórico queda en el historial de Git de este documento.
 
 ### F7 · Plano 2D (48 h)
 
@@ -216,7 +153,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-8.06** Configuración de umbrales por hogar, categoría y artículo (14 días por defecto) · 5 h · M · Claude (2026-11-14)
 - [x] **T-8.07** Centro de notificaciones del escritorio (campana, lista, leer, posponer, descartar) · 6 h · M · Copilot (2026-11-14)
 - [x] **T-8.08** Notificación de cambios hechos por otro usuario · 4 h · S · Claude (2026-11-14)
-- [x] **T-8.09** Préstamos y notificaciones en la app móvil · 7 h · S · Claude (2026-11-15)
+- [x] **T-8.09** Préstamos y notificaciones en la app móvil · 7 h · S · Claude (2026-11-15) — retirada con la app móvil (ADR-024)
 
 **Resultado de M3:** el plano está vivo y la app avisa de lo importante.
 
@@ -227,7 +164,7 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 - [x] **T-9.03** Cámara orbital, selección, resaltado de búsqueda y vuelo hasta el objeto · 8 h · M · Claude (2026-11-15)
 - [x] **T-9.04** Alternar 2D y 3D en el área central · 4 h · M · Claude (2026-11-16)
 - [x] **T-9.05** Marcadores de artículos dentro de contenedores · 4 h · C · Copilot (2026-11-16)
-- [ ] **T-9.06** Rendimiento con 300 o más cajas · 4 h · S · Claude
+- [x] **T-9.06** Rendimiento con 300 o más cajas · 4 h · S · Claude (2026-12-04)
 - [x] **T-9.07** Rediseño, fase 1: árbol oculto, selección compartida 2D/3D, tabla plana de contenido y herramientas en la cabecera · 6 h · M · Claude (2026-11-16)
 - [x] **T-9.08** Rediseño, fase 2: transformaciones jerárquicas, reparentado manual y desde el editor · 8 h · M · Claude (2026-11-17)
 - [x] **T-9.09** Rediseño, fase 3: zoom sin recorte, WASD/QE y paleta de herramientas en 2D · 8 h · M · Claude (2026-11-18)
@@ -262,32 +199,36 @@ F0 → F1 → F2 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → F10 → F1
 
 **Resultado de M5:** versión 1.0 lista para el uso diario.
 
-### F13 · Móvil sin conexión (68 h)
+### F13 · Móvil sin conexión (retirada)
 
-- [ ] **T-13.01** Diseño final del protocolo de sincronización (`ChangeLog`, versiones, tombstones) · 6 h · C · Claude
-- [ ] **T-13.02** Servidor: `GET /sync/changes` y subida de cambios · 12 h · C · Claude
-- [ ] **T-13.03** Móvil: base SQLite local y cola de salida · 14 h · C · Claude
-- [ ] **T-13.04** Detección de conflictos y pantalla que pregunta al usuario · 14 h · C · Claude
-- [ ] **T-13.05** Sincronización de fotos · 8 h · C · Claude
-- [ ] **T-13.06** Pruebas de escenarios de conflicto · 10 h · C · Claude
-- [ ] **T-13.07** Indicadores de estado de sincronización en la interfaz · 4 h · C · Copilot
+Retirada el 2026-12-09 con ADR-024: sin app móvil no hace falta sincronización sin conexión. Las tareas T-13.01 a T-13.07 no se implementarán.
 
-### F14 · Inteligencia artificial, opcional (50 h)
+### F14 · Asistente con Telegram y Gemini, opcional (76 h)
 
-Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo local (por ejemplo, Ollama en la PC) detrás de un puerto `IAssistantService`.
+Objetivo: consultar «dónde está» y «cuánto queda», cargar artículos desde una foto, una frase o una nota de voz, y eliminar o mover artículos, sin abrir puertos y sin depender de la nube para los datos. El bot vive en el proceso WPF, usa long polling de Telegram y llama a los casos de uso existentes. Gemini interpreta texto, fotos y audio; toda escritura se confirma en el chat y se ejecuta recién entonces. Las fotos y los audios se procesan y se descartan (ADR-022 y ADR-023).
 
-- [ ] **T-14.01** Puerto `IAssistantService` y proveedor local · 8 h · C · Claude
-- [ ] **T-14.02** Búsqueda en lenguaje natural («dónde dejé el taladro») · 12 h · C · Claude
-- [ ] **T-14.03** Sugerencia de categoría y campos a partir del nombre o la foto · 12 h · C · Claude
-- [ ] **T-14.04** Reconocimiento de objetos por foto con un modelo local · 18 h · C · Claude
+Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acceso desde el celular. La propuesta no agrega paquetes: `HttpClient`, `System.Text.Json`, SkiaSharp y DPAPI ya están en la solución.
+
+- [x] **T-14.01** Puertos, intenciones y máquina de estados de la conversación · 8 h · C · Claude (2026-12-06)
+- [x] **T-14.02** Gateway de Telegram con long polling, botones, fotos y deduplicación · 12 h · C · Claude (2026-12-06)
+- [x] **T-14.03** Cliente de Gemini de texto y visión con salida JSON, límites y errores · 12 h · C · Claude (2026-12-06)
+- [x] **T-14.04** Consultas de ubicación y stock en lenguaje natural, sin escrituras · 8 h · C · Claude (2026-12-06)
+- [x] **T-14.05** Alta desde foto con duplicados, destino, vista previa, confirmación y cancelación · 14 h · C · Claude (2026-12-06)
+- [x] **T-14.06** Seguridad: DPAPI, emparejamiento, lista blanca, límites, auditoría y Ajustes · 7 h · C · Claude (2026-12-07)
+- [ ] **T-14.07** Pruebas integrales, presupuestos, documentación y calibración · 6 h · C · Claude
+- [x] **T-14.08** Alta por texto con datos opcionales y sugerencias de comidas · 6 h · C · Claude (2026-12-08)
+- [x] **T-14.09** Búsqueda tolerante, eliminar/mover con confirmación, botones de campos cerrados y notas de voz · 8 h · C · Claude (2026-12-08)
+- [x] **T-14.10** Corrección: audios y fotos de Telegram reconocidos, botones sin duplicados y mensajes visuales · 6 h · C · Claude (2026-12-09)
+- [x] **T-14.11** Cantidad en la frase de alta, consulta de vencimientos, recetas priorizando lo que vence y resumen diario de avisos · 6 h · C · Claude (2026-12-09)
+
+**Resultado de F14:** un miembro autorizado consulta «dónde está» y «cuánto queda», carga artículos desde una foto, una frase o una nota de voz con destino y confirmación, elimina o mueve artículos con confirmación y recuperación lógica, y pide sugerencias de comidas con los alimentos del hogar; el bot se puede desactivar, no abre puertos y no cambia la API ni el esquema de datos.
 
 ### F15 · Futuro (sin estimar)
 
 - [ ] **T-15.01** Exportar e importar datos (CSV y JSON) · C
 - [ ] **T-15.02** Reportes en PDF · C
 - [ ] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube · C
-- [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 5) · C
-- [ ] **T-15.05** Vista 3D o 2D en el móvil · C
+- [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C
 
 ## 6. Riesgos y mitigaciones
 
@@ -295,11 +236,14 @@ Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo loc
 |---|---|---|
 | Alcance enorme para empezar sin experiencia | Alta | F0 de aprendizaje, una tarea por vez, recalibrar horas tras F1, posponer F9 a F14 |
 | SQLCipher sin FTS5 o con problemas de compatibilidad | Media | Spike T-1.08 antes de construir encima; alternativa con índice propio |
-| MAUI inestable o difícil de depurar en Android | Media | Spike T-6.01, dispositivo real, plan B documentado |
 | HelixToolkit con .NET 10 | Baja | T-9.01 a T-9.05 y T-9.10 superados: HelixToolkit.Wpf 3.1.2 compila, dibuja la escena del layout, anima la cámara, se embebe en el área central, muestra marcadores y navega con teclado en `net10.0-windows` |
 | Perder la clave de cifrado = perder los datos | Media | Clave de recuperación exportable y respaldos probados |
 | Dependencia de agentes sin entender el código | Media | Reglas del documento 14, informes por tarea y repasar cada cambio importante |
-| Tailscale y plan gratuito con límites de usuarios | Baja | Verificar condiciones vigentes; alternativas en el documento 06 |
+| Cuota o condiciones del plan gratuito de Gemini cambian | Media | Modelo configurable, límites de uso, mensajes claros y proveedor local como alternativa futura |
+| Filtración del token del bot o de la clave de Gemini | Baja | DPAPI, máscara, rotación, lista blanca y prohibición de registrarlos |
+| La IA identifica mal un objeto o inventa una cantidad | Media | Validación contra esquema, marcar estimados, vista previa, duplicados y confirmación obligatoria |
+| El bot no está disponible con la app cerrada | Alta | Comportamiento esperado y documentado; la app queda en la bandeja y muestra el estado |
+| Datos enviados a Telegram y Gemini | Media | Opt-in, aviso de privacidad, reencuadre sin EXIF, descarte de fotos y registros mínimos |
 
 ## 7. Registro de avance
 
@@ -320,6 +264,22 @@ Se empieza solo con la base sólida. Proveedor gratuito y privado: un modelo loc
 | 2026-12-01 | Corrección | 3 h | Vista 3D estable: caras de habitación separadas de los bordes contiguos, solape entre paredes, piso, dintel y hoja, planos de cámara 5/100.000 cm y un solo recálculo del corte por encuadre. Las puertas sobre el borde de una habitación se dibujan solo como hoja, sin tramos grises ni dintel. Suite completa: 1.165 pruebas. |
 | 2026-12-01 | Corrección | — | Herramienta Abertura: dos clics sobre una misma pared, hueco de altura de puerta sin hoja, dintel visible en 3D, persistencia aditiva y deshacer/rehacer; se conserva intacta la habitación. |
 | 2026-12-04 | Corrección | 3 h | La búsqueda y la navegación quedan en el plano principal de la casa: se resalta en dorado el mueble contenedor sin abrir subplanos de habitación ni de mueble, en 2D y 3D; se retiran las migas, el botón «Subir», los atajos de subir y la navegación del árbol oculto, y crear/editar/eliminar recargan el plano principal sin cambiar de nivel. La suite Desktop ejecutada pasó 1.200 pruebas (558 Domain, 73 API y 569 Desktop). |
+| 2026-12-04 | T-9.06 | 4 h | Escena 3D con 341 cajas medidas en tres pruebas de rendimiento (geometría, ViewModel con 300 marcadores y carga de la vista) y refresco incremental de materiales al seleccionar, sin duplicar el trabajo al cargar. En la PC de referencia: 23 ms de geometría y 48 ms de carga. Suite Desktop: 572; total: 1.203. |
+| 2026-12-06 | Planificación F14 | — | Se define el asistente opcional por Telegram alojado en la app, con Gemini para texto y visión, long polling sin puertos públicos, lista blanca, confirmación obligatoria, destino en el chat y fotos descartadas. Se agregan ADR-022 y ADR-023 y las tareas T-14.01 a T-14.07 (68 h). |
+| 2026-12-06 | T-14.01 | 6 h | Puertos `IAssistantModel`/`IAssistantInventory`, contrato neutral de mensajes y respuestas, parser de comandos e intenciones cerradas, y `AssistantConversation`/`AssistantConversationStore` con una operación pendiente por chat, token opaco, vencimiento de 10 minutos y consumo único. 42 pruebas nuevas; suite completa: 1.245. |
+| 2026-12-06 | T-14.02 | 9 h | `TelegramGateway` por HTTPS con `getUpdates` de long polling, `deleteWebhook`, mensajes con teclado en línea, `answerCallbackQuery`, descarga de fotos con límite de 20 MB y deduplicación por `update_id` con `JsonTelegramUpdateStore`. 31 pruebas nuevas; suite completa: 1.276. |
+| 2026-12-06 | T-14.03 | 7 h | `GeminiAssistantModel` por HTTPS con esquemas JSON cerrados para intención y foto, validación local, texto de 4.000 caracteres, foto de 20 MB, 30 s por llamada, dos llamadas simultáneas y reintentos con espera creciente y `Retry-After`. 37 pruebas nuevas; suite completa: 1.313. |
+| 2026-12-06 | T-14.04 | 5 h | `AssistantQueryPlanner` (detección de intención y limpieza de la frase), `AssistantQueryStore` (tokens opacos por artículo, vencimiento de 10 minutos) y `AssistantQueryHandler` con ruta determinista primero, respaldo de Gemini con sinónimos, detalle de ubicación y stock por lote, y hasta cinco botones. 55 pruebas nuevas; suite completa: 1.368. |
+| 2026-12-06 | T-14.05 | 6 h | `SkiaAssistantPhotoSanitizer` (JPEG <= 1600 px sin EXIF), `AssistantCandidateValidator`, `AssistantMessageChunker`, `AssistantPhotoLoadHandler`, `AssistantOrchestrator` y `AssistantInventoryAdapter`: duplicados por código de barras y nombre exacto, destino reciente o buscado, vista previa, confirmación atómica con reintento de fallidos, cancelación sin escrituras y borrado de memoria en `finally`. 34 pruebas nuevas; suite completa: 1.402. |
+| 2026-12-07 | T-14.06 | 7 h | `DpapiAssistantSecretStore` (token y clave con DPAPI y entropía por propósito), `JsonAssistantAccessStore`, `AssistantPairingService` (6 dígitos, 10 minutos, un solo uso, 5 intentos/min), `AssistantMessageGuard` (lista blanca, mención en grupos), `AssistantRateLimiter` (20/min, 200/día, 10 fotos/día), `FileAssistantAuditLog` sin secretos y `AssistantHostService` (arranque tras login, parada, estados, `deleteWebhook`, long polling, callbacks y autoría). Sección Asistente en `PreferencesWindow` con credenciales enmascaradas, modelo, prueba de conexión, activación, grupos y revocación de chats. 65 pruebas nuevas; suite completa: 1.467. |
+| 2026-12-07 | Corrección | 1 h | Modelo por defecto de Gemini actualizado a `gemini-3.5-flash-lite` porque `gemini-2.5-flash` ya no admite `generateContent` para cuentas nuevas. `TestConnectionAsync` ahora propaga cualquier error del modelo en lugar de informar una conexión correcta. |
+| 2026-12-07 | Corrección | 1 h | El gateway de Telegram arma sus URL de forma absoluta: el `:` del token se interpretaba como un esquema y toda llamada real fallaba con «The 'bot…' scheme is not supported». Se agregó una prueba de regresión con un `HttpClient` sin `BaseAddress`. |
+| 2026-12-08 | T-14.08 | 6 h | `AssistantTextLoadPlanner`/`AssistantTextLoadHandler`: alta por texto con vista previa, botón «Guardar» y seis datos opcionales omitibles con los casos de uso `SetLotExpiry`, `SetItemStock`, `UpdateItem` y `ChangeItemCategory`. `AssistantMealPlanner`/`AssistantMealHandler`: sugerencias de comidas con hasta 80 alimentos de categorías afines, enviando a Gemini solo nombre, cantidad, unidad y vencimiento. 40 pruebas nuevas; suite completa: 1.508. |
+| 2026-12-08 | T-14.09 | 8 h | Búsqueda sin mayúsculas ni tildes con coincidencia parcial en artículos y espacios. `AssistantItemActionPlanner`/`AssistantItemActionHandler`: eliminar (vacía lotes con `RemoveStockHandler` y borra lógicamente con `DeleteItemHandler`) y mover (`MoveItemHandler` con reindexado), con selección, destino, confirmación por botones y tokens de 10 minutos. Alta por texto con categorías, unidades y campos `Choice` como botones y «Otro» para escribir; `MergeExtraData` conserva datos extra. `AssistantVoice`/`AssistantVoiceHandler` y `TranscribeAudioAsync` procesan notas de voz de hasta 1 minuto con límite de 10 por día. 43 pruebas nuevas; suite completa: 1.551. |
+| 2026-12-09 | T-14.10 | 6 h | Causa de audios y fotos no reconocidos: el servidor de archivos de Telegram responde `application/octet-stream`, que Gemini y el sanitizador rechazaban; `TelegramGateway` deduce el tipo MIME por la extensión, acepta `audio` y documentos de audio como nota de voz, y `SkiaAssistantPhotoSanitizer` decide al decodificar (verificado con Gemini real). `AssistantText` centraliza íconos, etiquetas de botones, escape HTML, rutas con «›», cantidades en plural y texto plano de respaldo; todos los mensajes del asistente usan `parse_mode=HTML` con ícono de estado y título en negrita, y si Telegram rechaza el formato se reenvían como texto plano. Botones de opción uno por fila y de acción de a tres. Categorías, unidades y campos `Choice` solo con botones (sin «Otro (escribir)» ni texto libre), paginados de a 8 y sin nombres repetidos. Las notas de voz muestran «🎙️ Entendí: …». 30 pruebas nuevas y pruebas de textos actualizadas; suite completa: 1.581. |
+| 2026-12-09 | ADR-024 | — | Se retiran la app móvil, `HomeInventory.Api` (con sus pruebas, JWT, contrato OpenAPI y export en CI), la consulta de códigos de barras y Tailscale; Telegram queda como único acceso remoto. La evaluación de alertas pasa a `AlertEvaluationService` en el escritorio (8 pruebas nuevas). Build `Release` sin advertencias y 1.474 pruebas correctas (886 Domain, 588 Desktop). |
+| 2026-12-09 | ADR-024 (tabla) | — | Con aprobación del usuario: respaldo verificado de la carpeta de datos, eliminación de la entidad `RefreshToken` y migración `RemoveRefreshTokens` (solo `DROP TABLE refresh_tokens`). Prueba nueva con SQLCipher real: la tabla desaparece y las 16 tablas del inventario conservan sus filas. Suite: 941 Domain y 591 Desktop en `Release`. |
+| 2026-12-09 | T-14.11 | 6 h | `AssistantTextLoadPlanner` extrae cantidad y unidad al inicio de la frase («2 leches», «media docena de huevos», «1,5 kg de harina») y pasa el nombre a singular; esa cantidad se guarda y el paso de cantidad se omite. Consulta de vencimientos («¿qué está por vencer?», «¿qué vence esta semana?», `/vencimientos [días]`, `/vencidos`) con `AssistantExpiryPlanner`, `AssistantExpiryHandler` e `IAssistantInventory.ListExpiringAsync`, sin Gemini. Recetas: se reconocen «recetas» y «con lo que vence»; Gemini recibe la fecha de hoy y `diasParaVencer`, y la respuesta marca con ⏰ los ingredientes próximos a vencer. Resumen diario a las 9:00 en los chats autorizados con avisos pendientes de vencimiento y stock, solo informativo, una vez por día por chat (`LastSummaryDate`). 66 pruebas nuevas; suite completa: 1.540 (950 Domain, 590 Desktop). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

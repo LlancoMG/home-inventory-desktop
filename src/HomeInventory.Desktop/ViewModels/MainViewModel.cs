@@ -68,7 +68,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _is_busy;
     private string _status_message = "Listo.";
     private int _unread_notification_count;
-    private string _server_status = "Servidor local: detenido.";
+    private string _assistant_status = "Asistente: inactivo.";
     private string _space_filter_text = string.Empty;
     private double _plan_zoom = 1.0;
     private double _plan_rotation;
@@ -1133,13 +1133,13 @@ public sealed class MainViewModel : ObservableObject
 
     public string DatabasePathLabel => _inventory_service.DatabasePath;
 
-    public string ServerStatusLabel
+    public string AssistantStatusLabel
     {
-        get => _server_status;
-        private set => SetProperty(ref _server_status, value);
+        get => _assistant_status;
+        private set => SetProperty(ref _assistant_status, value);
     }
 
-    public void SetServerStatus(string label) => ServerStatusLabel = label;
+    public void SetAssistantStatus(string label) => AssistantStatusLabel = label;
 
     public async Task InitializeAsync(CancellationToken cancellation_token = default)
     {

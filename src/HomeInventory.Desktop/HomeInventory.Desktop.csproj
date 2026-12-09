@@ -18,7 +18,6 @@
     <PackageReference Include="HelixToolkit.Wpf" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\HomeInventory.Api\HomeInventory.Api.csproj" />
     <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
     <ProjectReference Include="..\HomeInventory.Infrastructure\HomeInventory.Infrastructure.csproj" />
   </ItemGroup>

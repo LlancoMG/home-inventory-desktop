@@ -63,7 +63,6 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public override int SaveChanges() => SaveChanges(true);
 
@@ -123,7 +122,6 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         ConfigureAttachment(model_builder.Entity<Attachment>());
         ConfigureUserAccount(model_builder.Entity<UserAccount>());
         ConfigureUserPreference(model_builder.Entity<UserPreference>());
-        ConfigureRefreshToken(model_builder.Entity<RefreshToken>());
     }
 
     private void ConfigureHousehold(EntityTypeBuilder<Household> builder)
@@ -301,18 +299,6 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.HasIndex(preference => preference.UserId).IsUnique();
         builder.HasQueryFilter(preference =>
             preference.HouseholdId == HouseholdId && preference.DeletedAtUtc == null);
-    }
-
-    private void ConfigureRefreshToken(EntityTypeBuilder<RefreshToken> builder)
-    {
-        ConfigureEntity(builder, "refresh_tokens");
-        builder.Property(token => token.UserId).IsRequired();
-        builder.Property(token => token.TokenHash).HasMaxLength(128).IsRequired();
-        builder.Property(token => token.ReplacedByTokenHash).HasMaxLength(128);
-        builder.HasIndex(token => token.TokenHash).IsUnique();
-        builder.HasIndex(token => new { token.UserId, token.ExpiresAtUtc });
-        builder.HasQueryFilter(token =>
-            token.HouseholdId == HouseholdId && token.DeletedAtUtc == null);
     }
 
     private void ConfigureContact(EntityTypeBuilder<Contact> builder)

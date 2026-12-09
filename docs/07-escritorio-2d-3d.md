@@ -12,9 +12,9 @@ Describe la aplicación de Windows: tecnología, pantalla principal, plano 2D, v
 |---|---|
 | UI | **WPF** sobre .NET 10 (estable y muy documentada para Windows) |
 | Patrón | **MVVM** con `CommunityToolkit.Mvvm` (generadores de código para propiedades y comandos) |
-| Inyección y host | `Microsoft.Extensions.Hosting`: el mismo host levanta la interfaz, la API (Kestrel) y las tareas en segundo plano |
+| Composición | `App.xaml.cs` arma los servicios a mano y arranca la interfaz, la evaluación de alertas y el asistente en el mismo proceso |
 | Tema | Claro y oscuro (oscuro por defecto) con diccionarios de recursos; evaluar el tema Fluent incluido en las versiones recientes de WPF |
-| Bandeja del sistema | `NotifyIcon` de WinForms (`UseWindowsForms`) sin paquete adicional; mantiene el servidor activo al cerrar la ventana |
+| Bandeja del sistema | `NotifyIcon` de WinForms (`UseWindowsForms`) sin paquete adicional; mantiene activos las alertas y el asistente al cerrar la ventana |
 | Plano 2D | Canvas de WPF con un panel propio; SkiaSharp solo si el rendimiento lo exige |
 | 3D | `HelixToolkit.Wpf` 3.1.2 (MIT, probado con .NET 10 en `T-9.01`) |
 | Pruebas | ViewModels con xUnit; pruebas de humo de la ventana con FlaUI |
@@ -31,7 +31,7 @@ Si Avalonia fuera necesaria en el futuro (Linux o macOS), los ViewModels y la ca
 |      (centro de la pantalla)     |  Datos del artículo o espacio   |
 |      + tabla plana de contenido  |  (minimizable)                  |
 +----------------------------------+---------------------------------+
-| Estado: hogar, usuario, servidor activo, version                    |
+| Estado: mensajes, asistente, ruta de datos                          |
 +--------------------------------------------------------------------+
 ```
 
@@ -40,14 +40,15 @@ Si Avalonia fuera necesaria en el futuro (Linux o macOS), los ViewModels y la ca
 - El panel derecho se pliega para ganar espacio y recuerda su estado.
 - Al elegir un resultado de búsqueda: el panel derecho muestra datos y foto, y el plano principal resalta en dorado el mueble contenedor, sin cambiar de nivel ni entrar a su interior.
 
-### 3.1 Bandeja y servidor local
+### 3.1 Bandeja del sistema y tareas en segundo plano
 
-En `T-5.05` la app hospeda la API dentro del mismo proceso. Al cerrar la ventana con la X no se termina la aplicación: se oculta y sigue en la bandeja del sistema, de modo que el celular puede seguir conectándose. La primera vez se muestra un globo avisando que el servidor continúa activo.
+Al cerrar la ventana con la X no se termina la aplicación: se oculta y sigue en la bandeja del sistema, de modo que la evaluación de alertas y el asistente de Telegram siguen funcionando. La primera vez se muestra un globo que lo avisa.
 
-- El menú de la bandeja ofrece **Abrir** (vuelve a mostrar la ventana, también con doble clic) y **Salir** (detiene Kestrel y cierra la aplicación).
-- La barra de estado inferior muestra el estado del servidor local y el puerto (`Servidor local activo en el puerto 5080.`) o `no disponible` si no pudo arrancar.
+- El menú de la bandeja ofrece **Abrir** (vuelve a mostrar la ventana, también con doble clic) y **Salir** (detiene el asistente y la evaluación de alertas y cierra la aplicación).
+- La barra de estado inferior muestra el estado del asistente (`Asistente: activo`, `sin credenciales`, `con error` o `inactivo`).
+- `AlertEvaluationService` evalúa las alertas al iniciar la sesión y luego cada hora (documento 09).
 - Si el icono de bandeja no se puede crear, la ventana se cierra normalmente y la app termina, para no quedar oculta sin forma de recuperarla.
-- El puerto se cambia con `HOMEINVENTORY_API_PORT`; por defecto es 5080.
+- Hasta el 2026-12-09 (`T-5.05` a ADR-024) la app también hospedaba una API HTTP para el móvil en el puerto 5080 y mostraba su estado en la barra; se retiró junto con el cliente móvil.
 
 ## 4. Búsqueda
 
@@ -142,7 +143,7 @@ En `T-9.04` (2026-11-16) la escena 3D deja de ser una ventana modal y se alterna
 
 En `T-9.05` (2026-11-16) la escena 3D muestra los artículos guardados en cada contenedor:
 
-- `GetSpaceItemCountsHandler` (capa de aplicación) cuenta **artículos distintos** con al menos un lote activo y cantidad mayor que cero, agrupados por espacio. Acepta una lista opcional de ids; una lista vacía no consulta nada. Es una consulta interna del escritorio: **no** se expone en la API ni cambia `contract/openapi.json`.
+- `GetSpaceItemCountsHandler` (capa de aplicación) cuenta **artículos distintos** con al menos un lote activo y cantidad mayor que cero, agrupados por espacio. Acepta una lista opcional de ids; una lista vacía no consulta nada. Es una consulta interna del escritorio.
 - `Scene3DItemMarkerPlanner` distribuye los marcadores en una rejilla centrada sobre la cara superior de cada caja, rotada con el espacio y elevada 1 cm para que no queden ocultos por las paredes. Se dibujan como máximo **9 cubos dorados de 4 cm** por contenedor; el total real aparece al seleccionarlo.
 - `Scene3DViewModel` recibe `item_counts`, expone `Markers`, `HasItemMarkers`, `ItemCountFor(id)` y el interruptor `ShowItemMarkers`. Los artículos guardados directamente en el espacio visto se mapean al piso (`Guid.Empty`) y `SelectionText` agrega «· N artículo(s)».
 - `Scene3DView` construye los marcadores aparte de las cajas, así la casilla **Artículos** los oculta o muestra sin recargar la escena ni perder la selección.
@@ -161,7 +162,7 @@ En `T-9.10` (2026-11-18) la vista 3D estrena navegación de cámara y un fondo a
 En `T-9.11` (2026-11-18) las paredes y puertas del espacio visto se guardan y se dibujan en 2D y 3D:
 
 - **Dominio:** `SpaceWall` guarda inicio y fin en XZ, grosor, altura y orden; `SpaceDoor` pertenece a una pared y guarda el desplazamiento desde su inicio, el ancho y el alto. `SpaceOpeningRules` comparte las longitudes válidas y la tolerancia de 0,01 cm, y una puerta no puede salir de su pared.
-- **Persistencia aditiva:** la migración `20261119014511_AddSpaceOpenings` agrega `space_walls` y `space_doors` (decimales como texto, filtro por hogar y borrado en cascada) sin tocar tablas existentes. No cambia `contract/openapi.json`: son consultas internas del escritorio.
+- **Persistencia aditiva:** la migración `20261119014511_AddSpaceOpenings` agrega `space_walls` y `space_doors` (decimales como texto, filtro por hogar y borrado en cascada) sin tocar tablas existentes; son consultas internas del escritorio.
 - `SaveSpaceOpeningsCommand` envía el conjunto completo del espacio y `SaveSpaceOpeningsHandler` valida todo antes de reemplazarlo en una sola operación; si algo falla, conserva lo anterior. `GetSpaceOpeningsHandler` lo devuelve ordenado y `GetSpaceLayout` adjunta `Walls` a cada espacio para evitar consultas extra.
 - El diálogo **«Paredes y puertas…»** (barra del plano y menú contextual) editaba el espacio actual con filas numéricas. Si no había paredes guardadas proponía el perímetro del rectángulo; permitía agregar, quitar y ajustar paredes y puertas con la validación del dominio. Se eliminó el 2026-11-23.
 - **En 2D:** `PlanOpeningsBuilder` dibuja cada pared como tramos macizos y la hoja de cada puerta, con un grosor visible mínimo de 1 px. El lienzo y el origen se amplían para que las paredes con coordenadas negativas no queden recortadas. Cada habitación dibuja dentro de su propio contenedor las paredes y puertas guardadas, de modo que el giro de la habitación las arrastra.
@@ -257,6 +258,12 @@ En la corrección del 2026-12-04 la búsqueda y la navegación quedan en el plan
 - **Color:** el borde del resultado de búsqueda es dorado en ambos temas y conserva 3 px de grosor también en los muebles anidados.
 - **Validación:** 569 pruebas de escritorio y 1.200 en total (Domain 558 · API 73 · Desktop 569); compilación con advertencias tratadas como errores.
 
+En `T-9.06` (2026-12-04) se mide y optimiza la escena con más de 300 cajas:
+
+- **Pruebas de escala:** `Scene3DPerformanceTests` arma una casa con 20 habitaciones, 300 muebles y 20 estantes (341 cajas más el piso) y mide por separado la geometría, el ViewModel con 300 marcadores y la carga completa de `Scene3DView`. Los presupuestos de la prueba son 1,5 s, 0,5 s y 2 s; en la PC de referencia la geometría tarda unos 23 ms y la carga unos 48 ms.
+- **Refresco incremental:** al cambiar la selección solo se reconstruye el material de las cajas cuyo estado cambió, no el de las 300. Al cargar la escena tampoco se duplican los materiales. Así el clic, la selección y el arrastre siguen fluidos con cientos de cajas.
+- **Validación:** 572 pruebas de escritorio (569 + 3 de rendimiento) y 1.203 en total; compilación con advertencias tratadas como errores.
+
 ## 7. Editor 3D
 
 La selección de un mueble en la vista 3D habilita el inspector lateral: las tres dimensiones se editan en milímetros y, por defecto, mantienen las proporciones. Junto a esos controles se muestra el mismo detalle del plano, con nombre, tipo, descripción, dimensiones, subespacios, lotes y acciones para editar, crear subespacios, agregar artículos o eliminar. Así se puede administrar el contenido del mueble sin perder la selección 3D. El giro permitido es alrededor del eje Y. El candado bloquea cualquier cambio de posición, sin impedir la escala o el giro. La selección permanece activa después de guardar y recargar los cambios.
@@ -276,7 +283,7 @@ Las paredes interiores sin un lado exterior definido también se recortan desde 
 | Préstamos | «Lo que presté», nuevo préstamo, devolución |
 | Notificaciones | Bandeja con leer, posponer y descartar |
 | Categorías | Crear y definir campos |
-| Ajustes | Tema, idioma y unidad por defecto; días de aviso, ruta de datos, respaldo, servidor y Tailscale (pendientes) |
+| Ajustes | Tema, idioma y unidad por defecto; asistente de Telegram (credenciales, modelo, prueba, activación y lista blanca); días de aviso, ruta de datos y respaldo (pendientes) |
 | Historial | Movimientos de un artículo |
 
 En `T-4.03` se implementaron `LoginWindow`, `RegisterWindow` y `ChangePasswordWindow`, junto con `SessionService`. El inicio de sesión es obligatorio al arrancar y el botón «Cuenta» de la barra superior abre el cambio de contraseña.
@@ -287,6 +294,8 @@ En `T-8.02` el botón «Préstamos» de la barra superior abre `LoansWindow` («
 
 En `T-8.07` la barra superior incorpora una campana con el contador de avisos sin leer, que abre `NotificationsWindow`. La ventana lista los avisos ordenados por severidad y fecha con etiquetas de tipo y estado; permite marcar uno como leído, marcar todos, posponerlo 1, 3 o 7 días y descartarlo. El contador se actualiza al iniciar la app, al pulsar «Actualizar» y al cerrar la ventana. Al cerrar, si hubo cambios, la pantalla principal refresca el contador.
 
+En `T-14.06` la sección «Asistente» de Ajustes permite cargar, reemplazar y borrar el token del bot y la clave de Gemini (siempre enmascarados), elegir el modelo, probar la conexión con Telegram y Gemini, activar o desactivar el asistente, habilitar grupos y administrar la lista blanca con códigos de vinculación de 6 dígitos y revocación por chat. Los secretos se guardan con DPAPI y nunca se escriben en los registros.
+
 ## 9. Experiencia de uso
 
 - Atajos: `Ctrl+K` buscar, `Ctrl+N` nuevo artículo, `Ctrl+Shift+N` nuevo espacio, `Supr` eliminar con confirmación, `Ctrl+Z/Y`, `F5` actualizar, `Esc` cerrar. En el plano 2D: `WASD` desplaza, `Q`/`E` giran la vista, `F` ajusta la vista, `V`/`R`/`O`/`P` eligen herramienta, `M` activa Paredes y `Mayús+P` la herramienta de puertas. Con Paredes, `Esc` cancela la cadena; con Rectángulo, Óvalo o Polígono, `Esc` descarta el borrador.
@@ -296,8 +305,175 @@ En `T-8.07` la barra superior incorpora una campana con el contador de avisos si
 
 ## 10. Rendimiento
 
-Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`); carga bajo demanda por nivel; caché de miniaturas. Objetivos medibles en el documento 11.
+Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`); carga bajo demanda por nivel; caché de miniaturas. La escena 3D con más de 300 cajas se cubre con `Scene3DPerformanceTests` y, al seleccionar, refresca solo los materiales que cambian para sostener el arrastre fluido. Objetivos medibles en el documento 11.
 
-## 11. Documentos relacionados
+## 11. Asistente por Telegram (F14, en curso)
 
-03 Dominio · 04 Aplicación · 06 API · 09 Notificaciones · 11 Calidad
+### 11.1 Alcance y límites
+
+Un bot opcional permite que varios miembros del hogar consulten **dónde está** un artículo y **cuánto queda**, carguen artículos desde una foto, una frase o una nota de voz, eliminen o muevan artículos y pidan **sugerencias de comidas** con lo que hay. El bot vive dentro de la app WPF, usa long polling de Telegram (sin webhook ni puertos públicos) y llama a los casos de uso existentes. Solo está disponible mientras la app está abierta o en la bandeja; si se cierra del todo, el bot se detiene.
+
+No es un canal de notificaciones ni un asistente con acceso libre a la base:
+
+- Las consultas son de solo lectura.
+- Toda escritura se muestra antes con nombre, cantidad y destino, y requiere una confirmación explícita; eliminar y mover también piden confirmación por botones.
+- Gemini interpreta texto, imágenes y audio, pero no elige identificadores internos ni ejecuta operaciones.
+- Las fotos y los audios se procesan y se descartan; no se guardan como adjuntos salvo una decisión futura.
+
+### 11.2 Componentes
+
+| Pieza | Capa | Responsabilidad |
+|---|---|---|
+| `AssistantOrchestrator` | Application | Intenciones, validación, estados pendientes, confirmación y errores |
+| `IAssistantModel` / `GeminiAssistantModel` | Application / Infrastructure | Texto, visión y transcripción de audio con salida JSON estructurada; modelo configurable |
+| `IAssistantInventory` / `AssistantInventoryAdapter` | Application / Desktop | Buscar sin mayúsculas ni tildes, leer detalle, listar espacios y categorías, crear artículo, sumar stock, eliminar y mover |
+| `ITelegramGateway` / `TelegramGateway` | Application / Infrastructure | `getUpdates`, mensajes, botones, fotos, audios y `getFile` por HTTPS |
+| `ITelegramUpdateStore` / `JsonTelegramUpdateStore` | Infrastructure | Último `update_id` procesado, en `telegram.lastsync.json` |
+| `IAssistantSecretStore` / `DpapiAssistantSecretStore` | Application / Infrastructure | Token del bot y clave de Gemini cifrados con DPAPI |
+| `IAssistantAccessStore` / `JsonAssistantAccessStore` + `AssistantAccessService` | Application / Infrastructure | Lista blanca, modelo y activación en `assistant.settings.json` |
+| `AssistantPairingService` / `AssistantMessageGuard` | Application | Código de vinculación de 6 dígitos, mención en grupos y límites por usuario |
+| `AssistantRateLimiter` / `FileAssistantAuditLog` | Application / Infrastructure | 20 mensajes por minuto, 200 por día, 10 fotos y 10 audios por día, y auditoría local sin secretos |
+| `AssistantHostService` | Desktop | Arranque, parada, estado, polling, callback y autoría; no bloquea la interfaz |
+| `PreferencesWindow` (sección Asistente) | Desktop | Credenciales, modelo, prueba de conexión, activación y lista blanca |
+
+El orquestador no arma JSON de Telegram: devuelve una respuesta neutral (texto, opciones y botones) y el gateway la traduce. Así se prueba sin Telegram y se puede cambiar de canal sin tocar las reglas. El adaptador de inventario usa la fachada `IInventoryService` o los casos de uso de Application; no hace llamadas HTTP a la API local.
+
+`GeminiAssistantModel` tampoco usa SDK: envía `responseMimeType` y un `responseSchema` cerrado, valida el JSON en el equipo y solo entonces lo entrega al orquestador. La clave va en una cabecera; no se registra ni se incluye en la URL. Las llamadas se limitan a dos simultáneas, 30 s y 20 MB de foto, y los `429` o `5xx` se reintentan con espera creciente.
+
+```mermaid
+flowchart LR
+  U[Miembro del hogar] -->|mensaje o foto| TG[Telegram Bot API]
+  TG <-->|long polling HTTPS| GW[TelegramGateway]
+  GW --> ORQ[AssistantOrchestrator]
+  ORQ --> INV[AssistantInventoryAdapter]
+  ORQ --> MODEL[GeminiAssistantModel]
+  INV --> APP[Casos de uso de Application]
+  MODEL -.->|HTTPS| GEM[Gemini API]
+  ORQ --> PENDING[Estados pendientes en memoria]
+```
+
+No hay flechas entrantes desde Internet hacia la PC: la app inicia todas las conexiones y no expone ninguna API.
+
+### 11.3 Ciclo de vida y ajustes
+
+- El servicio arranca después del inicio de sesión, en paralelo con la evaluación de alertas. Queda desactivado por defecto hasta que se carguen las credenciales y se active; si falta el token, la app funciona normalmente.
+- Al arrancar llama a `deleteWebhook` para asegurar el long polling y luego itera `getUpdates` con un tiempo de espera de 25 a 30 s.
+- El último `update_id` se guarda en `telegram.lastsync.json` dentro del directorio de datos para no reprocesar mensajes al reiniciar; el gateway además descarta en cada lote los identificadores ya vistos.
+- Ante errores de red o `429`, reintenta con espera creciente y jitter; nunca tumba la app. Un `409 Conflict` por otra instancia con el mismo token se informa y se detiene el polling hasta que se libere.
+- La barra de estado y Ajustes muestran «Asistente activo», «Asistente inactivo», «Asistente sin credenciales» o «Asistente con error». Un error al iniciar se avisa con un globo en la bandeja. Se puede desactivar y volver a activar sin reiniciar la app.
+- Ajustes permite cargar, reemplazar y borrar las credenciales, elegir el modelo, probar la conexión con Telegram y Gemini, activar o desactivar el asistente, habilitar grupos y administrar la lista blanca con códigos de vinculación de 6 dígitos.
+- La sesión de escritorio no se reutiliza para el bot. Cada chat autorizado se vincula a una cuenta del hogar para la autoría; si no se vincula, se usa la cuenta que inició sesión y se registra el chat en la auditoría local. El adaptador abre el contexto con ese usuario para que `CreatedByUserId` y `UpdatedByUserId` queden correctos.
+- Requisitos previos: crear el bot con `@BotFather` y obtener el token; generar una clave en Google AI Studio y revisar la cuota gratuita vigente. Las credenciales se ingresan en Ajustes, nunca en el código, el repositorio o el chat.
+
+### 11.4 Consultas de ubicación y stock
+
+1. El usuario escribe «¿dónde está el taladro?», «¿cuánta leche queda?» o usa `/buscar`, `/stock`, `/ayuda` y `/cancelar`.
+2. El orquestador prueba primero una ruta determinista: quita palabras de la pregunta, busca con FTS5 y, si hay una coincidencia clara, responde sin llamar a Gemini. La búsqueda ignora mayúsculas y tildes y acepta fragmentos del nombre, así que «mueble marron», «Mueble Marrón» y «marr» encuentran el mismo artículo.
+3. Si no hay resultados o la frase es ambigua, Gemini extrae una consulta y sinónimos en JSON; se vuelve a buscar. El modelo no recibe la base ni identificadores.
+4. La respuesta incluye nombre, categoría, ruta completa (`Casa › Cocina › Alacena › Estante 2`), cantidad total y unidad. Para stock, agrega el desglose por lote, vencimientos y un aviso si está por debajo del mínimo.
+5. Si hay varias coincidencias, se muestran hasta cinco botones para elegir; si no hay ninguna, se ofrece cargar el artículo.
+
+Las consultas no escriben nada y se pueden responder con la app en la bandeja. Implementado en `T-14.04` (2026-12-06): la ruta determinista usa `AssistantQueryPlanner` y `AssistantQueryHandler`; los botones guardan tokens opacos durante 10 minutos en `AssistantQueryStore`, y un `/buscar` o `/stock` explícito no cambia de intención por una sugerencia del modelo. `T-14.09` sumó la normalización sin tildes y la coincidencia parcial sobre el nombre.
+
+### 11.5 Alta desde foto
+
+1. Se valida que el chat esté autorizado y dentro de los límites; se rechazan archivos demasiado grandes o que no sean imágenes. Se aceptan `photo` y `document` de imagen; para etiquetas pequeñas conviene enviarla como archivo. En v1 se procesa una foto por operación: si llega un álbum, se pide enviarlas de a una.
+2. Se descarga la foto más grande con `getFile` a memoria, con un límite de 20 MB.
+3. `PhotoProcessor` la reencuadra a un máximo de 1600 px, la recodifica como JPEG de calidad 85 y descarta los metadatos (incluida la ubicación GPS) antes de enviarla a Gemini.
+4. Gemini devuelve una lista cerrada de candidatos: nombre, categoría sugerida, marca, cantidad estimada, unidad, atributos visibles, fecha de vencimiento opcional, código de barras o etiqueta y confianza. Se limita a 10 artículos y se ignoran objetos que no sean inventariables.
+5. El orquestador valida cada candidato: nombre no vacío, cantidad entre 0,1 y 9999, unidad permitida (normaliza sinónimos), categoría existente o «Otros», vencimiento válido si viene, código de 6 a 14 dígitos y atributos permitidos por la categoría. Lo dudoso se marca como estimado, no se inventa.
+6. Se buscan duplicados por nombre exacto y código de barras. Si existe, se ofrece **sumar al artículo existente** (al lote del destino o a uno nuevo) o **crear uno nuevo**; nunca se duplica en silencio.
+7. Se elige el destino: botones con los últimos espacios hoja usados y «🔎 Buscar otro espacio» para escribir un nombre. Si hay ambigüedad, se muestran opciones; el destino queda recordado por chat. Si no existe, se ofrece elegir otro o cancelar: el bot no crea espacios desde el chat.
+8. Se muestra el resumen con nombre, cantidad, unidad, vencimiento si existe y ruta del destino. El usuario confirma con «✅ Guardar» o cancela con «❌ Cancelar». Recién entonces se ejecutan `CreateItem` (con su primer lote) y, si corresponde, `AddStock`. Si el resumen supera los 4096 caracteres de Telegram, se divide en varios mensajes y los botones van en el último.
+9. Cada artículo se guarda de forma atómica; si uno falla, se informan los guardados y los fallidos con una opción de reintentar. Si Gemini bloquea la respuesta o devuelve un JSON inválido, no se escribe nada y se pide otra foto. La foto se borra de memoria y de cualquier archivo temporal en `finally`.
+
+La confirmación usa un token opaco por operación, válido unos 10 minutos y de un solo uso, para que un botón viejo o repetido no duplique el alta. Los mensajes de Telegram reenviados se deduplican por `update_id`. Implementado en `T-14.05` (2026-12-06): `SkiaAssistantPhotoSanitizer`, `AssistantCandidateValidator`, `AssistantPhotoLoadHandler`, `AssistantOrchestrator`, `AssistantMessageChunker` y `AssistantInventoryAdapter` sobre la base local.
+
+### 11.6 Alta por texto y datos opcionales
+
+1. Se reconoce «guardá leche en la heladera», «agregar arroz a la alacena» o los comandos `/nuevo`, `/agregar` y `/guardar`, con el cuerpo «nombre + lugar».
+2. `AssistantTextLoadPlanner` extrae el nombre y una búsqueda de destino; si la frase no expresa un alta, no la intercepta (por ejemplo «cargar foto» sigue siendo la función de fotos).
+3. Se resuelve el destino por nombre entre los espacios hoja existentes y se muestra una vista previa con nombre, cantidad inicial 1 y ruta completa, más los botones «Guardar» y «Cancelar». Todavía no se escribe nada.
+4. Al pulsar «Guardar» se crea el artículo con cantidad 1 unidad y la primera categoría de alimentos disponible (o la primera de la lista), y se abre una secuencia de seis datos opcionales: vencimiento, cantidad y unidad, descripción, marca, categoría y stock mínimo.
+5. Cada campo acepta un valor o se omite con «Omitir»; «Terminar» cierra la secuencia sin completar el resto. Un valor inválido conserva el mismo campo y explica el formato esperado.
+6. Los campos con opciones cerradas se eligen **solo con botones**: categorías, unidades de medida y los campos `Choice` de la categoría. No se acepta texto libre para ellos (se responde con un aviso y se vuelve a mostrar la lista) para evitar valores mal escritos. Las opciones se muestran de a 8 con «⬅️ Anteriores»/«➡️ Ver más» y los nombres repetidos (sin distinguir mayúsculas ni tildes) aparecen una sola vez. La cantidad se carga eligiendo primero la unidad y después escribiendo el número. Los cambios se aplican con casos de uso aditivos (`SetLotExpiryHandler`, `SetItemStockHandler`, `UpdateItemHandler` y `ChangeItemCategoryHandler`); si el artículo no tiene un único lote activo, el vencimiento no se modifica y se informa. Cada paso confirma su resultado.
+
+Implementado en `T-14.08` (2026-12-08): `AssistantTextLoadPlanner`, `AssistantTextLoadHandler`, `AssistantPendingKind.OptionalDetails` y los casos de uso de ajuste. `T-14.09` agregó los botones para categorías, unidades y campos `Choice` y `MergeExtraData` para no borrar los datos extra existentes. La confirmación usa tokens opacos de un solo uso, con prefijos de callback propios (`tdp:`, `tdo:`, `tok:`, `tsk:`, `tfin:`, `tc:`, `tcp:`, `tu:`, `tcf:`, `tfp:`) distintos de los de foto. Desde `T-14.10` (2026-12-09) se quitó la escritura libre de esos campos y el botón «Otro (escribir)», que duplicaba categorías u opciones llamadas «Otro»/«Otros».
+
+Desde `T-14.11` (2026-12-09) la frase puede empezar con una cantidad: «agregá 2 leches», «media docena de huevos», «1,5 kg de harina» o «3 litros de leche». `AssistantTextLoadPlanner` reconoce números en cifras o palabras (dos a veinte, docena), unidades (unidad, kg, g, L, ml, paquete), quita el «de» y pasa el nombre a singular cuando no hay unidad explícita («2 leches» → Leche, 2 unidades). Si la cantidad vino en la frase, la vista previa la muestra y la secuencia de datos opcionales **omite** el paso de cantidad.
+
+### 11.7 Sugerencias de comidas
+
+1. El usuario escribe `/comidas`, `/sugerencias`, `/cocinar` o una frase como «¿qué puedo cocinar con lo que hay?».
+2. `AssistantMealHandler` lee hasta 80 alimentos de las categorías afines (Comida, despensa, condimentos, bebidas, lácteos, verduras, carnes, congelados, etc.) y descarta los que no tienen stock.
+3. A Gemini viaja solo nombre, cantidad, unidad y vencimiento; nunca fotos, rutas, identificadores internos ni el resto del inventario.
+4. La respuesta se valida contra un esquema cerrado y se muestran hasta cinco sugerencias con nombre, preparación, ingredientes usados y extras opcionales. Las sugerencias no escriben en la base ni abren estado pendiente.
+5. Si no hay alimentos o Gemini falla, se responde con un mensaje claro y no se altera el inventario.
+
+Implementado en `T-14.08` (2026-12-08): `AssistantMealPlanner`, `AssistantMealHandler`, `IAssistantInventory.ListFoodItemsAsync` y `GeminiAssistantModel.SuggestMealsAsync`.
+
+Desde `T-14.11` (2026-12-09) también se reconocen «recetas» y frases como «recetas con lo que se vence» o «para aprovechar lo que caduca». En ese caso (`AssistantMealOptions.PrioritizeExpiring`) el mensaje a Gemini incluye la fecha de hoy, los días que faltan para vencer de cada alimento (`diasParaVencer`) y la instrucción de que cada comida use al menos uno que venza en los próximos 7 días, sin usar vencidos. La respuesta se titula «Comidas para aprovechar lo que vence», lista primero esos alimentos y marca con ⏰ los ingredientes que vencen pronto. Sin ese pedido, el modelo igual prefiere lo más próximo a vencer.
+
+### 11.7.1 Consulta de vencimientos
+
+1. El usuario pregunta «¿qué está por vencer?», «¿qué se vence esta semana?», «¿qué vence en 3 días?», «¿hay algo vencido?» o usa `/vencimientos [días]` y `/vencidos`. «¿Cuándo vence la leche?» sigue siendo una consulta de stock.
+2. `AssistantExpiryPlanner` lee el horizonte (hoy, mañana, N días, N semanas, quincena, mes; máximo 90). Sin horizonte usa los días de aviso de vencimiento de Ajustes (14 por defecto).
+3. `IAssistantInventory.ListExpiringAsync` devuelve los lotes activos con stock y vencimiento hasta ese día, incluidos los ya vencidos, con nombre, cantidad, unidad y ruta.
+4. `AssistantExpiryHandler` responde en dos bloques, «❌ Ya vencidos» y «⏰ Por vencer», ordenados por fecha, con «vence hoy/mañana/en N días» o «venció hace N días», la fecha y la ruta; muestra hasta 25 lotes y sugiere pedir recetas con lo que vence. No llama a Gemini ni escribe nada.
+
+### 11.7.2 Resumen diario de avisos
+
+1. Cada día, desde las 9:00 (hora local), el host envía a cada chat autorizado un resumen de los avisos pendientes del centro de notificaciones: vencidos, por vencer, sin stock y stock bajo. Si la app se abre después de esa hora, el resumen sale al iniciar.
+2. Usa `ListNotificationsHandler` con el usuario vinculado al chat, así que respeta los avisos descartados, resueltos o pospuestos. Garantías y préstamos no se incluyen.
+3. `AssistantDailySummary` arma el mensaje (hasta 15 líneas por grupo) y es solo informativo, sin botones. Si no hay avisos, no se envía nada.
+4. La fecha del último resumen se guarda por chat en `AssistantChatAccess.LastSummaryDate` (archivo de acceso, sin secretos) para no repetirlo el mismo día; si el envío falla, se reintenta en la siguiente revisión (una por minuto dentro del bucle de polling). Con la app cerrada no se envía nada.
+
+### 11.8 Eliminar y mover artículos
+
+1. Se reconoce «eliminá el taladro», «borrar la leche», «mové el taladro al garaje», «trasladar arroz a la alacena» o los comandos `/eliminar`, `/borrar`, `/quitar`, `/mover` y `/trasladar`.
+2. `AssistantItemActionPlanner` separa el artículo y, para mover, el destino; la búsqueda usa el mismo criterio tolerante a mayúsculas, tildes y coincidencia parcial.
+3. Si hay varias coincidencias se muestran hasta cinco botones para elegir el artículo. Para mover, el destino se propone con los espacios recientes y «🔎 Buscar otro espacio» para buscar por nombre.
+4. Antes de escribir se muestra qué va a pasar: para eliminar, nombre, categoría, ubicación y cantidad; para mover, origen, destino y cantidad. La acción se ejecuta solo al pulsar «Eliminar» o «Mover», con token opaco de 10 minutos y consumo único.
+5. Eliminar es un borrado lógico recuperable: el adaptador vacía primero los lotes activos con `RemoveStockHandler` y luego aplica `DeleteItemHandler`, que exige que no queden lotes con stock. Mover usa `MoveItemHandler` para trasladar los lotes activos y reindexa la búsqueda.
+
+### 11.9 Notas de voz
+
+1. Telegram entrega la nota de voz como `voice` (también se aceptan `audio` y documentos de audio); el gateway la descarga en memoria con `getFile` (máximo 20 MB) y el orquestador la procesa antes del flujo de texto.
+2. `AssistantVoiceHandler` rechaza audios de más de 1 minuto. `GeminiAssistantModel.TranscribeAudioAsync` envía el audio en línea con su tipo MIME y pide texto plano. Como el servidor de archivos de Telegram responde `application/octet-stream`, el gateway deduce el tipo por la extensión (`.oga`/`.ogg`/`.opus` → `audio/ogg`, `.mp3`, `.m4a`, `.wav`, `.flac`…); lo mismo vale para las fotos (`.jpg`, `.png`, `.webp`, `.heic`) y el sanitizador acepta `octet-stream` y decide al decodificar. Sin esa corrección Gemini rechazaba los audios y las fotos no se reconocían; la transcripción se recorta a 4.000 caracteres.
+3. La transcripción se trata exactamente como si el usuario la hubiera escrito: puede ser una consulta, un alta, una eliminación, un movimiento o una sugerencia de comidas, con las mismas confirmaciones y límites. Antes de la respuesta se muestra «🎙️ Entendí: …» para detectar enseguida un error de transcripción.
+4. Se permiten 10 notas de voz por día por usuario; el audio se descarta después de transcribirlo y no se registra su contenido.
+
+### 11.10 Seguridad, privacidad y errores
+
+- **Lista blanca:** por defecto solo chats privados. El alta usa un código de vinculación de 6 dígitos, válido 10 minutos y de un solo uso, generado en Ajustes. En grupos el bot solo responde si se lo menciona y el remitente está autorizado.
+- **Secretos:** token y clave se guardan cifrados con DPAPI en el perfil de Windows, se muestran enmascarados y nunca se registran ni se versionan. Se pueden rotar desde BotFather y Google AI Studio.
+- **Límites:** 20 mensajes por minuto y 200 por día por usuario; 10 fotos y 10 notas de voz por día; 2 llamadas simultáneas a Gemini; 10 s para envíos y descargas de Telegram, hasta 50 s para cada `getUpdates` de long polling, y 30 s para Gemini. Al agotar la cuota se responde con un mensaje claro y se conserva la app operativa.
+- **Inyección de instrucciones:** el texto de una etiqueta o de la foto es dato, no orden. La salida del modelo se valida contra un esquema cerrado, no puede elegir IDs ni saltar la confirmación, y se registra solo la intención y el resultado.
+- **Privacidad:** los mensajes pasan por los servidores de Telegram (no es cifrado de extremo a extremo) y las fotos y los audios se envían a Gemini para analizarlos o transcribirlos. A Gemini solo viaja la consulta puntual, la foto o el audio, nunca la base, las rutas internas ni los identificadores. La función es opt-in y se explica en Ajustes. Sin conexión o sin cuota, quedan los comandos y la búsqueda local.
+- **Registros:** sin tokens, sin claves, sin imágenes ni audios y sin el texto completo de los mensajes o transcripciones. `assistant.audit.jsonl` guarda chat, usuario, cuenta vinculada, acción, resultado y duración; nunca el texto, la foto, el audio ni identificadores secretos. Rota a `.1` al llegar a 2 MB.
+- **Errores:** mensajes en español, códigos estables y opción de reintentar. Un fallo de Telegram o Gemini no bloquea la interfaz ni corrompe datos.
+- **Formato de los mensajes (`T-14.10`):** los mensajes usan HTML de Telegram (`parse_mode=HTML`) con un ícono de estado y título en negrita: ✅ hecho, ❓ pregunta, ⚠️ aviso o error, ❌ cancelado, ℹ️ información; los datos usan íconos fijos (📦 artículo, 📍 ubicación, 🔢 cantidad, 🏷️ categoría, 📅 vencimiento). `AssistantText` centraliza íconos, etiquetas de botones y el escape de todo valor dinámico; las rutas se muestran con «›». Si Telegram rechaza el formato, el gateway reenvía una vez el mismo mensaje como texto plano. Los botones de opción (espacios, artículos, categorías) van uno por fila y los de acción (Guardar, Cancelar, Omitir…) se agrupan de a tres por fila.
+
+Implementado en `T-14.06` (2026-12-07): `DpapiAssistantSecretStore` cifra el token y la clave con entropía por propósito y los escribe de forma atómica; `JsonAssistantAccessStore` guarda solo la lista blanca y las preferencias; `AssistantPairingService` genera códigos de 6 dígitos de un solo uso con 5 intentos por minuto; `AssistantMessageGuard` aplica lista blanca, mención en grupos y cuotas; `AssistantRateLimiter` limita 20 mensajes por minuto, 200 por día y 10 fotos por día; `FileAssistantAuditLog` registra sin texto ni secretos; `AssistantHostService` arranca tras el login, se detiene al salir y conecta el gateway con el orquestador usando la cuenta vinculada para la autoría. La sección Asistente de `PreferencesWindow` permite cargar y borrar credenciales enmascaradas, elegir modelo, probar la conexión, activar el bot y gestionar chats.
+
+### 11.11 Pruebas y criterios de aceptación
+
+Se prueban con dobles de `HttpMessageHandler` y reloj falso, sin llamar a Telegram ni a Gemini en CI: intenciones, validación del JSON, deduplicación, estados pendientes, lista blanca, límites, troceado de botones, búsqueda normalizada, acciones de eliminar/mover, notas de voz, imágenes sintéticas y borrado de temporales. Presupuestos y cobertura en el documento 11.
+
+Se acepta cuando:
+
+- Un usuario autorizado consulta ubicación y stock y recibe la ruta y la cantidad correctas.
+- Un usuario no autorizado no obtiene datos.
+- Una foto con varios artículos muestra el resumen, permite elegir destino, confirmar y cancelar; al confirmar, los artículos y lotes aparecen en la app; al cancelar, no se escribe nada.
+- Un duplicado ofrece sumar al existente antes de crear otro.
+- Una frase de alta muestra nombre y destino y no escribe hasta pulsar «Guardar»; después se pueden completar u omitir los seis datos opcionales, y categorías, unidades y campos cerrados se eligen solo con botones, paginados y sin repetidos.
+- Eliminar y mover muestran el artículo, la ubicación y el destino, y solo escriben al confirmar; eliminar deja el artículo fuera del inventario como borrado lógico y mover traslada todos los lotes activos.
+- Una nota de voz se transcribe y sigue el mismo flujo que el texto, sin superar 1 minuto ni 10 audios por día.
+- Las sugerencias de comidas usan solo los alimentos del hogar y no escriben en la base.
+- La foto y el audio no quedan en disco ni en la base después del flujo.
+- El bot se detiene al cerrar la app y se reanuda al abrirla; la interfaz nunca se bloquea.
+- No hay secretos en el repositorio, los registros ni las pruebas.
+
+## 12. Documentos relacionados
+
+03 Dominio · 04 Aplicación · 06 Conectividad · 09 Notificaciones · 11 Calidad

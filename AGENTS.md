@@ -7,7 +7,7 @@ Las reglas detalladas están en `docs/14-reglas-agentes.md`. Si hay conflicto, p
 
 App de inventario doméstico: espacios jerárquicos (casa → habitación → mueble → estante → caja), artículos con lotes,
 vencimientos, stock mínimo, préstamos y notificaciones dentro de la app. Plano principal 2D y editor 3D.
-Cliente de escritorio (Windows, WPF) con API local y datos en SQLite cifrada.
+Cliente de escritorio (Windows, WPF) con datos en SQLite cifrada. El acceso desde el celular es el asistente de Telegram alojado en la app; no hay app móvil ni API HTTP (ADR-024).
 
 - Índice de documentación: `docs/00-indice.md`
 - Plan y tareas: `docs/13-planificacion.md` (cada tarea tiene un ID, por ejemplo `T-2.04`)
@@ -17,15 +17,14 @@ Cliente de escritorio (Windows, WPF) con API local y datos en SQLite cifrada.
 
 | Repositorio | Contenido |
 |---|---|
-| `home-inventory-desktop` | Domain, Application, Infrastructure, Api, Desktop (WPF), tests, docs |
-| `home-inventory-mobile` | Repositorio previsto para MAUI Android |
+| `home-inventory-desktop` | Domain, Application, Infrastructure, Desktop (WPF), tests, docs |
 
-El móvil no debe referenciar código del escritorio; su integración es por HTTP y OpenAPI. **Estado verificado 2026-12-04:** el checkout móvil disponible solo versiona `.gitignore`, `AGENTS.md` y `README.md`; no hay solución, fuentes, pruebas ni contrato OpenAPI. La documentación móvil conserva informes históricos que no se pueden validar desde ese checkout. Comprueba siempre los archivos presentes antes de asumir que el cliente es compilable.
+El repositorio `home-inventory-mobile` y la API HTTP se retiraron el 2026-12-09 (ADR-024). No los vuelvas a introducir sin una decisión nueva del usuario.
 
 ## Stack (todo gratuito, no agregar nada de pago)
 
-.NET 10 LTS · C# · WPF · .NET MAUI (solo Android) · CommunityToolkit.Mvvm · EF Core + SQLite + SQLCipher ·
-ASP.NET Core Minimal APIs · Serilog · FluentValidation · SkiaSharp · HelixToolkit.Wpf ·
+.NET 10 LTS · C# · WPF · CommunityToolkit.Mvvm · EF Core + SQLite + SQLCipher ·
+SkiaSharp · HelixToolkit.Wpf · Telegram Bot API y Gemini por `HttpClient` ·
 xUnit + Shouldly + NSubstitute + Coverlet.
 Evitar: MediatR, AutoMapper, FluentAssertions 8+, cualquier librería con licencia comercial.
 
@@ -37,7 +36,7 @@ dotnet test HomeInventory.sln
 dotnet format HomeInventory.sln --verify-no-changes
 ```
 
-Última validación registrada: .NET SDK 10.0.402; 1.200 pruebas Desktop correctas (558 Domain, 73 API, 569 Desktop). Esa ejecución no recopiló cobertura.
+Última validación registrada (2026-12-09, T-14.11): .NET SDK 10.0.402; 1.540 pruebas correctas (950 Domain, 590 Desktop), en `Release` con `-m:1`. Esa ejecución no recopiló cobertura.
 
 ## Reglas esenciales
 
@@ -47,11 +46,11 @@ dotnet format HomeInventory.sln --verify-no-changes
 4. Commits convencionales: `tipo(alcance): descripción en español`. Ejemplo: `feat(app): agrega traslado de lotes entre espacios`.
 5. No borres nada (archivos, código funcional, tests, migraciones, datos, secciones de docs) sin autorización explícita.
 6. Los tests existentes no se borran; solo se modifican cuando se te pida.
-7. Pide aprobación antes de: agregar paquetes, cambiar arquitectura o contrato de la API, crear migraciones destructivas, tocar CI o seguridad.
-8. Respeta las capas: Domain no depende de nada; Application depende de Domain; Infrastructure implementa puertos de Application; Api y Desktop usan Application.
+7. Pide aprobación antes de: agregar paquetes, cambiar arquitectura, crear migraciones destructivas, tocar CI o seguridad.
+8. Respeta las capas: Domain no depende de nada; Application depende de Domain; Infrastructure implementa puertos de Application; Desktop usa Application.
 9. Toda la documentación y los comentarios van en español. Los identificadores van en inglés.
 10. Ante la duda, pregunta antes de implementar.
-11. La autorización previa para instalar APK solo aplica si el proyecto y un APK nuevo están disponibles. No reconstruyas el cliente desde artefactos ignorados o binarios locales; no hagas pruebas manuales en el dispositivo (usar la app, tomar capturas o manejar la pantalla). Valida con pruebas automatizadas, build y análisis estático, y pide al usuario la comprobación visual.
+11. Valida con pruebas automatizadas, build y análisis estático, y pide al usuario la comprobación visual.
 
 ## Nomenclatura
 

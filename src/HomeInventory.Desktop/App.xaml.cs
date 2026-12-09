@@ -1,20 +1,25 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using HomeInventory.Application.Assistant;
 using HomeInventory.Desktop.Data;
 using HomeInventory.Desktop.Services;
 using HomeInventory.Desktop.ViewModels;
 using HomeInventory.Desktop.Views;
+using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Security;
 
 namespace HomeInventory.Desktop;
 
 public partial class App : System.Windows.Application
 {
-    private ApiHostService? _api_host;
+    private AlertEvaluationService? _alert_evaluation;
+    private AssistantHostService? _assistant_host;
+    private MainViewModel? _main_view_model;
     private TrayIconService? _tray_icon;
     private MainWindow? _main_window;
     private bool _balloon_shown;
+    private bool _assistant_error_shown;
     private bool _is_exiting;
 
     public App()
@@ -53,10 +58,33 @@ public partial class App : System.Windows.Application
                 theme_service.Apply(preferences.Value!.Theme == HomeInventory.Domain.Users.ThemeMode.Dark);
             }
 
+            var assistant_secrets = new DpapiAssistantSecretStore(database.DataDirectory);
+            var assistant_access = new AssistantAccessService(
+                new JsonAssistantAccessStore(database.DataDirectory));
+            var assistant_pairing = new AssistantPairingService();
+            var assistant_settings = new AssistantSettingsService(
+                assistant_secrets,
+                assistant_access,
+                assistant_pairing);
+            _assistant_host = new AssistantHostService(
+                database,
+                assistant_secrets,
+                assistant_access,
+                assistant_pairing,
+                new AssistantRateLimiter(),
+                new FileAssistantAuditLog(database.DataDirectory),
+                session_user_id: session.UserId);
+
             var view_model = new MainViewModel(
                 inventory_service,
-                new DialogService(session, inventory_service, theme_service),
+                new DialogService(
+                    session,
+                    inventory_service,
+                    theme_service,
+                    assistant_settings,
+                    _assistant_host),
                 theme_service);
+            _main_view_model = view_model;
 
             var window = new MainWindow(view_model);
             _main_window = window;
@@ -64,33 +92,14 @@ public partial class App : System.Windows.Application
             window.HiddenToTray += OnHiddenToTray;
             window.Show();
 
-            _api_host = new ApiHostService(database);
-            try
-            {
-                await _api_host.StartAsync(ApiHostOptions.FromEnvironment());
-                view_model.SetServerStatus($"Servidor local activo en el puerto {_api_host.Port}.");
-            }
-            catch (Exception exception)
-            {
-                LogException("ApiHost", exception);
-                view_model.SetServerStatus("Servidor local: no disponible.");
-                MessageBox.Show(
-                    $"No se pudo iniciar el servidor local.\n\n{exception.Message}\n\n" +
-                    "La aplicación de escritorio sigue funcionando, pero el celular no podrá conectarse.",
-                    "Inventario del Hogar",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
+            _alert_evaluation = AlertEvaluationService.Create(
+                database,
+                exception => LogException("AlertEvaluation", exception));
+            _alert_evaluation.Start();
 
             try
             {
                 _tray_icon = new TrayIconService(ShowMainWindow, ExitApplication);
-                if (!_api_host.IsRunning)
-                {
-                    _tray_icon.ShowBalloon(
-                        "Servidor local no disponible",
-                        "Revisa crash.log o el puerto configurado en HOMEINVENTORY_API_PORT.");
-                }
             }
             catch (Exception exception)
             {
@@ -100,6 +109,19 @@ public partial class App : System.Windows.Application
                 window.HideOnClose = false;
                 ShutdownMode = ShutdownMode.OnMainWindowClose;
             }
+
+            _assistant_host.StatusChanged += OnAssistantStatusChanged;
+            UpdateAssistantStatus();
+            try
+            {
+                await _assistant_host.StartAsync();
+            }
+            catch (Exception exception)
+            {
+                LogException("AssistantHost", exception);
+            }
+
+            UpdateAssistantStatus();
         }
         catch (Exception exception)
         {
@@ -119,18 +141,34 @@ public partial class App : System.Windows.Application
         _tray_icon?.Dispose();
         _tray_icon = null;
 
-        if (_api_host is not null)
+        if (_assistant_host is not null)
         {
+            _assistant_host.StatusChanged -= OnAssistantStatusChanged;
+            _main_view_model = null;
             try
             {
-                _api_host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                _assistant_host.DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
             catch (Exception exception)
             {
-                LogException("ApiHostStop", exception);
+                LogException("AssistantHostStop", exception);
             }
 
-            _api_host = null;
+            _assistant_host = null;
+        }
+
+        if (_alert_evaluation is not null)
+        {
+            try
+            {
+                _alert_evaluation.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch (Exception exception)
+            {
+                LogException("AlertEvaluationStop", exception);
+            }
+
+            _alert_evaluation = null;
         }
 
         base.OnExit(e);
@@ -162,7 +200,50 @@ public partial class App : System.Windows.Application
         _balloon_shown = true;
         _tray_icon.ShowBalloon(
             "Inventario del Hogar",
-            "La aplicación sigue en la bandeja y el servidor local continúa activo.");
+            "La aplicación sigue en la bandeja; las alertas y el asistente continúan activos.");
+    }
+
+    private void OnAssistantStatusChanged(object? sender, EventArgs e) =>
+        UpdateAssistantStatus();
+
+    private void UpdateAssistantStatus()
+    {
+        var host = _assistant_host;
+        var window = _main_window;
+        var view_model = _main_view_model;
+        if (host is null || window is null || view_model is null)
+        {
+            return;
+        }
+
+        if (!window.Dispatcher.CheckAccess())
+        {
+            window.Dispatcher.BeginInvoke(UpdateAssistantStatus);
+            return;
+        }
+
+        var status = host.Status;
+        var label = status.State switch
+        {
+            AssistantHostState.Running => "activo",
+            AssistantHostState.MissingCredentials => "sin credenciales",
+            AssistantHostState.Error => "con error",
+            _ => "inactivo"
+        };
+        view_model.SetAssistantStatus($"Asistente: {label}");
+
+        if (status.State == AssistantHostState.Error)
+        {
+            if (!_assistant_error_shown && _tray_icon is not null)
+            {
+                _assistant_error_shown = true;
+                _tray_icon.ShowBalloon("Asistente de Telegram con error", status.Message);
+            }
+
+            return;
+        }
+
+        _assistant_error_shown = false;
     }
 
     private async void ExitApplication()
@@ -177,18 +258,34 @@ public partial class App : System.Windows.Application
         _tray_icon = null;
         _main_window?.AllowClose();
 
-        if (_api_host is not null)
+        if (_assistant_host is not null)
         {
+            _assistant_host.StatusChanged -= OnAssistantStatusChanged;
+            _main_view_model = null;
             try
             {
-                await _api_host.DisposeAsync();
+                await _assistant_host.DisposeAsync();
             }
             catch (Exception exception)
             {
-                LogException("ApiHostStop", exception);
+                LogException("AssistantHostStop", exception);
             }
 
-            _api_host = null;
+            _assistant_host = null;
+        }
+
+        if (_alert_evaluation is not null)
+        {
+            try
+            {
+                await _alert_evaluation.DisposeAsync();
+            }
+            catch (Exception exception)
+            {
+                LogException("AlertEvaluationStop", exception);
+            }
+
+            _alert_evaluation = null;
         }
 
         Shutdown(0);

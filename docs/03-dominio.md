@@ -15,7 +15,6 @@ La documentación usa español; el código usa los nombres ingleses.
 | Hogar | `Household` |
 | Cuenta de usuario | `UserAccount` |
 | Preferencias de usuario | `UserPreference` |
-| Token de refresco | `RefreshToken` |
 | Espacio (casa, habitación, mueble, estante, caja) | `Space` (`Home`, `Room`, `Furniture`, `Shelf`, `Box`) |
 | Categoría y campo de categoría | `Category`, `CategoryField` |
 | Artículo | `Item` |
@@ -127,7 +126,7 @@ En `T-4.02` se añadió `Household`, con nombre y límite de cuentas configurabl
 
 En `T-4.05` se añadió `UserPreference`, con tema, idioma y unidad por defecto. Valida que el hogar y el usuario no estén vacíos, normaliza el idioma a minúsculas y limita su longitud; `Update` sube la versión y actualiza la fecha de modificación.
 
-En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc` y `ReplacedByTokenHash`. Valida hogar, usuario, hash y vencimiento; `IsActive` comprueba vigencia y `Revoke` registra la fecha y el hash del token de reemplazo. El valor original del token no forma parte del dominio persistido.
+En `T-5.02` se añadió `RefreshToken` con `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc` y `ReplacedByTokenHash`. Valida hogar, usuario, hash y vencimiento; `IsActive` comprueba vigencia y `Revoke` registra la fecha y el hash del token de reemplazo. El valor original del token no forma parte del dominio persistido. **Retirada el 2026-12-09:** la entidad solo servía a las sesiones de la API móvil (ADR-024) y se eliminó junto con su tabla (migración `RemoveRefreshTokens`).
 
 En `T-8.01` se añadieron `Contact` y `Loan` con las columnas descritas arriba. El préstamo valida hogar, identificadores, cantidad positiva y fecha de devolución no anterior al alta. `StockMovement` exige espacio origen en `Loan` y espacio destino en `LoanReturn`, de modo que el descuento y la reposición siempre dejan rastro (RN-11).
 

@@ -9,9 +9,9 @@ Describe cómo se guardan los datos: motor, cifrado, modelo, búsqueda, fotos, m
 ## 2. Motor y cifrado
 
 - **SQLite** con **SQLCipher** (cifrado AES-256 de todo el archivo) usando EF Core. Paquetes orientativos: `Microsoft.EntityFrameworkCore.Sqlite.Core` y `SQLitePCLRaw.bundle_e_sqlcipher` (verificar versiones y licencias al instalar).
-- Modo WAL activado para buenas lecturas concurrentes (API y escritorio en el mismo proceso).
+- Modo WAL activado para buenas lecturas concurrentes (escritorio, asistente y evaluación de alertas en el mismo proceso).
 - **Spike T-1.08 completado:** `SQLitePCLRaw.bundle_e_sqlcipher` 2.1.11 permite abrir una base cifrada y crear tablas FTS5 con `unicode61 remove_diacritics 2`. Se mantiene SQLCipher como proveedor; no hace falta la alternativa de tabla de búsqueda propia.
-- **Una sola instancia propietaria de la base:** la app de escritorio. El móvil nunca toca el archivo.
+- **Una sola instancia propietaria de la base:** la app de escritorio; el asistente de Telegram corre dentro de ella.
 
 ## 3. Ubicación de los datos
 
@@ -22,6 +22,7 @@ Describe cómo se guardan los datos: motor, cifrado, modelo, búsqueda, fotos, m
   data\thumbs\{guid}.bin   miniaturas cifradas
   backups\                 copias
   logs\                    registros
+  data\telegram.lastsync.json  último update_id del asistente
 ```
 
 La ruta se configura por variable o ajuste para poder cambiarla (por ejemplo, a otro disco).
@@ -80,7 +81,7 @@ En `T-4.02` se añadió `households` (`Name`, `MaxAccounts`) y su migración `Ad
 
 En `T-4.05` se añadió `user_preferences` (`Id`, `UserId`, `Theme`, `Language`, `DefaultUnit` y las columnas comunes de auditoría). `Id` coincide con `UserId` y el índice único `UserId` impide más de una preferencia por cuenta. La migración `AddUserPreferences` es incremental y no destructiva.
 
-En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc`, `ReplacedByTokenHash` y las columnas comunes de auditoría). `TokenHash` es único y guarda SHA-256; el token original nunca se persiste. `ReplacedByTokenHash` permite auditar la rotación. La migración `AddRefreshTokens` es incremental y no destructiva.
+En `T-5.02` se añadió `refresh_tokens` (`Id`, `UserId`, `TokenHash`, `ExpiresAtUtc`, `RevokedAtUtc`, `ReplacedByTokenHash` y las columnas comunes de auditoría). `TokenHash` es único y guarda SHA-256; el token original nunca se persiste. `ReplacedByTokenHash` permite auditar la rotación. La migración `AddRefreshTokens` es incremental y no destructiva. **Retirada el 2026-12-09:** la migración `RemoveRefreshTokens` borra la tabla y sus dos índices (ADR-024). Solo contenía huellas de sesiones del móvil; ninguna otra tabla tenía claves foráneas hacia ella.
 
 En `T-8.01` se añadieron `contacts` (`Name`, `Phone`, `Notes`) y `loans` (`ItemId`, `LotId`, `ContactId`, `Quantity`, `LoanedAtUtc`, `ExpectedReturnDate`, `ReturnedAtUtc`, `Status`, `Notes`). `Status` se guarda como texto (`Open`/`Returned`; el vencido se calcula) e incluye los índices `(Status, ExpectedReturnDate)`, `ItemId` y `ContactId`. Las migraciones `AddContacts` y `AddLoans` son incrementales y no destructivas.
 
@@ -99,7 +100,6 @@ En `T-9.11` se añadieron `space_walls` y `space_doors` para persistir la geomet
 | `households` | `(household_id)` único | Hogar actual y límite de cuentas |
 | `user_accounts` | `(household_id, normalized_username)` único | Inicio de sesión y unicidad de cuentas |
 | `user_preferences` | `(user_id)` único | Una preferencia por cuenta |
-| `refresh_tokens` | `(token_hash)` único, `(user_id, expires_at_utc)` | Validación y limpieza de sesiones |
 | `notifications` | `(dedupe_key)` único, `(user_id, read_at_utc)` | Bandeja y deduplicación |
 | `alert_settings` | `(id)` PK (= `household_id`) | Una configuración de umbrales por hogar |
 | `loans` | `(status, expected_return_date)` | Préstamos vencidos |
@@ -116,7 +116,7 @@ En `T-9.11` se añadieron `space_walls` y `space_doors` para persistir la geomet
 
 El código de barras no forma parte de `items_search`. `SearchItemsHandler` lo busca por coincidencia exacta en `items` y coloca esas coincidencias primero, deduplicadas con los resultados de FTS5; así el escaneo funciona con artículos ya guardados sin necesidad de reindexar ni cambiar el esquema.
 
-La consulta a Open Food Facts (`T-6.10`, ADR-021) tampoco modifica el esquema ni requiere migración: `CachedBarcodeLookup` guarda los resultados solo en memoria (24 h para aciertos, 1 h para códigos desconocidos, máximo 500 entradas) y esa caché se pierde al reiniciar la aplicación.
+La consulta a Open Food Facts (`T-6.10`) no modificaba el esquema y se retiró con la API móvil (ADR-024).
 
 ## 9. Fotos
 
@@ -124,6 +124,7 @@ La consulta a Open Food Facts (`T-6.10`, ADR-021) tampoco modifica el esquema ni
 - Al subir: se redimensiona (máximo 1600 px de lado mayor) y se genera una miniatura de 256 px con SkiaSharp; ambas se cifran.
 - Una foto principal por artículo o espacio y las adicionales que se quieran.
 - Descarga siempre a través de la aplicación (descifrando en memoria).
+- El asistente de F14 no guarda las fotos que analiza: las procesa en memoria, las reencodifica sin metadatos y las descarta. No usa el almacenamiento cifrado de adjuntos.
 
 ## 10. Migraciones
 
@@ -132,6 +133,7 @@ La consulta a Open Food Facts (`T-6.10`, ADR-021) tampoco modifica el esquema ni
 - Los datos semilla (categorías y campos del sistema) son idempotentes.
 - `AddWallOpenings` añade `IsOpening` a `space_doors` con valor predeterminado `false`; así las puertas existentes conservan su interpretación y el editor puede persistir huecos sin hoja ni cambio en los datos de la habitación.
 - `AddWallPerimeterInitialization` añade `spaces.WallPerimeterInitialized`. Las habitaciones nuevas guardan paredes estándar; en espacios antiguos el plano puede dibujar el perímetro estándar mientras el indicador sea `false`. Al guardar explícitamente paredes, puertas o aberturas se marca como inicializado, incluso si el usuario dejó el perímetro vacío, para no regenerarlo después.
+- F14 no agrega tablas ni migraciones: los estados pendientes del asistente viven en memoria y las fotos analizadas no se persisten.
 
 ## 11. Respaldo
 
@@ -157,4 +159,4 @@ Un generador de datos crea 1.000, 10.000 y 50.000 artículos con espacios y lote
 
 ## 14. Documentos relacionados
 
-03 Dominio · 06 API · 10 Seguridad · 11 Calidad
+03 Dominio · 06 Conectividad · 10 Seguridad · 11 Calidad

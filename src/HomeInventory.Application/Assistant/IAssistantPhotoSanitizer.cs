@@ -1,0 +1,13 @@
+using HomeInventory.Application.Common;
+
+namespace HomeInventory.Application.Assistant;
+
+/// <summary>
+/// Prepara una foto en memoria antes de enviarla al modelo de visión: valida
+/// tamaño y formato, reencuadra hasta un máximo de 1600 px y recodifica a JPEG
+/// sin metadatos EXIF ni ubicación GPS.
+/// </summary>
+public interface IAssistantPhotoSanitizer
+{
+    Result<AssistantPhotoContent> Sanitize(AssistantPhotoContent raw_photo);
+}

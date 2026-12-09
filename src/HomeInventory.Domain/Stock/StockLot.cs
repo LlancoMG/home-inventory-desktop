@@ -96,6 +96,15 @@ public sealed class StockLot : Entity
         return DomainResult<StockTransfer>.Success(new StockTransfer(this, destination_result.Value!));
     }
 
+    public DomainResult<StockLot> ChangeExpiry(
+        DateOnly? expiry_date,
+        DateTimeOffset occurred_at_utc)
+    {
+        ExpiryDate = expiry_date;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<StockLot>.Success(this);
+    }
+
     public bool CanMergeWith(StockLot other_lot) =>
         other_lot.Id != Id &&
         other_lot.HouseholdId == HouseholdId &&

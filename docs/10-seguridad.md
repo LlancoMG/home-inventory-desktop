@@ -11,27 +11,26 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Activo | Amenaza | Medida principal |
 |---|---|---|
 | Archivo de la base y fotos en el disco | Robo o copia del disco o de un respaldo | Cifrado SQLCipher y AES-GCM |
-| Cuentas | Contraseñas débiles o adivinadas | Hash seguro, bloqueo por intentos, limitación de tasa |
-| Tráfico celular ↔ PC | Intercepción en redes ajenas | Tailscale (WireGuard) más HTTPS |
+| Cuentas | Contraseñas débiles o adivinadas | Hash seguro y bloqueo por intentos |
+| Acceso remoto | Conexiones entrantes a la PC | No hay API ni puertos abiertos; solo conexiones salientes del asistente (ADR-024) |
 | Datos entre hogares (futuro) | Ver datos de otro hogar | Filtro global por `HouseholdId` y pruebas |
 | Claves y secretos | Filtración en el repositorio | Nunca en el código; DPAPI y variables de entorno |
+| Token del bot y clave de Gemini | Uso indebido, filtración o cobro inesperado | DPAPI, máscara en la interfaz, rotación y límites de uso |
+| Fotos enviadas al asistente | Salida de imágenes a Telegram y Gemini | Aviso y opt-in, reencuadre sin metadatos, descarte al terminar |
 
 ## 3. Medidas desde el inicio (F1 a F5)
 
 - **Base cifrada** con SQLCipher (AES-256) y clave aleatoria protegida con DPAPI.
-- **Fotos cifradas** con AES-256-GCM. La subida, descarga y miniatura por API exigen JWT y no exponen rutas internas del disco.
+- **Fotos cifradas** con AES-256-GCM; la interfaz no expone rutas internas del disco.
 - **Clave de recuperación** exportable, con aviso claro de qué pasa si se pierde.
 - `MasterKeyManager` genera 32 bytes aleatorios, los protege con DPAPI en el ámbito del usuario actual y permite exportar/importar una clave de recuperación Base64. La clave protegida se guarda en `master.key.dpapi`; nunca se registra ni se incluye en el repositorio.
-- **Cuentas:** PBKDF2-HMAC-SHA256 con sal aleatoria y formato versionado, política de contraseña mínima (8 caracteres, letra y número) y bloqueo temporal de 15 minutos tras 5 intentos fallidos. La API reutiliza `LoginHandler`; no se agregó ASP.NET Core Identity.
-- **Sesiones:** JWT de acceso de 15 minutos firmado con HMAC-SHA256 y token de refresco de 30 días. El servidor guarda solo el hash SHA-256 del refresco, lo rota en cada uso, rechaza la reutilización y lo revoca en el logout. El móvil guarda los tokens en `SecureStorage`.
-- La implementación y configuración Android de `SecureStorage` se describen en el historial móvil, pero no se pueden verificar en el checkout actual porque no contiene el proyecto ni su código fuente.
-- **Clave de firma JWT:** en el escritorio `JwtSigningKeyProvider` genera 64 bytes aleatorios una vez por instalación y los protege con DPAPI en el ámbito del usuario actual. El archivo `jwt-signing.key.dpapi` se guarda junto a la base; si se copia a otra cuenta de Windows no se puede descifrar y se genera una clave nueva.
-- **Limitación de tasa:** los endpoints `/auth` permiten 10 solicitudes por minuto y por IP; el exceso devuelve 429 como `ProblemDetails`.
-- **Aislamiento por hogar:** filtro global de EF Core, comprobación en cada caso de uso y validación del claim `household_id` contra el contexto de datos en la API (403 si no coincide).
+- **Cuentas:** PBKDF2-HMAC-SHA256 con sal aleatoria y formato versionado, política de contraseña mínima (8 caracteres, letra y número) y bloqueo temporal de 15 minutos tras 5 intentos fallidos. No se usa ASP.NET Core Identity.
+- **Sesiones remotas retiradas:** los JWT, los tokens de refresco, la clave de firma `jwt-signing.key.dpapi` y la limitación de tasa de `/auth` existían solo para la API del móvil y se eliminaron con ella (ADR-024). Una instalación previa puede conservar el archivo `jwt-signing.key.dpapi` junto a la base; ya no se lee y se puede borrar.
+- **Aislamiento por hogar:** filtro global de EF Core y comprobación en cada caso de uso.
 - **Autoría:** `AppDbContext` sella `CreatedByUserId` y `UpdatedByUserId` con el usuario de la sesión en cada alta o modificación; la sesión real reemplaza al usuario local fijo.
 - **Validación de toda entrada** con FluentValidation; consultas parametrizadas de EF Core (sin SQL armado a mano).
-- **Red:** sin abrir puertos del router; Tailscale y firewall restringido; HTTPS obligatorio para el móvil (guía y verificación en el documento 06, sección 6).
-- **Secretos:** `user-secrets` en desarrollo; la clave de firma JWT (`Jwt:SigningKey`) se configura en el host y nunca se guarda en Git, junto con contraseñas y tokens. En la app de escritorio el host no lee la clave de configuración: la obtiene de `jwt-signing.key.dpapi`, protegida por DPAPI.
+- **Red:** la app no escucha conexiones entrantes ni abre puertos; solo el asistente inicia conexiones HTTPS salientes a Telegram y Gemini (documento 06).
+- **Secretos:** contraseñas, tokens y claves nunca se guardan en Git; los del asistente se protegen con DPAPI (sección 5).
 - **Registros:** Serilog sin datos sensibles (jamás contraseñas, tokens ni claves).
 
 ## 4. Medidas posteriores (F11)
@@ -39,25 +38,45 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Medida | Detalle |
 |---|---|
 | Respaldos automáticos cifrados | Base y fotos hacia disco externo o nube, con restauración probada |
-| Roles | Administrador, Editor y Solo lectura, aplicados en cada endpoint y caso de uso |
+| Roles | Administrador, Editor y Solo lectura, aplicados en cada caso de uso |
 | Auditoría completa | Quién cambió qué y cuándo, con visor |
-| Limitación de tasa y cabeceras de seguridad | En toda la API |
 | Análisis de dependencias | `dotnet list package --vulnerable` en CI; Dependabot pendiente en T-11.05 |
 | Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
 
-## 5. Si el proyecto se comercializa
+## 5. Asistente por Telegram (F14, implementado)
+
+El asistente amplía la superficie de ataque: recibe mensajes de una red externa y envía fotos a un proveedor de IA. Se aplican estas reglas desde la primera versión.
+
+- **Credenciales:** el token del bot y la clave de Gemini se guardan cifrados con DPAPI en el perfil de Windows (`assistant-telegram.token.dpapi` y `assistant-gemini.key.dpapi`), se muestran enmascarados, se pueden reemplazar y nunca se registran, ni se incluyen en el repositorio, ni se pasan por parámetros de línea de comandos. La rotación se hace desde BotFather y Google AI Studio.
+- **Lista blanca:** solo responden los usuarios y chats autorizados. El alta usa un código de vinculación de 6 dígitos, válido 10 minutos, de un solo uso y limitado a 5 intentos por minuto. Por defecto se aceptan chats privados; los grupos requieren habilitación explícita y mención al bot.
+- **Autoría:** cada chat se vincula a una cuenta del hogar. Si no hay vínculo, se usa la cuenta de la sesión de escritorio y se registra el chat en la auditoría local.- **Confirmación obligatoria:** ninguna escritura ocurre sin un resumen previo con nombre, cantidad y destino, y una acción explícita del usuario. Los botones usan tokens opacos, vencen a los 10 minutos y son de un solo uso; `update_id` evita reprocesar mensajes. Las consultas tampoco exponen identificadores internos: la selección de una coincidencia usa un token de sesión en memoria, vence a los 10 minutos y se reemplaza al hacer otra consulta en el mismo chat.
+- **Modelo no confiable:** la salida de Gemini se valida contra un esquema cerrado. No puede elegir identificadores internos, ejecutar consultas, agregar campos libres ni saltar la confirmación. El texto de una etiqueta o de la foto se trata como dato, no como instrucción.
+- **Fotos:** se descargan a memoria con límite de tamaño, se decodifican y recodifican con SkiaSharp para quitar EXIF/GPS, se envían a Gemini solo para el análisis y se descartan en `finally`, junto con cualquier temporal. No se guardan como adjuntos salvo una decisión futura.
+- **Alta por texto y comidas:** el alta por frase sigue el mismo resumen y la misma confirmación obligatoria que la foto; los datos opcionales se aplican de a uno y solo después de guardar. Para sugerir comidas se envían a Gemini únicamente nombre, cantidad, unidad y vencimiento de hasta 80 alimentos de categorías afines; no viajan fotos, rutas, identificadores internos ni el resto del inventario, y la respuesta no puede escribir en la base.
+- **Privacidad:** Telegram no ofrece cifrado de extremo a extremo en los chats de bots y Gemini recibe la imagen y el texto. En grupos, la respuesta es visible para todos los miembros; se recomienda usar chats privados. La función es opt-in, se avisa en Ajustes y se puede desactivar. Sin Internet, sin cuota o con el bot apagado, la app sigue funcionando y quedan los comandos y la búsqueda local.
+- **Límites:** 20 mensajes por minuto y 200 por día por usuario; 10 fotos por día; 2 llamadas simultáneas a Gemini; 10 s para envíos y descargas de Telegram, hasta 50 s para cada `getUpdates` de long polling, y 30 s para Gemini. Los `429` se reintentan con espera creciente y luego se informa la cuota agotada.
+- **Registros:** sin tokens, claves, imágenes ni texto completo. `assistant.audit.jsonl` registra chat, usuario, cuenta vinculada, acción, resultado y duración para auditar el uso; rota a `.1` al llegar a 2 MB. Los errores de red no se propagan a la interfaz.
+
+Implementado en `T-14.06` (2026-12-07): `DpapiAssistantSecretStore` aplica DPAPI con entropía distinta para el token y la clave y escribe con archivo temporal; `AssistantSecretRules` valida formato y enmascara solo los últimos cuatro caracteres; `JsonAssistantAccessStore` persiste la lista blanca sin secretos; `AssistantPairingService` usa `RandomNumberGenerator`, vence a los 10 minutos y limita intentos por chat y usuario; `AssistantMessageGuard` no revela si un chat existe cuando el remitente no coincide; `AssistantRateLimiter` y `FileAssistantAuditLog` viven en memoria y en disco local respectivamente. `AssistantHostService` se detiene ante `409` o token inválido, y asigna la autoría con la cuenta vinculada o la de sesión.
+
+Implementado en `T-14.08` (2026-12-08): `AssistantTextLoadPlanner` no interpreta como alta las frases que no lo son y `AssistantTextLoadHandler` exige la confirmación antes de crear el artículo; los seis datos opcionales se aplican después con casos de uso acotados. `AssistantMealHandler` filtra los alimentos por categorías afines, descarta los que no tienen stock y envía al modelo solo nombre, cantidad, unidad y vencimiento, con la misma validación de esquema, límites y reintentos. `GeminiAssistantModel.SuggestMealsAsync` no recibe ubicaciones ni identificadores y sus resultados no se persisten.
+
+## 6. Si el proyecto se comercializa
 
 Qué cambiaría: servidor en la nube con HTTPS propio y proveedor de identidad; PostgreSQL con cifrado y copias gestionadas; separación estricta entre hogares con pruebas dedicadas; términos de uso y política de privacidad; cumplimiento de la normativa de protección de datos personales aplicable (en Argentina, la Ley 25.326; consultar con un profesional); revisión de seguridad externa. El diseño actual evita reescrituras en estos puntos.
 
-## 6. Lista de verificación por cambio
+## 7. Lista de verificación por cambio
 
 - [ ] No hay secretos ni datos reales en el código, pruebas o registros.
 - [ ] Toda consulta está limitada al hogar del usuario.
 - [ ] Las entradas externas se validan.
 - [ ] No se desactivó ni debilitó el cifrado.
 - [ ] Las dependencias nuevas fueron aprobadas y revisadas.
+- [ ] El asistente solo responde a la lista blanca y no escribe sin confirmación.
+- [ ] Las fotos se descartan y no quedan en registros, base ni temporales.
+- [ ] Los límites de uso y la rotación de credenciales están definidos.
 
-## 7. Documentos relacionados
+## 8. Documentos relacionados
 
-05 Datos · 06 API · 12 DevOps · 14 Reglas para agentes
+05 Datos · 06 Conectividad · 12 DevOps · 14 Reglas para agentes

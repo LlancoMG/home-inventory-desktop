@@ -4,7 +4,7 @@
 
 ## 1. Propósito
 
-Define qué avisos genera la app, cuándo, cómo se configuran y cómo se muestran. **Todas las notificaciones son internas de la app** (escritorio y móvil): sin correo, push ni mensajería externa.
+Define qué avisos genera la app, cuándo, cómo se configuran y cómo se muestran. **Todas las notificaciones son internas de la app** (escritorio): sin correo, push ni mensajería externa.
 
 ## 2. Tipos de notificación
 
@@ -28,7 +28,7 @@ Implementado en `T-8.06`: `AlertSettings` guarda `ExpiryAlertDays`, `WarrantyAle
 ## 4. Cómo se calculan
 
 1. Un `NotificationEvaluator` (caso de uso `EvaluateAlerts`) revisa lotes, artículos y préstamos con el reloj `IClock`.
-2. Un `BackgroundService` con `PeriodicTimer` lo ejecuta al iniciar la aplicación y luego cada hora (intervalo configurable con `AlertEvaluationOptions`). Un fallo puntual se registra y no detiene la aplicación.
+2. `AlertEvaluationService` (escritorio) lo ejecuta con `PeriodicTimer` al iniciar la sesión y luego cada hora. Un fallo puntual se registra en `crash.log` y no detiene la aplicación. Antes de ADR-024 lo hacía un `BackgroundService` dentro del host de la API.
 3. Cada notificación tiene una **clave de deduplicación** (`tipo + entidad + periodo`), para no repetirla en cada evaluación. El periodo es la fecha del vencimiento, la garantía o la devolución (`yyyyMMdd`) y `current` para el stock.
 4. Si la condición deja de cumplirse (se repuso el stock, se devolvió el préstamo), la notificación se marca como **resuelta**; si vuelve a cumplirse, se **reabre** salvo que el usuario la haya descartado.
 5. Las notificaciones `ChangedByOther` se generan en la capa de aplicación antes de guardar el cambio: una por cada miembro del hogar distinto del autor, agrupadas por artículo, autor y día (`yyyyMMdd`) para no saturar.
@@ -40,7 +40,6 @@ Nueva → Leída → (Pospuesta hasta una fecha) → Descartada o Resuelta autom
 ## 6. Presentación
 
 - **Escritorio:** icono de campana con contador en la barra superior; al abrirlo, lista ordenada por severidad y fecha; clic lleva al artículo o espacio y lo resalta en el plano. Aviso emergente discreto dentro de la ventana para las críticas.
-- **Móvil:** el historial documenta una pantalla de notificaciones y contador que se actualiza al abrir la app y en primer plano. El checkout móvil actual no contiene el proyecto ni permite verificar ese comportamiento.
 - Solo se ven cuando la app está abierta; se acumulan mientras tanto.
 
 Implementado en `T-8.07`: la campana de la barra superior muestra el número de avisos sin leer y abre `NotificationsWindow`. La ventana presenta la lista ordenada, marca uno o todos como leídos, pospone 1, 3 o 7 días y descarta. El contador se refresca al iniciar, al actualizar la pantalla y al cerrar el centro de notificaciones. La navegación al artículo o espacio desde la lista queda para una tarea posterior. En la corrección del 2026-11-21 la lista vuelve a mostrarse (el estilo global de `ListViewItem` usaba un presentador de `GridView`), con título de 16 px, mensaje de 13 px y la entidad afectada («Artículo», «Lote de stock» o «Préstamo») junto al tipo y la fecha.
@@ -53,8 +52,8 @@ Implementado en `T-8.07`: la campana de la barra superior muestra el número de 
 
 ## 8. Fuera de alcance (por ahora)
 
-Notificaciones del sistema operativo, push al celular, correo y Telegram. El diseño permite agregarlas después con un puerto `INotificationChannel`.
+Notificaciones del sistema operativo, correo y avisos enviados por Telegram. El diseño permite agregarlas después con un puerto `INotificationChannel`. El asistente de Telegram de F14 no es un canal de notificaciones: solo responde consultas y cargas que el usuario inicia.
 
 ## 9. Documentos relacionados
 
-03 Dominio · 04 Aplicación · 07 Escritorio · 08 Móvil
+03 Dominio · 04 Aplicación · 06 Conectividad · 07 Escritorio

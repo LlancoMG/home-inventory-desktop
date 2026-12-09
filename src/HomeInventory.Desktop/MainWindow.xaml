@@ -1786,7 +1786,7 @@
                    FontSize="11"
                    VerticalAlignment="Center" />
         <TextBlock DockPanel.Dock="Right"
-                   Text="{Binding ServerStatusLabel}"
+                   Text="{Binding AssistantStatusLabel}"
                    Style="{StaticResource MutedText}"
                    FontSize="10"
                    Margin="0,0,16,0"

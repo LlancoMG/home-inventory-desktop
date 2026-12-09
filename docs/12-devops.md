@@ -4,22 +4,15 @@
 
 ## 1. Repositorios
 
-Dos repositorios **privados** en GitHub, separados como se pidió:
+Un repositorio **privado** en GitHub, `home-inventory-desktop`, con Domain, Application, Infrastructure, Desktop, pruebas, todo el `docs/`, `AGENTS.md` y `CLAUDE.md`. Licencia: ninguna por ahora (todos los derechos reservados); se decide al comercializar.
 
-| Repositorio | Contiene |
-|---|---|
-| `home-inventory-desktop` | Domain, Application, Infrastructure, Api, Desktop, pruebas, todo el `docs/`, `AGENTS.md`, `CLAUDE.md` |
-| `home-inventory-mobile` | Repositorio previsto para MAUI Android; el checkout actual solo versiona `.gitignore`, `AGENTS.md` y `README.md` |
-
-El nexo entre ambos es **solo el contrato OpenAPI** (documento 06). Licencia: ninguna por ahora (todos los derechos reservados); se decide al comercializar.
-
-El estado y la estructura móvil descritos históricamente aquí no coinciden con los archivos disponibles en el checkout actual. Antes de publicar o validar el cliente, hay que recuperar y versionar el código, el contrato y las pruebas indicados en el documento 08.
+El repositorio `home-inventory-mobile` quedó fuera del proyecto con ADR-024: se borró la copia local y el remoto en GitHub no se modificó.
 
 ## 2. Flujo de Git
 
 - **Trunk-based con ramas cortas:** `main` siempre estable; cada tarea en una rama `tipo/T-X.XX-descripcion` y un Pull Request, aunque se trabaje solo (deja historial y activa la CI).
 - **Commits convencionales** con descripción en español: `feat(app): agrega traslado parcial de lotes`.
-- Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`. Alcances: `domain`, `app`, `data`, `api`, `desktop`, `mobile`, `docs`, `ci`, `deps`, `tests`.
+- Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`. Alcances: `domain`, `app`, `data`, `desktop`, `docs`, `ci`, `deps`, `tests`.
 - Se integra con *squash merge* para historial limpio. El merge lo hace el usuario.
 - **Nota sobre protección de ramas:** en repositorios privados del plan gratuito de GitHub las reglas de protección de rama pueden no estar disponibles (verificar). T-0.10 registra que se configuraron hooks Husky.Net, pero el checkout actual no versiona su configuración; no se puede reproducir ni dar por vigente esa protección local.
 
@@ -46,23 +39,22 @@ El estado y la estructura móvil descritos históricamente aquí no coinciden co
 
 - Restaura, compila con `-warnaserror` en `Release` y ejecuta las pruebas con cobertura.
 - Revisa paquetes vulnerables con `dotnet list package --vulnerable --include-transitive`.
-- Ejecuta `scripts/export-openapi.ps1`, que genera `contract/openapi.json` desde el host de pruebas y lo sube como artefacto `openapi`.
 - Sube `TestResults` como artefacto `cobertura`.
 - El umbral automático de cobertura y el chequeo global de `dotnet format` quedan pendientes hasta normalizar la codificación histórica (ver `docs/11`); las tareas nuevas verifican sus archivos con `dotnet format --include`.
 
 **Publicación futura (no disponible en el checkout actual):**
 - Escritorio: `dotnet publish` para `win-x64` autocontenido; empaquetado en instalador (Velopack, MIT, con autoactualización, o MSIX / Inno Setup como alternativa).
-- Móvil: compilar el APK en Release y **firmarlo** con un keystore guardado en *GitHub Secrets*.
 - Adjuntar los binarios a la Release del repositorio.
 
-Actualmente solo se encuentra `.github/workflows/ci.yml` en el repositorio de escritorio. No hay un workflow móvil `ci.yml` o `android-release.yml` en el repositorio móvil disponible.
+Actualmente el único workflow es `.github/workflows/ci.yml`.
 
 Los minutos de Actions del plan gratuito alcanzan para uso personal (verificar el cupo vigente en repositorios privados). Se usa caché de paquetes para acelerar.
 
 ## 6. Dependencias y secretos
 
 - **Dependabot** (gratuito) para actualizaciones de NuGet y de Actions, pendiente de configurar en T-11.05.
-- Secretos solo en *GitHub Secrets* y `user-secrets` local; nunca en el repositorio. El keystore y la clave de recuperación de la base se guardan fuera del repo y con copia segura.
+- Secretos solo en *GitHub Secrets* y `user-secrets` local; nunca en el repositorio. La clave de recuperación de la base se guardan fuera del repo y con copia segura.
+- El asistente (F14) no usa secretos de CI: sus pruebas emplean `HttpMessageHandler` falsos. El token de Telegram y la clave de Gemini se configuran en la app y se guardan con DPAPI; nunca se versionan ni se pasan a GitHub Actions.
 
 ## 7. Entornos
 
@@ -70,7 +62,7 @@ Los minutos de Actions del plan gratuito alcanzan para uso personal (verificar e
 |---|---|
 | Desarrollo | Base de prueba con datos generados, registros detallados |
 | Uso personal | App instalada, datos reales cifrados, respaldos |
-| Futuro (nube) | Contenedor Docker de `HomeInventory.Server` con PostgreSQL |
+| Futuro (nube) | Servicio en contenedor Docker con PostgreSQL |
 
 La configuración se lee de `appsettings.json` y variables de entorno, para que el mismo código corra igual en la PC o en un contenedor.
 
@@ -82,4 +74,4 @@ La configuración se lee de `appsettings.json` y variables de entorno, para que 
 
 ## 9. Documentos relacionados
 
-06 API · 08 Móvil · 11 Calidad · 14 Reglas para agentes
+06 Conectividad · 11 Calidad · 14 Reglas para agentes

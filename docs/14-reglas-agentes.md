@@ -23,13 +23,11 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Agregar pruebas nuevas.
 - Mejorar nombres, simplificar y quitar duplicación dentro del área tocada.
 - Reemplazar código dentro de la tarea (reemplazar no es lo mismo que borrar funcionalidad).
-- Instalar o actualizar el APK en el teléfono conectado del usuario (permiso expreso del 2026-11-15): compilar la versión nueva, instalarla con `adb install -r` y comprobar que quedó instalada.
 
 ### Requiere aprobación explícita
 - Agregar o actualizar paquetes NuGet o herramientas (indicar licencia, mantenimiento y por qué es necesario).
 - Cambiar la arquitectura, las capas o las referencias entre proyectos.
 - Crear migraciones de base de datos que modifiquen o eliminen datos existentes.
-- Cambiar un contrato de la API ya publicado.
 - Modificar CI/CD, hooks, `.editorconfig` o estas reglas.
 - Tocar cifrado, autenticación o manejo de claves.
 - Cualquier cambio fuera del alcance de la tarea.
@@ -42,7 +40,6 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Desactivar warnings, analizadores, cifrado o verificaciones de CI.
 - Usar paquetes de pago o de licencia restrictiva.
 - Editar una migración ya aplicada.
-- Ejecutar otras pruebas manuales en el dispositivo móvil (usar la app, capturas o manejo de la pantalla). Se valida con pruebas automatizadas, build y análisis; la comprobación visual en el teléfono la hace el usuario.
 
 ## 3. Flujo de trabajo por tarea
 
@@ -60,7 +57,7 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Ramas cortas: `feat/T-3.04-buscador`, `fix/T-2.05-traslado-parcial`, `docs/T-0.08-reglas`.
 - Formato: `tipo(alcance): descripción en español, en minúscula y en presente`.
 - Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`.
-- Alcances: `domain`, `app`, `data`, `api`, `desktop`, `mobile`, `docs`, `ci`, `deps`, `tests`.
+- Alcances: `domain`, `app`, `data`, `desktop`, `docs`, `ci`, `deps`, `tests`.
 - Commits pequeños y atómicos. Un commit, una idea.
 - Cambios incompatibles: pie `BREAKING CHANGE: descripción`. Referencia a la tarea: pie `Refs: T-3.04`.
 - Ejemplos: `feat(app): agrega traslado parcial de lotes`, `fix(data): corrige índice de búsqueda sin tildes`, `docs(docs): actualiza modelo de datos`.
@@ -107,9 +104,8 @@ Los nombres propios de las APIs de .NET se respetan tal cual (no se renombran).
 - `Domain` no referencia nada del proyecto.
 - `Application` referencia solo `Domain`.
 - `Infrastructure` referencia `Application` y `Domain`, e implementa sus puertos.
-- `Api` y `Desktop` usan `Application`. `Infrastructure` solo se referencia en la raíz de composición.
-- `Mobile` solo conoce el contrato OpenAPI de la API.
-- Sin lógica de negocio en XAML, ViewModels o endpoints: va en `Domain` o `Application`.
+- `Desktop` usa `Application`. `Infrastructure` solo se referencia en la raíz de composición.
+- Sin lógica de negocio en XAML, ViewModels ni en el asistente de Telegram: va en `Domain` o `Application`.
 - Los ViewModels no usan tipos de UI (`System.Windows`, controles). El code-behind es mínimo.
 - Sin dependencias circulares.
 
@@ -130,9 +126,8 @@ Los nombres propios de las APIs de .NET se respetan tal cual (no se renombran).
 | Entidades o reglas de negocio | `03-dominio.md` |
 | Casos de uso | `04-aplicacion.md` |
 | Tablas, índices, migraciones | `05-datos.md` |
-| Endpoints o contrato | `06-api-conectividad.md` y `contract/openapi.json` |
+| Conexiones externas o asistente | `06-conectividad.md` y `07-escritorio-2d-3d.md` (sección 11) |
 | Pantallas de escritorio | `07-escritorio-2d-3d.md` |
-| Pantallas móviles | `08-movil.md` |
 | Alertas | `09-notificaciones.md` |
 | Seguridad | `10-seguridad.md` |
 | Una decisión de arquitectura | nuevo ADR en `docs/adr/` y `15-adr.md` |

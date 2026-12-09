@@ -47,7 +47,5 @@ public interface IAppDbContext
 
     DbSet<UserPreference> UserPreferences { get; }
 
-    DbSet<RefreshToken> RefreshTokens { get; }
-
     Task<int> SaveChangesAsync(CancellationToken cancellation_token = default);
 }

@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Views;
 using Microsoft.Win32;
@@ -10,15 +11,21 @@ public sealed class DialogService : IDialogService
     private readonly SessionService _session;
     private readonly IInventoryService _inventory_service;
     private readonly IThemeService _theme_service;
+    private readonly AssistantSettingsService? _assistant_settings;
+    private readonly AssistantHostService? _assistant_host;
 
     public DialogService(
         SessionService session,
         IInventoryService inventory_service,
-        IThemeService theme_service)
+        IThemeService theme_service,
+        AssistantSettingsService? assistant_settings = null,
+        AssistantHostService? assistant_host = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _inventory_service = inventory_service ?? throw new ArgumentNullException(nameof(inventory_service));
         _theme_service = theme_service ?? throw new ArgumentNullException(nameof(theme_service));
+        _assistant_settings = assistant_settings;
+        _assistant_host = assistant_host;
     }
 
     public bool Confirm(string title, string message)
@@ -110,7 +117,12 @@ public sealed class DialogService : IDialogService
 
     public bool ShowPreferences()
     {
-        var window = new PreferencesWindow(_inventory_service, _theme_service);
+        var window = new PreferencesWindow(
+            _inventory_service,
+            _theme_service,
+            _assistant_settings,
+            _assistant_host,
+            _session.UserId);
         var owner = System.Windows.Application.Current?.MainWindow;
         if (owner is not null)
         {

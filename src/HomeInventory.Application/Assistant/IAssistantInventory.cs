@@ -1,0 +1,72 @@
+﻿using HomeInventory.Application.Common;
+using HomeInventory.Domain.Items;
+
+namespace HomeInventory.Application.Assistant;
+
+/// <summary>
+/// Operaciones de inventario que el asistente puede ejecutar en nombre de un
+/// chat autorizado. La implementación de escritorio usa los casos de uso de
+/// Application, no la API local.
+/// </summary>
+public interface IAssistantInventory
+{
+    Task<Result<IReadOnlyList<AssistantItemMatch>>> SearchAsync(
+        string query,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<AssistantDestination>>> ListRecentDestinationsAsync(
+        int limit,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<AssistantDestination>>> FindDestinationsAsync(
+        string query,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<AssistantCategoryOption>>> ListCategoriesAsync(
+        CancellationToken cancellation_token = default);
+
+    Task<Result<Guid>> CreateItemAsync(
+        AssistantNewItem item,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> AddStockAsync(
+        AssistantStockAddition addition,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<AssistantFoodItem>>> ListFoodItemsAsync(
+        int limit,
+        CancellationToken cancellation_token = default);
+
+    Task<Result<AssistantExpiryReport>> ListExpiringAsync(
+        int? days,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> UpdateItemAsync(
+        AssistantItemUpdate update,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> SetItemQuantityAsync(
+        Guid item_id,
+        decimal quantity,
+        UnitOfMeasure unit,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> SetItemExpiryAsync(
+        Guid item_id,
+        DateOnly expiry_date,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> ChangeItemCategoryAsync(
+        Guid item_id,
+        Guid category_id,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> DeleteItemAsync(
+        Guid item_id,
+        CancellationToken cancellation_token = default);
+
+    Task<Result> MoveItemAsync(
+        Guid item_id,
+        Guid destination_space_id,
+        CancellationToken cancellation_token = default);
+}

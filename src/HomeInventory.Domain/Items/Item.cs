@@ -146,5 +146,21 @@ public sealed class Item : Entity
         return DomainResult<Item>.Success(this);
     }
 
+    public DomainResult<Item> ChangeCategory(
+        Guid category_id,
+        DateTimeOffset occurred_at_utc)
+    {
+        if (category_id == Guid.Empty)
+        {
+            return DomainResult<Item>.Failure(
+                "Item.CategoryRequired",
+                "La categoría es obligatoria.");
+        }
+
+        CategoryId = category_id;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<Item>.Success(this);
+    }
+
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

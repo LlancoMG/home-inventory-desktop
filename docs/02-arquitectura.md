@@ -1,23 +1,25 @@
 # 02 · Arquitectura general
 
-*Proyecto Inventario del Hogar · Documento 02 de 15 · v0.1 · 13 de octubre de 2026*
+*Proyecto Inventario del Hogar · Documento 02 de 15 · v0.2 · 9 de diciembre de 2026*
 
 ## 1. Visión general
 
-Arquitectura **local-first**: los datos viven en la PC del usuario. La PC ejecuta la aplicación de escritorio y, dentro del mismo proceso, un servidor HTTP ligero. El celular se conecta a ese servidor a través de una red privada (Tailscale). Si la PC está apagada, el celular muestra un error de conexión.
+Arquitectura **local-first**: los datos viven en la PC del usuario. La PC ejecuta la aplicación de escritorio y, dentro del mismo proceso, la evaluación periódica de alertas y el asistente opcional de Telegram. El acceso desde el celular se hace solo con ese bot; la PC no abre puertos ni expone una API HTTP (ADR-024).
 
 ```mermaid
 flowchart LR
   subgraph PC[PC con Windows]
     UI[Desktop WPF] --> APP[Application]
-    API[Api Kestrel] --> APP
-    BG[Tareas en segundo plano] --> APP
+    BG[Evaluación de alertas] --> APP
+    BOT[Asistente Telegram] --> APP
     APP --> DOM[Domain]
     APP --> INF[Infrastructure]
     INF --> DB[(SQLite cifrada)]
     INF --> FS[Fotos cifradas]
   end
-  MOB[Movil Android MAUI] -->|HTTPS por Tailscale| API
+  BOT -.->|long polling HTTPS| TG[Telegram Bot API]
+  BOT -.->|HTTPS| GEM[Gemini API]
+  CEL[Celular con Telegram] -.-> TG
 ```
 
 ## 2. Capas y responsabilidades
@@ -26,20 +28,17 @@ flowchart LR
 |---|---|---|---|
 | Dominio | `HomeInventory.Domain` | Entidades, reglas de negocio, valores, eventos. No depende de nada | 03 |
 | Aplicación | `HomeInventory.Application` | Casos de uso, validación, puertos (interfaces), DTO | 04 |
-| Infraestructura | `HomeInventory.Infrastructure` | EF Core, SQLite cifrada, fotos, claves, Open Food Facts, reloj | 05 |
-| API | `HomeInventory.Api` | Endpoints HTTP, autenticación JWT, contrato OpenAPI | 06 |
-| Escritorio | `HomeInventory.Desktop` | WPF, MVVM, plano 2D, vista 3D, host de la API | 07 |
-| Móvil | `HomeInventory.Mobile` (repo aparte, esperado) | Cliente Android MAUI de la API; las fuentes no están presentes en el checkout actual | 08 |
-| Transversal | notificaciones, seguridad, calidad, DevOps | Alertas, cifrado, pruebas, CI | 09 a 12 |
+| Infraestructura | `HomeInventory.Infrastructure` | EF Core, SQLite cifrada, fotos, claves, Telegram y Gemini por HTTP, reloj | 05 |
+| Escritorio | `HomeInventory.Desktop` | WPF, MVVM, plano 2D, vista 3D, evaluación de alertas y host del asistente de Telegram | 07 |
+| Transversal | conectividad, notificaciones, seguridad, calidad, DevOps | Conexiones salientes, alertas, cifrado, pruebas, CI | 06, 09 a 12 |
 
 ## 3. Reglas de dependencia
 
 - `Domain` no referencia nada.
 - `Application` referencia solo `Domain`.
 - `Infrastructure` referencia `Application` y `Domain`, e implementa los puertos definidos en `Application`.
-- `Api` y `Desktop` usan `Application`; `Infrastructure` solo se referencia en la **raíz de composición** (donde se registra la inyección de dependencias).
-- `Mobile` no referencia código del escritorio: solo conoce el contrato OpenAPI.
-- El escritorio llama a los casos de uso **directamente** (en el mismo proceso); el móvil lo hace por HTTP. Ambos ejecutan exactamente la misma lógica.
+- `Desktop` usa `Application`; `Infrastructure` solo se referencia en la **raíz de composición** (donde se arman los servicios).
+- El escritorio y el asistente llaman a los casos de uso **directamente**, en el mismo proceso, y ejecutan exactamente la misma lógica.
 
 ## 4. Organización interna: capas con carpetas por funcionalidad
 
@@ -52,60 +51,54 @@ HomeInventory.Application/
   Stock/         AddStock, RemoveStock, TransferLot ...
   Loans/         LendItem, ReturnLoan ...
   Notifications/ EvaluateAlerts, MarkAsRead ...
-  Auth/          Login, Register ...
+  Users/         Login, Register ...
+  Assistant/     Intenciones, orquestador y puertos del bot (F14)
   Common/        Result, errores, abstracciones (IClock, ICurrentUser)
 ```
 
-No se usa MediatR (pasó a licencia comercial). Cada caso de uso es una clase con un método `HandleAsync`, registrada en la inyección de dependencias.
+El asistente de Telegram (F14) es opcional y sigue la misma regla: `Application` define las intenciones y los puertos; `Infrastructure` implementa el transporte de Telegram, el cliente de Gemini y el almacenamiento DPAPI de secretos; `Desktop` aloja el ciclo de vida y conecta el asistente con los casos de uso existentes.
 
-## 5. Estructura de la solución (repo escritorio)
+No se usa MediatR (pasó a licencia comercial). Cada caso de uso es una clase con un método `HandleAsync`.
+
+## 5. Estructura de la solución
 
 ```text
 home-inventory-desktop/
-AGENTS.md  CLAUDE.md
-.github/workflows/ci.yml
-contract/openapi.json  scripts/export-openapi.ps1
-docs/  00-indice.md ... 15-adr.md  adr/
+  AGENTS.md  CLAUDE.md  memory.md
+  .github/workflows/ci.yml
+  docs/  00-indice.md ... 15-adr.md  adr/
   src/
     HomeInventory.Domain/
     HomeInventory.Application/
     HomeInventory.Infrastructure/
-    HomeInventory.Api/            biblioteca con los endpoints
-    HomeInventory.Desktop/        WPF (host de la API)
+    HomeInventory.Desktop/        WPF (alertas periódicas y asistente de F14)
   tests/
-  HomeInventory.Domain.Tests/
-  HomeInventory.Api.TestHost/
-  HomeInventory.Api.Tests/
-  HomeInventory.Desktop.Tests/
-HomeInventory.sln  Directory.Build.props  Directory.Packages.props
+    HomeInventory.Domain.Tests/
+    HomeInventory.Desktop.Tests/
+  HomeInventory.sln  Directory.Build.props  Directory.Packages.props
   global.json  .editorconfig
-
-home-inventory-mobile/             repositorio separado
-.gitignore  AGENTS.md  README.md
-# El checkout actual aún no contiene la solución, el código, las pruebas ni el contrato móvil.
 ```
 
-`HomeInventory.Server`, proyectos de prueba por capas adicionales y benchmarks siguen siendo posibilidades futuras; no forman parte de la solución actual.
+Proyectos de prueba por capas adicionales y benchmarks siguen siendo posibilidades futuras; no forman parte de la solución actual.
 
-## 6. Flujo de ejemplo: mover un artículo desde el celular
+## 6. Flujo de ejemplo: cargar un artículo desde el celular
 
-1. La app móvil envía `POST /api/v1/stock-lots/{id}/transfer` con el token JWT.
-2. La API valida el token y construye el comando.
-3. `TransferLotHandler` valida las reglas del dominio (jerarquía, cantidades).
-4. Se guardan el lote y el movimiento en una sola transacción.
-5. La capa de aplicación crea un aviso `ChangedByOther` para cada uno de los demás miembros del hogar.
-6. La respuesta vuelve al celular; el escritorio ve el cambio al refrescar.
+1. El usuario envía una foto o un texto al bot de Telegram desde un chat autorizado.
+2. `AssistantHostService` recibe el mensaje por long polling y comprueba la lista blanca.
+3. El asistente interpreta el pedido (búsqueda local primero; Gemini solo si hace falta) y muestra en el chat nombre, cantidad y destino.
+4. Tras la confirmación con botones, se llama al caso de uso correspondiente (por ejemplo, `CreateItemHandler`) en el mismo proceso.
+5. Se guardan el artículo, el lote y el movimiento en una sola transacción; el escritorio ve el cambio al refrescar.
 
 ## 7. Decisiones transversales
 
 - **Errores esperados** con `Result<T>`; excepciones solo para fallos inesperados.
-- **Identificadores** `Guid` v7 (ordenables y generables sin servidor, clave para la sincronización futura).
+- **Identificadores** `Guid` v7 (ordenables y generables sin servidor).
 - **Fechas** siempre en UTC mediante `IClock`.
 - **Eliminación lógica** (`DeletedAtUtc`) y control de versiones por registro (`Version`).
 - **Todo dato pertenece a un hogar** (`HouseholdId`) desde el día uno, aunque hoy haya uno solo.
-- **Inyección de dependencias** con `Microsoft.Extensions.DependencyInjection`.
-- **Registros** con Serilog en archivos locales rotativos.
-- **Textos de interfaz** en archivos de recursos (`.resx`) para poder traducir.
+- **Registros** de errores locales (`crash.log` y auditoría del asistente), sin telemetría hacia terceros.
+- **Textos de interfaz** en español.
+- **Integraciones externas** solo salientes (Telegram y Gemini por HTTPS); no abren puertos. La salida del modelo es datos no confiables: se valida contra un esquema cerrado y nunca escribe en la base sin confirmación humana.
 
 ## 8. Stack tecnológico (todo gratuito)
 
@@ -115,16 +108,12 @@ home-inventory-mobile/             repositorio separado
 | Escritorio | WPF + CommunityToolkit.Mvvm | Madura, estable, ideal para Windows |
 | 2D | WPF (Canvas) y SkiaSharp si hiciera falta | Simple para empezar |
 | 3D | HelixToolkit.Wpf | 3D sin salir de C# |
-| Móvil | .NET MAUI (solo Android) | Misma tecnología y lenguaje |
 | Datos | EF Core + SQLite + SQLCipher | Archivo único, cifrado, rápido |
 | Búsqueda | SQLite FTS5 | Texto completo integrado |
-| API | ASP.NET Core Minimal APIs + OpenAPI | Contrato claro para el móvil |
-| Autenticación | JWT Bearer + PBKDF2 existente | Reutiliza las cuentas del escritorio |
-| Tareas | `BackgroundService` + `PeriodicTimer` | Sin dependencias extra |
-| Validación | FluentValidation | Reglas legibles |
+| Tareas | `PeriodicTimer` en `AlertEvaluationService` | Sin dependencias extra |
+| Asistente | Telegram Bot API y Google Gemini API por `HttpClient` | Long polling y visión sin SDK ni puertos públicos |
 | Imágenes | SkiaSharp | Miniaturas y dibujo, licencia MIT |
 | Pruebas | xUnit, Shouldly, NSubstitute, Coverlet | Gratuitas y activas |
-| Red privada | Tailscale (plan personal) | Sin abrir puertos del router |
 | CI/CD | GitHub Actions | Gratis para uso personal |
 
 ## 9. Escalabilidad prevista
@@ -132,11 +121,9 @@ home-inventory-mobile/             repositorio separado
 | Hoy | Cuando crezca |
 |---|---|
 | SQLite en la PC | PostgreSQL (cambia el proveedor de EF Core, la búsqueda y el cifrado) |
-| API dentro de la app de escritorio | Proyecto `Server` como servicio o contenedor Docker |
+| Asistente dentro de la app de escritorio | Worker o servicio aparte que reutiliza Application |
 | Un hogar | Multihogar (ya existe `HouseholdId` en todo) |
-| Tailscale | Dominio con HTTPS y proveedor en la nube |
-| Sin conexión: no soportado | Sincronización con cola de cambios (documento 06) |
 
 ## 10. Documentos relacionados
 
-00 Índice · 03 Dominio · 04 Aplicación · 05 Datos · 15 Registro de decisiones
+00 Índice · 03 Dominio · 04 Aplicación · 05 Datos · 06 Conectividad · 15 Registro de decisiones
