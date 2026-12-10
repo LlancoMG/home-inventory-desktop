@@ -15,7 +15,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 `Domain` ← `Application` ← `Infrastructure`; `Desktop` consume Application y aloja la evaluación de alertas (`AlertEvaluationService`, al iniciar y cada hora) y el asistente. La PC no abre puertos. La tabla `refresh_tokens` se eliminó con la migración `RemoveRefreshTokens`.
 
 - Sin MediatR, AutoMapper ni paquetes comerciales. EF Core detrás de `IAppDbContext`, mapeo manual.
-- Datos con `HouseholdId`, borrado lógico y `Version`; hora mediante `IClock` y UTC.
+- Datos con `HouseholdId`, borrado lógico y `Version`; hora mediante `IClock` y UTC. Roles en la persistencia (`RolePolicy`).
 - SQLCipher/EF Core, FTS5, fotos AES-GCM, DPAPI para claves y PBKDF2 para contraseñas.
 - Migraciones aditivas. La migración `AddWallPerimeterInitialization` usa `WallPerimeterInitialized` para no regenerar perímetros de habitaciones que el usuario dejó vacíos deliberadamente.
 - Asistente opcional (F14) dentro del proceso WPF: Telegram por long polling y Gemini por HTTPS, sin puertos nuevos. Application define intenciones y puertos; Infrastructure implementa el gateway de Telegram (`getUpdates`, botones, fotos y audios, `getFile` y deduplicación en `telegram.lastsync.json`), el cliente de Gemini con esquemas JSON cerrados, validación local, dos llamadas simultáneas y reintentos, y DPAPI; Desktop aloja el ciclo de vida. Toda escritura se confirma en el chat; las fotos se reencodifican sin EXIF; de cada foto solo se guarda, cifrado, el recorte de cada artículo nuevo (T-14.12) y los audios se descartan.
@@ -46,7 +46,7 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 - F9: pendiente T-9.12 (pruebas integrales/estabilización); T-9.06 ya mide el rendimiento 3D con 300+ cajas.
 - F10: T-10.01 y T-10.02 terminadas; siguen T-10.03 a T-10.05 (restricciones, arrastre de artículos 3D, historial).
 - F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
-- F11 en curso en `feat/T-11-seguridad-y-respaldo`: T-11.01 y T-11.02 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
+- F11 en curso en `feat/T-11-seguridad-y-respaldo`: T-11.01 a T-11.03 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
 ## 6. Historial de cambios
 
@@ -60,3 +60,4 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 | 2026-12-10 | T-12.07: paneles desplegables, préstamos rediseñados (filtros con contadores, plazos, devolución en la tarjeta), flecha para subir de nivel y sub muebles al primer clic. |
 | 2026-12-10 | T-11.01: `PhotoCipher`, rutas de fotos confinadas, `MasterKeyRotation` al iniciar (rekey + fotos, reanudable, vuelta atrás), panel «Seguridad y respaldo» (`SecurityService`, `AppRestart`). |
 | 2026-12-10 | T-11.02: `BackupArchive`/`BackupService` (zip verificado, 7 copias, diario, restauración al inicio con copia previa y clave de recuperación), `BackupScheduler`. |
+| 2026-12-10 | T-11.03: `UserRole`, migración `AddUserRoles` (existentes = Administrador), `RolePolicy` aplicada en `AppDbContext` al guardar, `ChangeUserRoleHandler`, sección «Cuentas y roles». |

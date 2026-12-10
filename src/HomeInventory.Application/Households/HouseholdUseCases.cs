@@ -1,5 +1,7 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
+using HomeInventory.Application.Users;
 using HomeInventory.Domain.Households;
+using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Households;
@@ -12,7 +14,8 @@ public sealed record HouseholdMemberDto(
     string DisplayName,
     DateTimeOffset? LastLoginAtUtc,
     DateTimeOffset? LockoutEndUtc,
-    bool IsLockedOut);
+    bool IsLockedOut,
+    UserRole Role = UserRole.Editor);
 
 public sealed record UpdateHouseholdCommand(string Name, int MaxAccounts);
 
@@ -81,7 +84,8 @@ public sealed class ListHouseholdMembersHandler
                 user.DisplayName,
                 user.LastLoginAtUtc,
                 user.LockoutEndUtc,
-                user.IsLockedOut(occurred_at_utc)))
+                user.IsLockedOut(occurred_at_utc),
+                user.Role))
             .ToList();
 
         return Result<IReadOnlyList<HouseholdMemberDto>>.Success(members);
@@ -108,6 +112,11 @@ public sealed class UpdateHouseholdHandler
         UpdateHouseholdCommand command,
         CancellationToken cancellation_token = default)
     {
+        if (!RolePolicy.CanManageHousehold(_current_user.Role))
+        {
+            return Result<HouseholdDto>.Failure(RolePolicy.AdministratorRequired);
+        }
+
         var household = await _db_context.Households
             .SingleOrDefaultAsync(item => item.Id == _current_user.HouseholdId, cancellation_token);
         if (household is null)

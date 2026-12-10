@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using HomeInventory.Application.Common;
+using HomeInventory.Application.Users;
 using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
@@ -68,6 +69,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public override int SaveChanges(bool accept_all_changes_on_success)
     {
+        EnforceRole(LoadCurrentRole());
         StampAuthorship();
         return base.SaveChanges(accept_all_changes_on_success);
     }
@@ -75,12 +77,45 @@ public sealed class AppDbContext : DbContext, IAppDbContext
     public override Task<int> SaveChangesAsync(CancellationToken cancellation_token = default) =>
         SaveChangesAsync(true, cancellation_token);
 
-    public override Task<int> SaveChangesAsync(
+    public override async Task<int> SaveChangesAsync(
         bool accept_all_changes_on_success,
         CancellationToken cancellation_token = default)
     {
+        EnforceRole(await LoadCurrentRoleAsync(cancellation_token));
         StampAuthorship();
-        return base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+        return await base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+    }
+
+    // El rol se lee de la base en cada guardado: un cambio de rol rige desde
+    // el próximo guardado y no depende de lo que informe quien abrió el contexto.
+    private UserRole? LoadCurrentRole() =>
+        CurrentUserId is { } user_id && HasPendingChanges()
+            ? UserAccounts.AsNoTracking().Where(user => user.Id == user_id).Select(user => (UserRole?)user.Role).FirstOrDefault()
+            : null;
+
+    private async Task<UserRole?> LoadCurrentRoleAsync(CancellationToken cancellation_token) =>
+        CurrentUserId is { } user_id && HasPendingChanges()
+            ? await UserAccounts.AsNoTracking().Where(user => user.Id == user_id).Select(user => (UserRole?)user.Role).FirstOrDefaultAsync(cancellation_token)
+            : null;
+
+    private bool HasPendingChanges() =>
+        ChangeTracker.Entries().Any(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+    private void EnforceRole(UserRole? role)
+    {
+        // Sin cuenta (procesos internos, pruebas o usuario local) no hay rol que aplicar.
+        if (role is not { } current_role)
+        {
+            return;
+        }
+
+        var forbidden = ChangeTracker.Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .FirstOrDefault(entry => !RolePolicy.CanWrite(current_role, entry.Entity.GetType()));
+        if (forbidden is not null)
+        {
+            throw new ForbiddenOperationException(RolePolicy.ReadOnlyForbidden.Message);
+        }
     }
 
     private void StampAuthorship()
@@ -285,6 +320,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(user => user.DisplayName).HasMaxLength(200).IsRequired();
         builder.Property(user => user.PasswordHash).HasMaxLength(500).IsRequired();
         builder.Property(user => user.FailedLoginAttempts).IsRequired();
+        builder.Property(user => user.Role).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.HasIndex(user => new { user.HouseholdId, user.NormalizedUsername }).IsUnique();
         builder.HasQueryFilter(user => user.HouseholdId == HouseholdId && user.DeletedAtUtc == null);
     }

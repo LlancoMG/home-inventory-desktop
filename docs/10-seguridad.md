@@ -57,6 +57,18 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 - Automático: una vez por día si está activo (por defecto sí), revisado cada hora; se guardan los 7 más recientes de la carpeta elegida. Conviene un disco externo o una carpeta sincronizada; la carpeta por defecto (`backups` dentro de la carpeta de datos) no protege si se pierde el disco. Tras cambiar la clave se fuerza un respaldo nuevo, porque los anteriores solo abren con la clave vieja.
 - Restauración: se pide desde el panel, se verifica y se aplica al iniciar, antes de abrir la base. El pedido se guarda con DPAPI porque puede llevar la clave de recuperación de un respaldo de otra PC, que se importa al restaurar. Antes de reemplazar nada se guarda una copia de los datos actuales en `restore-safety` (si la base actual está dañada, se copian los archivos tal cual). Las rutas del zip se aceptan solo dentro de la carpeta de extracción.
 
+**Implementado en `T-11.03` (2026-12-10): roles.**
+
+| Rol | Puede |
+|---|---|
+| Administrador | Todo: inventario, cuentas y roles, datos del hogar, respaldos, clave de cifrado y auditoría |
+| Editor | Consultar y modificar el inventario, préstamos, avisos y sus preferencias |
+| Solo lectura | Consultar; guardar sus preferencias, el estado de sus avisos y su contraseña |
+
+- El control está en la persistencia y no solo en la interfaz: `AppDbContext` lee de la base el rol de la cuenta de la sesión en cada guardado y rechaza cualquier cambio que el rol no permita. Así lo cumplen todos los casos de uso, incluido el asistente de Telegram cuando el chat está vinculado a una cuenta de solo lectura. Un cambio de rol rige desde el próximo guardado.
+- Las operaciones de administración (`ChangeUserRole`, `UpdateHousehold`) piden Administrador en el caso de uso, y el panel «Seguridad y respaldo» solo se abre con esa cuenta. El hogar no puede quedar sin administradores.
+- Las cuentas creadas antes de los roles quedaron como Administrador para no perder permisos; la primera cuenta de un hogar nuevo también. Las siguientes se crean como Editor y un administrador puede cambiarlas.
+
 ## 5. Asistente por Telegram (F14, implementado)
 
 El asistente amplía la superficie de ataque: recibe mensajes de una red externa y envía fotos a un proveedor de IA. Se aplican estas reglas desde la primera versión.

@@ -370,6 +370,12 @@ public sealed class MainViewModel : ObservableObject
 
     public RelayCommand OpenSecurityCommand { get; }
 
+    /// <summary>La cuenta solo consulta: la barra lo indica y las escrituras se rechazan.</summary>
+    public bool IsReadOnlyAccount => _inventory_service.CurrentRole == UserRole.ReadOnly;
+
+    /// <summary>Solo los administradores ven «Seguridad y respaldo».</summary>
+    public bool CanManageSecurity => RolePolicy.CanManageHousehold(_inventory_service.CurrentRole);
+
     public RelayCommand ZoomInCommand { get; }
 
     public RelayCommand ZoomOutCommand { get; }
@@ -1455,6 +1461,13 @@ public sealed class MainViewModel : ObservableObject
 
     private void HandleCommandError(Exception exception)
     {
+        if (exception is ForbiddenOperationException)
+        {
+            StatusMessage = exception.Message;
+            _dialog_service.ShowError(exception.Message);
+            return;
+        }
+
         StatusMessage = exception.Message;
         _dialog_service.ShowError($"Ocurrió un error inesperado: {exception.Message}");
     }
@@ -1674,6 +1687,8 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             await _dialog_service.ShowSecurityPanelAsync();
+            OnPropertyChanged(nameof(IsReadOnlyAccount));
+            OnPropertyChanged(nameof(CanManageSecurity));
         }
         catch (Exception exception)
         {

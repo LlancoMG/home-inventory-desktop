@@ -134,12 +134,14 @@ La consulta a Open Food Facts (`T-6.10`) no modificaba el esquema y se retiró c
 - `AddWallOpenings` añade `IsOpening` a `space_doors` con valor predeterminado `false`; así las puertas existentes conservan su interpretación y el editor puede persistir huecos sin hoja ni cambio en los datos de la habitación.
 - `AddWallPerimeterInitialization` añade `spaces.WallPerimeterInitialized`. Las habitaciones nuevas guardan paredes estándar; en espacios antiguos el plano puede dibujar el perímetro estándar mientras el indicador sea `false`. Al guardar explícitamente paredes, puertas o aberturas se marca como inicializado, incluso si el usuario dejó el perímetro vacío, para no regenerarlo después.
 - F14 no agrega tablas ni migraciones: los estados pendientes del asistente viven en memoria y las fotos analizadas no se persisten.
+- `AddUserRoles` (`T-11.03`, 2026-12-10) añade `user_accounts.Role` (texto, máx. 16) con valor predeterminado `Administrator`: las cuentas existentes conservan todos sus permisos y las nuevas se crean como `Editor` desde la aplicación. Es aditiva; la prueba `AddUserRolesMigrationTests` la aplica sobre una base SQLCipher con cuentas.
 
 ## 11. Respaldo
 
 - Base: API de respaldo en línea de SQLite (`BackupDatabase` de Microsoft.Data.Sqlite) hacia una carpeta elegida por el usuario; el archivo resultante queda cifrado.
 - Fotos: copia incremental de la carpeta (ya cifradas).
 - Respaldo manual desde el MVP; automático y con restauración probada en la fase de seguridad (F11).
+- Implementado en `T-11.02` (2026-12-10): `BackupArchive` y `BackupService` (documento 10, sección 4). Se guarda la base completa en cada respaldo (no incremental) dentro de un .zip con fotos y manifiesto; se conservan 7.
 
 ## 12. Camino hacia PostgreSQL / nube
 

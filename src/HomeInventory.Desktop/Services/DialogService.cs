@@ -2,6 +2,7 @@
 using System.Windows;
 using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Spaces;
+using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Views;
 using Microsoft.Win32;
 
@@ -245,12 +246,18 @@ public sealed class DialogService : IDialogService
             return;
         }
 
+        if (!_session.IsAdministrator)
+        {
+            ShowError(RolePolicy.AdministratorRequired.Message);
+            return;
+        }
+
         if (TryToggleClosed(host, PanelKeys.security))
         {
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
     }

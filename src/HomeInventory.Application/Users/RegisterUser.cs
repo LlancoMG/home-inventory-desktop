@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Households;
 using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -68,7 +68,9 @@ public sealed class RegisterUserHandler
             command.Username!,
             command.DisplayName,
             _password_hasher.Hash(command.Password),
-            _clock.UtcNow);
+            _clock.UtcNow,
+            // La primera cuenta del hogar lo administra; las siguientes editan.
+            account_count == 0 ? UserRole.Administrator : UserRole.Editor);
 
         if (!create_result.IsSuccess)
         {

@@ -1,7 +1,8 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Households;
 using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Data;
+using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Desktop.Services;
@@ -36,6 +37,11 @@ public sealed class SessionService : ICurrentUser
 
     public Guid HouseholdId => _database.HouseholdId;
 
+    // Sin sesión no se concede nada: la persistencia igual lee el rol real.
+    public UserRole Role => _current_user?.Role ?? UserRole.ReadOnly;
+
+    public bool IsAdministrator => RolePolicy.CanManageHousehold(Role);
+
     public async Task<bool> HasAccountsAsync(CancellationToken cancellation_token = default)
     {
         await using var db_context = _database.CreateContext();
@@ -53,7 +59,7 @@ public sealed class SessionService : ICurrentUser
 
         if (result.IsSuccess)
         {
-            _current_user = new CurrentUser(result.Value!.Id, result.Value.HouseholdId);
+            _current_user = new CurrentUser(result.Value!.Id, result.Value.HouseholdId, result.Value.Role);
         }
 
         return result;
@@ -71,7 +77,7 @@ public sealed class SessionService : ICurrentUser
 
         if (result.IsSuccess)
         {
-            _current_user = new CurrentUser(result.Value!.Id, result.Value.HouseholdId);
+            _current_user = new CurrentUser(result.Value!.Id, result.Value.HouseholdId, result.Value.Role);
         }
 
         return result;
@@ -106,6 +112,26 @@ public sealed class SessionService : ICurrentUser
         await using var db_context = _database.CreateContext(_current_user?.UserId);
         return await new ListHouseholdMembersHandler(db_context, _clock)
             .HandleAsync(cancellation_token);
+    }
+
+    /// <summary>
+    /// Cambia el rol de una cuenta del hogar (solo administradores). Si es la
+    /// propia, la sesión toma el rol nuevo enseguida.
+    /// </summary>
+    public async Task<Result<UserAccountDto>> ChangeRoleAsync(
+        Guid user_id,
+        UserRole role,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user?.UserId);
+        var result = await new ChangeUserRoleHandler(db_context, this, _clock)
+            .HandleAsync(new ChangeUserRoleCommand(user_id, role), cancellation_token);
+        if (result.IsSuccess && _current_user is not null && user_id == _current_user.UserId)
+        {
+            _current_user = _current_user with { Role = result.Value!.Role };
+        }
+
+        return result;
     }
 
     public void Logout()

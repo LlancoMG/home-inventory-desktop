@@ -108,6 +108,45 @@
         </StackPanel>
       </Border>
 
+      <!-- Cuentas y roles del hogar -->
+      <Border x:Name="UsersSection"
+              Style="{StaticResource DetailSection}"
+              Margin="0,0,0,14"
+              Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock Text="CUENTAS Y ROLES" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+          <TextBlock Text="Administrador: todo, incluidas cuentas, respaldos, clave y auditoría. Editor: consulta y modifica el inventario. Solo lectura: solo consulta; puede cambiar su tema y su contraseña."
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
+          <ListBox x:Name="MembersList"
+                   Height="140"
+                   Margin="0,0,0,8"
+                   AutomationProperties.Name="Cuentas del hogar">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,2">
+                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <DockPanel>
+            <Button x:Name="ChangeRoleButton"
+                    DockPanel.Dock="Right"
+                    Content="Cambiar rol"
+                    Style="{StaticResource BaseButton}"
+                    Margin="8,0,0,0"
+                    Click="OnChangeRoleClick" />
+            <ComboBox x:Name="RoleBox"
+                      DisplayMemberPath="Label"
+                      SelectedValuePath="Value"
+                      AutomationProperties.Name="Rol nuevo" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
       <TextBlock x:Name="MessageText"
                  Style="{StaticResource SuccessText}"
                  TextWrapping="Wrap"

@@ -20,6 +20,9 @@ public interface IInventoryService
 {
     Guid HouseholdId { get; }
 
+    /// <summary>Rol de la sesión; sin sesión (pruebas, servicios locales) es Administrador.</summary>
+    HomeInventory.Domain.Users.UserRole CurrentRole => HomeInventory.Domain.Users.UserRole.Administrator;
+
     string DatabasePath { get; }
 
     Task<Result<IReadOnlyList<SpaceTreeItemDto>>> GetSpaceTreeAsync(CancellationToken cancellation_token = default);

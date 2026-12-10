@@ -16,19 +16,22 @@ public partial class SecurityPanel : UserControl, IPanelContent
     private readonly Func<string?> _pick_recovery_key_path;
     private readonly Action _restart_application;
     private readonly Func<string, string?> _pick_backup_folder;
+    private readonly SessionService? _session;
 
     public SecurityPanel(
         SecurityService security,
         IDialogService dialogs,
         Func<string?> pick_recovery_key_path,
         Action restart_application,
-        Func<string, string?>? pick_backup_folder = null)
+        Func<string, string?>? pick_backup_folder = null,
+        SessionService? session = null)
     {
         _security = security ?? throw new ArgumentNullException(nameof(security));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _pick_recovery_key_path = pick_recovery_key_path ?? throw new ArgumentNullException(nameof(pick_recovery_key_path));
         _restart_application = restart_application ?? throw new ArgumentNullException(nameof(restart_application));
         _pick_backup_folder = pick_backup_folder ?? (_ => null);
+        _session = session;
         InitializeComponent();
     }
 
@@ -41,6 +44,7 @@ public partial class SecurityPanel : UserControl, IPanelContent
     {
         RefreshRotationState();
         RefreshBackups();
+        _ = RefreshMembersAsync();
     }
 
     private void OnExportKeyClick(object sender, RoutedEventArgs e)
