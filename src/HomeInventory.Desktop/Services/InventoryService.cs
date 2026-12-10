@@ -244,6 +244,15 @@ public sealed class InventoryService : IInventoryService
             .HandleAsync(command, cancellation_token);
     }
 
+    public async Task<Result<Guid>> DuplicateSpaceAsync(
+        DuplicateSpaceCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new DuplicateSpaceHandler(db_context, _current_user, _clock)
+            .HandleAsync(command, cancellation_token);
+    }
+
     public async Task<Result<long>> UpdateSpaceAsync(
         UpdateSpaceCommand command,
         CancellationToken cancellation_token = default)

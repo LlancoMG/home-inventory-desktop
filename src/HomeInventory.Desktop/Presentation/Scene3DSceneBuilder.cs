@@ -110,7 +110,8 @@ public static class Scene3DSceneBuilder
             NestingDepth: nesting_depth)
         {
             ShapeKind = space.ShapeKind,
-            ShapePoints = space.ShapePoints
+            ShapePoints = space.ShapePoints,
+            ParentId = space.ParentId
         };
     }
 

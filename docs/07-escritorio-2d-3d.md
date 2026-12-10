@@ -101,7 +101,7 @@ En `T-9.09` (2026-11-18) el plano gana una **paleta de herramientas** en el pane
 - Misma información del dominio, dibujada como **cajas de colores** minimalistas (cada espacio es un prisma con sus medidas). Sin texturas ni modelos importados.
 - Cámara orbital con mouse; selección por clic; resaltado del resultado de búsqueda y **vuelo de cámara** hasta él.
 - Alternar 2D/3D desde la barra superior del área central.
-- Los artículos se muestran como marcadores pequeños dentro de su contenedor (opcional, desactivable).
+- ~~Los artículos se muestran como marcadores pequeños dentro de su contenedor (opcional, desactivable).~~ Retirado en `T-10.02` (2026-12-10): la escena 3D ya no dibuja marcadores; el total de artículos se sigue viendo al seleccionar un contenedor.
 - Rendimiento: geometrías simples compartidas, sin sombras costosas, y solo se dibuja el nivel visible cuando hay muchos espacios.
 
 En `T-9.01` (2026-11-15) se probó `HelixToolkit.Wpf` **3.1.2** (licencia MIT, ensamblados `net8.0-windows7.0`) sobre `net10.0-windows`: restaura, compila y dibuja sin cambios. El botón **3D** de la barra del plano abre `Scene3DWindow`, una ventana modal de prueba que no reemplaza el plano 2D; la alternancia definitiva llega en `T-9.04`. La escena muestra las cajas del nivel actual o, si el espacio no tiene hijos, el espacio seleccionado:
@@ -149,6 +149,7 @@ En `T-9.05` (2026-11-16) la escena 3D muestra los artículos guardados en cada c
 - `Scene3DView` construye los marcadores aparte de las cajas, así la casilla **Artículos** los oculta o muestra sin recargar la escena ni perder la selección.
 - `MainViewModel.OpenScene3DCommand` pasa a `AsyncRelayCommand`: carga los conteos al entrar a 3D y al navegar con la vista activa. Si la consulta falla, la escena queda visible sin marcadores. `Scene3DWindow` acepta los conteos como parámetro opcional.
 - Cobertura: `Scene3DItemMarkerPlanner`, `Scene3DItemMarker`, `Scene3DVisualBuilder`, `Scene3DViewModel` y `GetSpaceItemCounts` al 100 %; `Scene3DView` 95,5 % de líneas y 82,4 % de ramas. La suite queda en **308 pruebas Desktop** y **893** en total (Domain 512 · API 73 · Desktop 308).
+- **Retirado en `T-10.02` (2026-12-10):** a pedido del usuario se quitaron `Scene3DItemMarkerPlanner`, `Scene3DItemMarker`, la casilla **Artículos** y `ShowItemMarkers`/`Markers`. Los datos no cambian: `GetSpaceItemCountsHandler` y `ItemCountFor` siguen alimentando el texto de selección.
 
 En `T-9.10` (2026-11-18) la vista 3D estrena navegación de cámara y un fondo arquitectónico:
 
@@ -271,7 +272,16 @@ La selección de un mueble en la vista 3D habilita el inspector lateral: las tre
 
 El arrastre sobre el suelo modifica X/Z, se detiene ante las paredes, desliza a lo largo de ellas y se imanta al suelo y a las paredes próximas. La flecha superior, `Mayús` + arrastre y el campo de distancia al suelo mueven el mueble en Y sin volver a pegarlo al suelo durante movimientos pequeños; estos controles permiten atravesar paredes, pero nunca dejan que el objeto quede bajo el suelo. Las dimensiones, la posición y el giro se persisten al confirmar y al recargar la escena. `Ctrl+Z` y `Ctrl+Y`, y los botones de deshacer/rehacer, comparten el historial entre los cambios del plano 2D y del editor 3D.
 
-Las paredes interiores sin un lado exterior definido también se recortan desde el lado de la cámara. Las hojas de las puertas permanecen visibles desde ambos lados, y la cara de habitación que quedaría detrás de una puerta se omite.
+Las paredes interiores sin un lado exterior definido también se recortan desde el lado de la cámara. La cara de habitación que quedaría detrás de una puerta se omite.
+
+En `T-10.02` (2026-12-10) el editor 3D gana manipuladores y un corte de paredes más claro:
+
+- **Corte de paredes:** una pared se oculta si la cámara está de su lado exterior o si se interpone entre la cámara y el punto que se mira (`Scene3DWallCulling.FindFocus` y `BlocksView`). Las puertas, dinteles y aberturas comparten el tramo de su pared (`SpanStart`/`SpanEnd`) y desaparecen con ella; antes las puertas y aberturas quedaban siempre visibles. En lugar de la pared oculta se dibuja un zócalo de 12 cm, así el límite de la habitación se sigue entendiendo, y las paredes del fondo quedan enteras.
+- **Selección en dos pasos:** el primer clic elige el mueble principal; un segundo clic sobre un sub mueble que esté dentro elige ese sub mueble, y desde un sub mueble un clic en otro hermano lo elige directamente (`Scene3DSelectionResolver`).
+- **Asas de tamaño:** el mueble seleccionado muestra cuatro puntos blancos pequeños (tamaño constante en pantalla) en los vértices de la cara que mira a la cámara. Al arrastrar uno se elige el eje cuya proyección en pantalla está más alineada con el movimiento y solo cambia esa medida, con la cara opuesta fija y sin bajar del piso; con «Mantener proporciones» escalan las tres (`Scene3DResizeCalculator`). El cambio se guarda al soltar y entra al historial.
+- **Campos numéricos:** ancho, profundidad, altura, distancia al suelo y giro solo aceptan dígitos (también al pegar, máximo 6). El valor se aplica con `Enter` o al salir del campo y `Esc` lo descarta; antes el guardado ocurría antes de actualizar el enlace y el valor volvía al anterior.
+- **Menú contextual 3D:** clic derecho sobre un mueble o sub mueble ofrece Agregar artículo, Crear sub espacio, Editar, Duplicar… y Eliminar. Duplicar pide un nombre nuevo, copia los sub muebles, paredes y aberturas pero no los artículos, y coloca la copia junto al original donde haya lugar (`DuplicateSpaceHandler`). El plano 2D suma «Duplicar espacio…» en su menú.
+
 
 ## 8. Pantallas y diálogos
 

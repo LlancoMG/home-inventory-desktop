@@ -140,6 +140,8 @@ Los estados pendientes (destino, confirmación, edición) viven en memoria con v
 
 El editor de escritorio también usa `GetSpaceOpeningsHandler` para leer paredes y puertas de un espacio y `SaveSpaceOpeningsHandler` para reemplazar el conjunto completo de paredes y sus puertas/aberturas. El guardado valida todos los tramos y huecos antes de persistir, y marca el perímetro como inicializado incluso cuando la lista está vacía. `CreateSpace` genera paredes estándar desde la figura de una habitación y `UpdateSpace` actualiza ese perímetro cuando todavía corresponde al perímetro estándar, conservando las aberturas válidas. Estos casos se usan localmente en el escritorio; no hay endpoints API para guardar paredes o aberturas.
 
+`DuplicateSpaceHandler` (`T-10.02`) copia un espacio con un nombre nuevo: incluye sus subespacios, diseño, figura, paredes y puertas/aberturas, pero no artículos ni lotes. La casa no se puede duplicar. La copia se ubica junto al original, preferentemente a su derecha, con 10 cm de separación y sin invadir a sus hermanos (`SpacePlacementPlanner`).
+
 ### Categorías
 `CU-10` CreateCategory · `CU-11` UpdateCategory · `CU-12` DefineCategoryField · `CU-13` ListCategories
 

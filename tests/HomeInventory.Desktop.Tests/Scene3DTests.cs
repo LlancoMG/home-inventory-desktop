@@ -959,172 +959,18 @@ public sealed class Scene3DTests
     }
 
     [Fact]
-    public void MarkerPlanner_WithoutBoxesOrCounts_ReturnsNoMarkers()
-    {
-        Assert.Empty(Scene3DItemMarkerPlanner.Build([], new Dictionary<Guid, int>()));
-
-        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0);
-
-        Assert.Empty(Scene3DItemMarkerPlanner.Build([box], new Dictionary<Guid, int>()));
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithOneItem_CentersTheMarkerOverTheTopFace()
-    {
-        var box = CreateBox(center_x: 100, center_y: 50, center_z: 200);
-
-        var marker = Assert.Single(
-            Scene3DItemMarkerPlanner.Build([box], new Dictionary<Guid, int> { [box.Id] = 1 }));
-
-        Assert.Equal(box.Id, marker.SpaceId);
-        Assert.Equal(100, marker.CenterX);
-        Assert.Equal(
-            50 + (100 / 2.0)
-                + Scene3DItemMarkerPlanner.marker_lift_centimeters
-                + (Scene3DItemMarkerPlanner.marker_size_centimeters / 2),
-            marker.CenterY);
-        Assert.Equal(200, marker.CenterZ);
-        Assert.Equal(Scene3DItemMarkerPlanner.marker_size_centimeters, marker.Size);
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithSeveralItems_DistributesThemInACenteredGrid()
-    {
-        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0);
-
-        var markers = Scene3DItemMarkerPlanner.Build(
-            [box],
-            new Dictionary<Guid, int> { [box.Id] = 4 });
-
-        Assert.Equal(4, markers.Count);
-        var spacing = Scene3DItemMarkerPlanner.marker_size_centimeters
-            * Scene3DItemMarkerPlanner.marker_spacing_factor;
-        var half = spacing / 2;
-        Assert.Equal(-half, markers[0].CenterX, precision: 6);
-        Assert.Equal(-half, markers[0].CenterZ, precision: 6);
-        Assert.Equal(half, markers[1].CenterX, precision: 6);
-        Assert.Equal(-half, markers[1].CenterZ, precision: 6);
-        Assert.Equal(-half, markers[2].CenterX, precision: 6);
-        Assert.Equal(half, markers[2].CenterZ, precision: 6);
-        Assert.Equal(half, markers[3].CenterX, precision: 6);
-        Assert.Equal(half, markers[3].CenterZ, precision: 6);
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithMoreThanTheMaximum_ClampsTheVisibleMarkers()
-    {
-        var box = CreateBox(center_x: 0, center_y: 50, center_z: 0);
-
-        var markers = Scene3DItemMarkerPlanner.Build(
-            [box],
-            new Dictionary<Guid, int> { [box.Id] = 25 });
-
-        Assert.Equal(Scene3DItemMarkerPlanner.maximum_markers_per_space, markers.Count);
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithRotation_RotatesTheGridWithTheBox()
-    {
-        var box = new Scene3DBox(
-            Guid.NewGuid(),
-            "Caja",
-            0,
-            50,
-            0,
-            100,
-            100,
-            100,
-            90,
-            "#4466AA");
-
-        var markers = Scene3DItemMarkerPlanner.Build(
-            [box],
-            new Dictionary<Guid, int> { [box.Id] = 2 });
-
-        var spacing = Scene3DItemMarkerPlanner.marker_size_centimeters
-            * Scene3DItemMarkerPlanner.marker_spacing_factor;
-        Assert.Equal(0, markers[0].CenterX, precision: 6);
-        Assert.Equal(spacing / 2, markers[0].CenterZ, precision: 6);
-        Assert.Equal(0, markers[1].CenterX, precision: 6);
-        Assert.Equal(-spacing / 2, markers[1].CenterZ, precision: 6);
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithASmallBox_ClampsTheSpacingToTheBoxSize()
-    {
-        var box = new Scene3DBox(
-            Guid.NewGuid(),
-            "Caja",
-            0,
-            50,
-            0,
-            10,
-            100,
-            10,
-            0,
-            "#4466AA");
-
-        var markers = Scene3DItemMarkerPlanner.Build(
-            [box],
-            new Dictionary<Guid, int> { [box.Id] = 4 });
-
-        Assert.Equal(4, markers.Count);
-        Assert.All(markers, marker => Assert.InRange(marker.CenterX, -2.5, 2.5));
-        Assert.All(markers, marker => Assert.InRange(marker.CenterZ, -2.5, 2.5));
-    }
-
-    [Fact]
-    public void MarkerPlanner_WithUnknownOrEmptySpaces_IgnoresThem()
-    {
-        var known = CreateBox(center_x: 0, center_y: 50, center_z: 0);
-        var empty = CreateBox(center_x: 200, center_y: 50, center_z: 0);
-
-        var markers = Scene3DItemMarkerPlanner.Build(
-            [known, empty],
-            new Dictionary<Guid, int>
-            {
-                [known.Id] = 1,
-                [empty.Id] = 0,
-                [Guid.NewGuid()] = 5
-            });
-
-        var marker = Assert.Single(markers);
-        Assert.Equal(known.Id, marker.SpaceId);
-    }
-
-    [Fact]
-    public void VisualBuilder_CreateMarkerVisual_BuildsAGoldenCube()
-    {
-        var marker = new Scene3DItemMarker(Guid.NewGuid(), 10, 20, 30, 4);
-
-        var visual = Scene3DVisualBuilder.CreateMarkerVisual(marker);
-
-        var model = Assert.IsType<GeometryModel3D>(visual.Content);
-        var mesh = Assert.IsType<MeshGeometry3D>(model.Geometry);
-        Assert.Equal(24, mesh.Positions.Count);
-        Assert.Equal(36, mesh.TriangleIndices.Count);
-        var material = Assert.IsType<MaterialGroup>(model.Material);
-        Assert.Equal(2, material.Children.Count);
-        var emissive = Assert.IsType<EmissiveMaterial>(material.Children[1]);
-        var brush = Assert.IsType<System.Windows.Media.SolidColorBrush>(emissive.Brush);
-        Assert.Equal(System.Windows.Media.Color.FromArgb(0x66, 0xFF, 0xE0, 0x80), brush.Color);
-    }
-
-    [Fact]
-    public void ViewModel_WithoutCounts_HasNoMarkers()
+    public void ViewModel_WithoutCounts_ReportsZeroItems()
     {
         var root = CreateLayoutItem();
         var child = CreateLayoutItem(parent_id: root.Id);
 
         var view_model = new Scene3DViewModel([root, child], root.Id);
 
-        Assert.Empty(view_model.Markers);
-        Assert.False(view_model.HasItemMarkers);
         Assert.Equal(0, view_model.ItemCountFor(child.Id));
     }
 
     [Fact]
-    public void ViewModel_WithCounts_BuildsMarkersAndMapsTheViewedSpaceToTheFloor()
+    public void ViewModel_WithCounts_MapsTheViewedSpaceToTheFloor()
     {
         var root = CreateLayoutItem(name: "Casa");
         var child = CreateLayoutItem(parent_id: root.Id, name: "Sala");
@@ -1139,12 +985,8 @@ public sealed class Scene3DTests
                 [Guid.NewGuid()] = 4
             });
 
-        Assert.True(view_model.HasItemMarkers);
         Assert.Equal(2, view_model.ItemCountFor(Guid.Empty));
         Assert.Equal(3, view_model.ItemCountFor(child.Id));
-        Assert.Equal(5, view_model.Markers.Count);
-        Assert.Equal(2, view_model.Markers.Count(marker => marker.SpaceId == Guid.Empty));
-        Assert.Equal(3, view_model.Markers.Count(marker => marker.SpaceId == child.Id));
     }
 
     [Fact]
@@ -1162,8 +1004,6 @@ public sealed class Scene3DTests
                 [child.Id] = 0
             });
 
-        Assert.Empty(view_model.Markers);
-        Assert.False(view_model.HasItemMarkers);
         Assert.Equal(0, view_model.ItemCountFor(Guid.Empty));
     }
 
@@ -1180,69 +1020,6 @@ public sealed class Scene3DTests
         view_model.Select(child.Id);
 
         Assert.Equal("Sala · 300 × 250 × 120 cm · 4 artículo(s)", view_model.SelectionText);
-    }
-
-    [Fact]
-    public void ViewModel_ShowItemMarkers_RaisesTheChange()
-    {
-        var root = CreateLayoutItem();
-        var view_model = new Scene3DViewModel([root], root.Id);
-        var changed = new List<string?>();
-        view_model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        view_model.ShowItemMarkers = false;
-
-        Assert.False(view_model.ShowItemMarkers);
-        Assert.Contains(nameof(Scene3DViewModel.ShowItemMarkers), changed);
-
-        view_model.ShowItemMarkers = false;
-
-        Assert.Single(changed);
-    }
-
-    [Fact]
-    public void Scene3DView_LoadWithCounts_BuildsAndTogglesTheMarkers()
-    {
-        Exception? error = null;
-
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                var root = CreateLayoutItem(name: "Casa", width: 800, depth: 600);
-                var child = CreateLayoutItem(parent_id: root.Id, name: "Sala");
-                var view = new Scene3DView();
-                view.Load(
-                    [root, child],
-                    root.Id,
-                    item_counts: new Dictionary<Guid, int> { [child.Id] = 2 });
-
-                var viewport = Assert.IsType<HelixViewport3D>(view.FindName("Viewport"));
-                var view_model = Assert.IsType<Scene3DViewModel>(view.DataContext);
-                int CountVisuals() => viewport.Children
-                    .OfType<ModelVisual3D>()
-                    .Count(IsSceneBoxVisual);
-
-                Assert.Equal(4, CountVisuals());
-                Assert.Equal(2, view_model.Markers.Count);
-
-                view_model.ShowItemMarkers = false;
-                Assert.Equal(2, CountVisuals());
-
-                view_model.ShowItemMarkers = true;
-                Assert.Equal(4, CountVisuals());
-            }
-            catch (Exception exception)
-            {
-                error = exception;
-            }
-        });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        Assert.Null(error);
     }
 
     [Fact]
