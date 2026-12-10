@@ -49,6 +49,7 @@ public sealed class MainViewModel : ObservableObject
     private Guid? _scene_3d_highlight_space_id;
     private IReadOnlyDictionary<Guid, int> _scene_3d_item_counts = new Dictionary<Guid, int>();
     private Guid? _content_space_id;
+    private Guid? _content_parent_id;
     private string _content_space_name = string.Empty;
     private SpaceContentRowViewModel? _selected_content_row;
     private int _scene_3d_revision;
@@ -68,6 +69,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _is_busy;
     private string _status_message = "Listo.";
     private int _unread_notification_count;
+    private int _active_loan_count;
+    private int _overdue_loan_count;
     private string _assistant_status = "Asistente: inactivo.";
     private string _space_filter_text = string.Empty;
     private double _plan_zoom = 1.0;
@@ -167,6 +170,7 @@ public sealed class MainViewModel : ObservableObject
         SearchCommand = Register(new AsyncRelayCommand(() => SearchAsync(), on_error: HandleCommandError));
         ClearSearchCommand = Register(new RelayCommand(ClearSearch));
         GoUpCommand = Register(new AsyncRelayCommand(GoUpAsync, () => SelectedSpace?.ParentId is not null, HandleCommandError));
+        ContentGoUpCommand = Register(new AsyncRelayCommand(ContentGoUpAsync, () => CanContentGoUp, HandleCommandError));
         AddItemCommand = Register(new AsyncRelayCommand(
             () => AddItemAsync(),
             () => StorableSpaces.Count > 0,
@@ -231,11 +235,12 @@ public sealed class MainViewModel : ObservableObject
             FocusPlanSpaceAsync,
             on_error: HandleCommandError));
         ToggleThemeCommand = Register(new AsyncRelayCommand(ToggleThemeAsync, on_error: HandleCommandError));
-        OpenPreferencesCommand = Register(new AsyncRelayCommand(OpenPreferencesAsync, on_error: HandleCommandError));
-        OpenLoansCommand = Register(new AsyncRelayCommand(OpenLoansAsync, on_error: HandleCommandError));
+        OpenPreferencesCommand = Register(new AsyncRelayCommand(OpenPreferencesAsync, on_error: HandleCommandError, allow_concurrent_executions: true));
+        OpenLoansCommand = Register(new AsyncRelayCommand(OpenLoansAsync, on_error: HandleCommandError, allow_concurrent_executions: true));
         OpenNotificationsCommand = Register(new AsyncRelayCommand(
             OpenNotificationsAsync,
-            on_error: HandleCommandError));
+            on_error: HandleCommandError,
+            allow_concurrent_executions: true));
         OpenScene3DCommand = Register(new AsyncRelayCommand(ShowScene3DAsync, on_error: HandleCommandError));
         ShowPlan2DCommand = Register(new RelayCommand(ShowPlan2D));
         ChangePasswordCommand = Register(new RelayCommand(ChangePassword));
@@ -299,6 +304,9 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ClearSearchCommand { get; }
 
     public AsyncRelayCommand GoUpCommand { get; }
+
+    /// <summary>Flecha sobre la tabla: vuelve al espacio que contiene al que se está viendo.</summary>
+    public AsyncRelayCommand ContentGoUpCommand { get; }
 
     public AsyncRelayCommand AddItemCommand { get; }
 
@@ -595,6 +603,43 @@ public sealed class MainViewModel : ObservableObject
     public string NotificationBadgeText => UnreadNotificationCount > 99
         ? "99+"
         : UnreadNotificationCount.ToString(CultureInfo.CurrentCulture);
+
+    /// <summary>Préstamos sin devolver: se muestran en el botón «Préstamos».</summary>
+    public int ActiveLoanCount
+    {
+        get => _active_loan_count;
+        private set
+        {
+            if (SetProperty(ref _active_loan_count, value))
+            {
+                OnPropertyChanged(nameof(HasActiveLoans));
+                OnPropertyChanged(nameof(LoansToolTip));
+            }
+        }
+    }
+
+    public int OverdueLoanCount
+    {
+        get => _overdue_loan_count;
+        private set
+        {
+            if (SetProperty(ref _overdue_loan_count, value))
+            {
+                OnPropertyChanged(nameof(HasOverdueLoans));
+                OnPropertyChanged(nameof(LoansToolTip));
+            }
+        }
+    }
+
+    public bool HasActiveLoans => ActiveLoanCount > 0;
+
+    public bool HasOverdueLoans => OverdueLoanCount > 0;
+
+    public string LoansToolTip => ActiveLoanCount == 0
+        ? "Préstamos: no hay nada prestado"
+        : OverdueLoanCount > 0
+            ? $"Préstamos: {ActiveLoanCount} sin devolver, {OverdueLoanCount} vencido(s)"
+            : $"Préstamos: {ActiveLoanCount} sin devolver";
 
     public string SpaceFilterText
     {
@@ -1421,7 +1466,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenPreferencesAsync()
     {
-        if (!_dialog_service.ShowPreferences())
+        if (!await _dialog_service.ShowPreferencesPanelAsync())
         {
             return;
         }
@@ -1434,7 +1479,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenLoansAsync()
     {
-        if (!_dialog_service.ShowLoans())
+        if (!await _dialog_service.ShowLoansPanelAsync())
         {
             return;
         }
@@ -1445,7 +1490,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenNotificationsAsync()
     {
-        var changed = _dialog_service.ShowNotifications();
+        var changed = await _dialog_service.ShowNotificationsPanelAsync();
         await RefreshUnreadNotificationsAsync();
 
         if (changed)
@@ -1551,6 +1596,17 @@ public sealed class MainViewModel : ObservableObject
         {
             UnreadNotificationCount = result.Value!.Count;
         }
+
+        var loans = await _inventory_service.GetLoansAsync(cancellation_token: cancellation_token);
+        if (loans.IsSuccess)
+        {
+            var today = Today;
+            var active_loans = loans.Value!
+                .Where(loan => loan.ReturnedAtUtc is null && loan.Status != HomeInventory.Domain.Loans.LoanStatus.Returned)
+                .ToList();
+            ActiveLoanCount = active_loans.Count;
+            OverdueLoanCount = active_loans.Count(loan => loan.ExpectedReturnDate < today);
+        }
     }
 
     private async Task<bool> LoadPreferencesAsync(CancellationToken cancellation_token = default)
@@ -1593,11 +1649,20 @@ public sealed class MainViewModel : ObservableObject
         _preferences = result.Value;
     }
 
-    private void ChangePassword()
+    // El panel de cuenta queda abierto sin bloquear el comando: el segundo clic
+    // en el botón lo cierra. Con un servicio sin paneles termina en el acto.
+    private async void ChangePassword()
     {
-        if (_dialog_service.ShowChangePassword())
+        try
         {
-            StatusMessage = "Contraseña actualizada.";
+            if (await _dialog_service.ShowAccountPanelAsync())
+            {
+                StatusMessage = "Contraseña actualizada.";
+            }
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
         }
     }
 
@@ -2122,6 +2187,41 @@ public sealed class MainViewModel : ObservableObject
             + "Ctrl + clic para seleccionar varios.";
     }
 
+    /// <summary>
+    /// Espacio que debe seleccionar un clic sobre <paramref name="clicked_space"/>.
+    /// Un sub mueble fuera del foco no se elige de entrada: el primer clic
+    /// selecciona el mueble que lo contiene (el que se puede editar) y, con él
+    /// seleccionado, cada clic baja un nivel hasta el sub mueble, igual que en 3D.
+    /// </summary>
+    public PlanSpaceViewModel ResolvePlanClickTarget(PlanSpaceViewModel clicked_space)
+    {
+        ArgumentNullException.ThrowIfNull(clicked_space);
+        if (clicked_space.IsInteractive)
+        {
+            return clicked_space;
+        }
+
+        // Cadena desde el clicado hacia arriba hasta el primer espacio editable.
+        var chain = new List<PlanSpaceViewModel> { clicked_space };
+        var visited = new HashSet<Guid> { clicked_space.Id };
+        var cursor = clicked_space;
+        while (!cursor.IsInteractive
+            && cursor.ParentId is Guid parent_id
+            && visited.Add(parent_id)
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent)
+        {
+            chain.Insert(0, parent);
+            cursor = parent;
+        }
+
+        var selected_index = SelectedPlanSpace is { } selected
+            ? chain.FindIndex(candidate => candidate.Id == selected.Id)
+            : -1;
+        return selected_index >= 0
+            ? chain[Math.Min(selected_index + 1, chain.Count - 1)]
+            : chain[0];
+    }
+
     public void ActivateSelectedPlanSpace(PlanSpaceViewModel plan_space)
     {
         ArgumentNullException.ThrowIfNull(plan_space);
@@ -2247,6 +2347,7 @@ public sealed class MainViewModel : ObservableObject
             .ToList();
 
         _content_space_id = target_space.Id;
+        _content_parent_id = target_space.Id == SelectedSpace?.Id ? SelectedSpace.ParentId : target_space.ParentId;
         _content_space_name = target_space.Name;
         SelectedContentRow = null;
         ContentRows.Clear();
@@ -2256,6 +2357,8 @@ public sealed class MainViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentGoUpToolTip));
+        ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
         OnPropertyChanged(nameof(HasContentRows));
     }
@@ -2334,11 +2437,14 @@ public sealed class MainViewModel : ObservableObject
     private void ClearContentRows()
     {
         _content_space_id = null;
+        _content_parent_id = null;
         _content_space_name = string.Empty;
         SelectedContentRow = null;
         SetSelectedDetailSpace(null, 0, []);
         ContentRows.Clear();
         OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentGoUpToolTip));
+        ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
         OnPropertyChanged(nameof(HasContentRows));
     }
@@ -5041,6 +5147,37 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PlanGridLabel));
         OnPropertyChanged(nameof(PlanScaleBarLabel));
         OnPropertyChanged(nameof(PlanScaleBarWidth));
+    }
+
+    /// <summary>Hay un nivel arriba del espacio cuyo contenido muestra la tabla.</summary>
+    public bool CanContentGoUp => _content_space_id is not null && _content_parent_id is not null;
+
+    public string ContentGoUpToolTip =>
+        _content_parent_id is Guid parent_id && _space_index.TryGetValue(parent_id, out var parent)
+            ? $"Subir a «{parent.Name}»"
+            : "Ya estás en el nivel más alto";
+
+    /// <summary>
+    /// Sube un nivel desde el contenido que muestra la tabla. Dentro del plano
+    /// actual selecciona el contenedor (en 2D y 3D) sin mover la vista; si ya
+    /// se está viendo el espacio completo, abre el espacio que lo contiene.
+    /// </summary>
+    private async Task ContentGoUpAsync()
+    {
+        if (_content_space_id is not Guid content_id || _content_parent_id is not Guid parent_id)
+        {
+            return;
+        }
+
+        if (content_id == SelectedSpace?.Id)
+        {
+            await SelectSpaceByIdInternalAsync(parent_id, preserve_item: false);
+            return;
+        }
+
+        // El contenedor es el espacio que se está viendo: se quita la selección
+        // y la tabla vuelve a mostrar su contenido completo.
+        await SelectSharedSpaceAsync(parent_id == SelectedSpace?.Id ? null : parent_id);
     }
 
     private async Task GoUpAsync()

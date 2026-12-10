@@ -157,6 +157,101 @@ public sealed class DialogService : IDialogService
         return window.HasChanges;
     }
 
+    public async Task<bool> ShowLoansPanelAsync()
+    {
+        if (PanelHost is not { } host)
+        {
+            return ShowLoans();
+        }
+
+        if (TryToggleClosed(host, PanelKeys.loans))
+        {
+            return false;
+        }
+
+        var panel = new LoansPanel(_inventory_service);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.loans, "Préstamos", FindGeometry("IconLoanGeometry"), panel, 560, FullHeight: true));
+        return panel.HasChanges;
+    }
+
+    public async Task<bool> ShowNotificationsPanelAsync()
+    {
+        if (PanelHost is not { } host)
+        {
+            return ShowNotifications();
+        }
+
+        if (TryToggleClosed(host, PanelKeys.notifications))
+        {
+            return false;
+        }
+
+        var panel = new NotificationsPanel(_inventory_service);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.notifications, "Notificaciones", FindGeometry("IconBellGeometry"), panel, 440, FullHeight: true));
+        return panel.HasChanges;
+    }
+
+    public async Task<bool> ShowPreferencesPanelAsync()
+    {
+        if (PanelHost is not { } host)
+        {
+            return ShowPreferences();
+        }
+
+        if (TryToggleClosed(host, PanelKeys.preferences))
+        {
+            return false;
+        }
+
+        var panel = new PreferencesPanel(
+            _inventory_service,
+            _theme_service,
+            _assistant_settings,
+            _assistant_host,
+            _session.UserId);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.preferences, "Configuración", FindGeometry("IconSettingsGeometry"), panel, 480, FullHeight: true));
+        return panel.Saved;
+    }
+
+    public async Task<bool> ShowAccountPanelAsync()
+    {
+        if (PanelHost is not { } host)
+        {
+            return ShowChangePassword();
+        }
+
+        if (TryToggleClosed(host, PanelKeys.account))
+        {
+            return false;
+        }
+
+        var panel = new AccountPanel(_session);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.account, "Cuenta", FindGeometry("IconAccountGeometry"), panel, 360));
+        return panel.PasswordChanged;
+    }
+
+    /// <summary>La ventana principal muestra los paneles; sin ella se usan ventanas.</summary>
+    private static IPanelHost? PanelHost => System.Windows.Application.Current?.MainWindow as IPanelHost;
+
+    // El segundo clic en el botón de un panel abierto lo cierra.
+    private static bool TryToggleClosed(IPanelHost host, string key)
+    {
+        if (host.OpenPanelKey != key)
+        {
+            return false;
+        }
+
+        host.ClosePanel();
+        return true;
+    }
+
+    private static System.Windows.Media.Geometry? FindGeometry(string key) =>
+        System.Windows.Application.Current?.TryFindResource(key) as System.Windows.Media.Geometry;
+
     public bool ShowNotifications()
     {
         var window = new NotificationsWindow(_inventory_service);

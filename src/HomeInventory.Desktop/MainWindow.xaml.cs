@@ -498,6 +498,11 @@ public partial class MainWindow : Window
         }
 
         var additive = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+        if (!additive)
+        {
+            plan_space = _view_model.ResolvePlanClickTarget(plan_space);
+        }
+
         var keep_group = plan_space.IsSelected
             && _view_model.PlanSpaces.Count(candidate => candidate.IsSelected) > 1;
         if (keep_group && !additive)
@@ -516,6 +521,9 @@ public partial class MainWindow : Window
             _plan_drag_space = null;
             _view_model.ClearPlanReparentTarget();
             e.Handled = true;
+            // Sin arrastre no hay MouseUp que cargue el contenido: se carga aquí
+            // para que el detalle aparezca con el primer clic.
+            await _view_model.RefreshPlanSelectionContentsAsync();
             return;
         }
 
@@ -1648,6 +1656,21 @@ public partial class MainWindow : Window
 
     private async void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (TryClosePanelWithEscape(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Con un panel abierto, los atajos del plano no deben actuar sobre lo
+        // que se escribe en él.
+        if (PanelOverlay.Visibility == Visibility.Visible
+            && e.OriginalSource is DependencyObject source
+            && PanelDrawer.IsAncestorOf(source))
+        {
+            return;
+        }
+
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             SearchBox.Focus();

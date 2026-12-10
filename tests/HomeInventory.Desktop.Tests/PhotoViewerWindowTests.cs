@@ -18,7 +18,10 @@ public sealed class PhotoViewerWindowTests
         {
             try
             {
-                var application = new System.Windows.Application();
+                // WPF admite una sola Application por proceso y, una vez cerrada,
+                // Window.Show() deja de crear ventanas en las demás pruebas: se
+                // reutiliza si ya existe y no se cierra al terminar.
+                var application = System.Windows.Application.Current ?? new System.Windows.Application();
                 application.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
                     Source = new Uri("pack://application:,,,/HomeInventory.Desktop;component/Themes/Dark.xaml")
@@ -34,8 +37,6 @@ public sealed class PhotoViewerWindowTests
 
                 Assert.NotNull(photo);
                 Assert.Same(image, photo!.Source);
-
-                application.Shutdown();
             }
             catch (Exception exception)
             {
