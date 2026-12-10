@@ -1,16 +1,24 @@
 ﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Notifications;
+using HomeInventory.Application.Stock;
 using HomeInventory.Domain.Stock;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeInventory.Application.Items;
 
+/// <summary>
+/// Con <c>DeleteActiveLots</c> se vacían y eliminan primero los lotes con
+/// stock; sin él, un artículo con stock no se elimina.
+/// </summary>
 public sealed record DeleteItemCommand(
     Guid ItemId,
-    long? ExpectedVersion = null);
+    long? ExpectedVersion = null,
+    bool DeleteActiveLots = false);
 
 public sealed class DeleteItemHandler
 {
+    private const string deleted_item_reason = "Artículo eliminado";
+
     private readonly IAppDbContext _db_context;
     private readonly ICurrentUser _current_user;
     private readonly IClock _clock;
@@ -40,12 +48,29 @@ public sealed class DeleteItemHandler
             return Result.Failure(ConcurrencyErrors.VersionMismatch);
         }
 
-        var has_lots = await _db_context.StockLots
-            .AnyAsync(l => l.ItemId == command.ItemId && l.Status == StockLotStatus.Active && l.Quantity > 0, cancellation_token);
+        var active_lots = await _db_context.StockLots
+            .Where(l => l.ItemId == command.ItemId && l.Status == StockLotStatus.Active && l.Quantity > 0)
+            .ToListAsync(cancellation_token);
 
-        if (has_lots)
+        if (active_lots.Count > 0 && !command.DeleteActiveLots)
         {
             return Result.Failure(ItemErrors.HasContent);
+        }
+
+        foreach (var lot in active_lots)
+        {
+            var removal_result = await StockLotRemoval.RemoveAsync(
+                _db_context,
+                _current_user,
+                _clock,
+                lot,
+                deleted_item_reason,
+                cancellation_token);
+
+            if (removal_result.IsFailure)
+            {
+                return removal_result;
+            }
         }
 
         item.Delete(_clock.UtcNow);

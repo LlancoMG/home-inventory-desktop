@@ -157,6 +157,115 @@ public sealed class StockUseCasesTests : IDisposable
         Assert.Equal("Stock.LotNotFound", result.Error!.Code);
     }
 
+    // --- T-3.11: DeleteLot ---
+
+    [Fact]
+    public async Task DeleteLot_WithStock_RegistersOutMovementAndHidesLot()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 6);
+        var lot_id = await GetFirstLotId(item_id);
+
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteLotCommand(lot_id, "Se rompió"));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.False(await _db_context.StockLots.AnyAsync(l => l.Id == lot_id));
+
+        var deleted_lot = await _db_context.StockLots
+            .IgnoreQueryFilters()
+            .SingleAsync(l => l.Id == lot_id);
+        Assert.Equal(0, deleted_lot.Quantity);
+        Assert.Equal(StockLotStatus.Depleted, deleted_lot.Status);
+        Assert.Equal(_clock.UtcNow, deleted_lot.DeletedAtUtc);
+
+        var movement = await _db_context.StockMovements
+            .SingleAsync(m => m.LotId == lot_id && m.Type == StockMovementType.Out);
+        Assert.Equal(6, movement.Quantity);
+        Assert.Equal("Se rompió", movement.Reason);
+        Assert.Equal(space_id, movement.FromSpaceId);
+    }
+
+    [Fact]
+    public async Task DeleteLot_WithoutReason_UsesDefaultReason()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 2);
+        var lot_id = await GetFirstLotId(item_id);
+
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteLotCommand(lot_id));
+
+        Assert.True(result.IsSuccess);
+        var movement = await _db_context.StockMovements
+            .SingleAsync(m => m.LotId == lot_id && m.Type == StockMovementType.Out);
+        Assert.Equal("Lote eliminado", movement.Reason);
+    }
+
+    [Fact]
+    public async Task DeleteLot_EmptyLot_DeletesWithoutMovement()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 0);
+        var lot_id = await GetFirstLotId(item_id);
+
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteLotCommand(lot_id));
+
+        Assert.True(result.IsSuccess);
+        Assert.False(await _db_context.StockLots.AnyAsync(l => l.Id == lot_id));
+        Assert.False(await _db_context.StockMovements.AnyAsync(m => m.LotId == lot_id && m.Type == StockMovementType.Out));
+    }
+
+    [Fact]
+    public async Task DeleteLot_KeepsOtherLotsOfTheItem()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 4, new DateOnly(2027, 1, 1));
+        var first_lot_id = await GetFirstLotId(item_id);
+        var add_result = await new AddStockHandler(_db_context, _current_user, _clock)
+            .HandleAsync(new AddStockCommand(item_id, space_id, 3, new DateOnly(2027, 6, 1)));
+
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteLotCommand(first_lot_id));
+
+        Assert.True(result.IsSuccess);
+        var remaining_lots = await _db_context.StockLots.Where(l => l.ItemId == item_id).ToListAsync();
+        var remaining_lot = Assert.Single(remaining_lots);
+        Assert.Equal(add_result.Value, remaining_lot.Id);
+        Assert.Equal(3, remaining_lot.Quantity);
+    }
+
+    [Fact]
+    public async Task DeleteLot_LotNotFound_Fails()
+    {
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteLotCommand(Guid.NewGuid()));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Stock.LotNotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task DeleteLot_AlreadyDeleted_FailsNotFound()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 1);
+        var lot_id = await GetFirstLotId(item_id);
+        var handler = new DeleteLotHandler(_db_context, _current_user, _clock);
+        await handler.HandleAsync(new DeleteLotCommand(lot_id));
+
+        var result = await handler.HandleAsync(new DeleteLotCommand(lot_id));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Stock.LotNotFound", result.Error!.Code);
+    }
+
     // --- CU-32: AdjustStock ---
 
     [Fact]

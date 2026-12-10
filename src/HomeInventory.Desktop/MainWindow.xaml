@@ -73,6 +73,8 @@
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                       <TextBlock Text="{Binding ItemName}" FontSize="12" FontWeight="SemiBold" />
@@ -83,8 +85,26 @@
                     <TextBlock Grid.Column="1"
                                Text="{Binding QuantityLabel}"
                                FontWeight="SemiBold"
-                               Margin="12,0,0,0"
+                               Margin="12,0,4,0"
                                VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Content="−1"
+                            Style="{StaticResource RowIconButton}"
+                            Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.RemoveOneFromLotCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip="Quitar una unidad de este lote"
+                            AutomationProperties.Name="Quitar una unidad del lote" />
+                    <Button Grid.Column="3"
+                            Style="{StaticResource RowDangerIconButton}"
+                            Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.DeleteLotCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip="Eliminar el lote completo"
+                            AutomationProperties.Name="Eliminar lote">
+                      <Path Data="{StaticResource IconTrashGeometry}"
+                            Style="{StaticResource IconGlyph}"
+                            Width="14"
+                            Height="14" />
+                    </Button>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -1628,6 +1648,8 @@
                             <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" />
                               <ColumnDefinition Width="Auto" />
+                              <ColumnDefinition Width="Auto" />
+                              <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                               <TextBlock Text="{Binding SpaceName}" FontSize="12" FontWeight="SemiBold" />
@@ -1638,8 +1660,26 @@
                             <TextBlock Grid.Column="1"
                                        Text="{Binding QuantityLabel}"
                                        FontWeight="SemiBold"
-                                       Margin="12,0,0,0"
+                                       Margin="12,0,4,0"
                                        VerticalAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Content="−1"
+                                    Style="{StaticResource RowIconButton}"
+                                    Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.RemoveOneFromLotCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip="Quitar una unidad de este lote"
+                                    AutomationProperties.Name="Quitar una unidad del lote" />
+                            <Button Grid.Column="3"
+                                    Style="{StaticResource RowDangerIconButton}"
+                                    Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.DeleteLotCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip="Eliminar el lote completo"
+                                    AutomationProperties.Name="Eliminar lote">
+                              <Path Data="{StaticResource IconTrashGeometry}"
+                                    Style="{StaticResource IconGlyph}"
+                                    Width="14"
+                                    Height="14" />
+                            </Button>
                           </Grid>
                         </DataTemplate>
                       </ListBox.ItemTemplate>

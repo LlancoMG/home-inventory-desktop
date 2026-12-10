@@ -65,6 +65,11 @@ public interface IInventoryService
 
     Task<Result> DeleteItemAsync(Guid item_id, CancellationToken cancellation_token = default);
 
+    /// <summary>Elimina el artículo vaciando antes sus lotes con stock.</summary>
+    Task<Result> DeleteItemWithLotsAsync(Guid item_id, CancellationToken cancellation_token = default);
+
+    Task<Result> DeleteLotAsync(DeleteLotCommand command, CancellationToken cancellation_token = default);
+
     Task<Result<Guid>> AddStockAsync(AddStockCommand command, CancellationToken cancellation_token = default);
 
     Task<Result> RemoveStockAsync(RemoveStockCommand command, CancellationToken cancellation_token = default);

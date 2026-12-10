@@ -1040,6 +1040,182 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task DeleteItemCommand_WithStock_DeletesLotsAfterConfirmation()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Arroz", quantity: 4);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        context.Dialogs.Confirmations.Enqueue(true);
+        await view_model.DeleteItemCommand.ExecuteAsync();
+
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Null(view_model.SelectedItem);
+        Assert.Empty(view_model.SpaceLots);
+        Assert.Contains("eliminado", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task DeleteItemCommand_WithStockCancelled_KeepsItem()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Arroz", quantity: 4);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        context.Dialogs.Confirmations.Enqueue(false);
+        await view_model.DeleteItemCommand.ExecuteAsync();
+
+        Assert.NotNull(view_model.SelectedItem);
+        Assert.Equal(4m, view_model.SelectedItem!.TotalQuantity);
+        Assert.Single(view_model.SpaceLots);
+    }
+
+    [Fact]
+    public async Task RemoveOneFromLotCommand_ItemLot_RemovesOneUnit()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 3);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        var lot = view_model.SelectedItem!.Lots.Single();
+        Assert.True(view_model.RemoveOneFromLotCommand.CanExecute(lot));
+        await view_model.RemoveOneFromLotCommand.ExecuteAsync(lot);
+
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Equal(2m, view_model.SelectedItem!.TotalQuantity);
+        Assert.Contains("Se quitó 1", view_model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task RemoveOneFromLotCommand_LastUnit_HidesLot()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 1);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        await view_model.RemoveOneFromLotCommand.ExecuteAsync(view_model.SelectedItem!.Lots.Single());
+
+        Assert.Empty(view_model.SelectedItem!.Lots);
+        Assert.Equal("Sin stock", view_model.SelectedItem.StatusLabel);
+    }
+
+    [Fact]
+    public async Task DeleteLotCommand_ItemLotConfirmed_DeletesLot()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 5);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        context.Dialogs.Confirmations.Enqueue(true);
+        await view_model.DeleteLotCommand.ExecuteAsync(view_model.SelectedItem!.Lots.Single());
+
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Empty(view_model.SelectedItem!.Lots);
+        Assert.Equal(0m, view_model.SelectedItem.TotalQuantity);
+        Assert.Empty(view_model.SpaceLots);
+        Assert.Contains("Se eliminó", view_model.StatusMessage);
+
+        // El artículo queda sin stock y ya se puede eliminar sin vaciar lotes.
+        context.Dialogs.Confirmations.Enqueue(true);
+        await view_model.DeleteItemCommand.ExecuteAsync();
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Null(view_model.SelectedItem);
+    }
+
+    [Fact]
+    public async Task DeleteLotCommand_Cancelled_KeepsLot()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 5);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        await view_model.OpenSpaceLotItemCommand.ExecuteAsync();
+
+        context.Dialogs.Confirmations.Enqueue(false);
+        await view_model.DeleteLotCommand.ExecuteAsync(view_model.SelectedItem!.Lots.Single());
+
+        Assert.Equal(5m, view_model.SelectedItem!.TotalQuantity);
+        Assert.Single(view_model.SpaceLots);
+    }
+
+    [Fact]
+    public async Task DeleteLotCommand_FromSpaceDetail_RefreshesSpaceLots()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 2);
+        await context.CreateItemAsync(room_id, "Pan", quantity: 1);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+        Assert.Null(view_model.SelectedItem);
+        Assert.Equal(2, view_model.DetailSpaceLots.Count);
+
+        var bread_lot = view_model.DetailSpaceLots.Single(lot => lot.ItemName == "Pan");
+        context.Dialogs.Confirmations.Enqueue(true);
+        await view_model.DeleteLotCommand.ExecuteAsync(bread_lot);
+
+        Assert.Empty(context.Dialogs.Errors);
+        var remaining_lot = Assert.Single(view_model.DetailSpaceLots);
+        Assert.Equal("Leche", remaining_lot.ItemName);
+        Assert.Single(view_model.SpaceLots);
+    }
+
+    [Fact]
+    public async Task RemoveOneFromLotCommand_FromSpaceDetail_UpdatesQuantity()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync();
+        var room_id = await context.CreateRoomAsync(home_id);
+        await context.CreateItemAsync(room_id, "Leche", quantity: 2);
+
+        var view_model = context.ViewModel;
+        await view_model.InitializeAsync();
+        await view_model.SelectSpaceByIdAsync(room_id);
+
+        await view_model.RemoveOneFromLotCommand.ExecuteAsync(view_model.DetailSpaceLots.Single());
+
+        Assert.Empty(context.Dialogs.Errors);
+        Assert.Equal(1m, view_model.DetailSpaceLots.Single().Quantity);
+    }
+
+    [Fact]
     public async Task DeleteSpaceCommand_CascadesWhenSpaceHasContent()
     {
         await using var context = await DesktopTestContext.CreateAsync();

@@ -300,6 +300,26 @@ public sealed class ItemUseCasesTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteItem_WithActiveLotsAndDeleteActiveLots_DeletesLotsAndItem()
+    {
+        var space_id = await CreateSpace(SpaceType.Home, "Casa");
+        var category_id = await CreateCategory("Comida");
+        var item_id = await CreateItem(category_id, "Arroz", space_id, 5);
+
+        var handler = new DeleteItemHandler(_db_context, _current_user, _clock);
+        var result = await handler.HandleAsync(new DeleteItemCommand(item_id, DeleteActiveLots: true));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.False(await _db_context.Items.AnyAsync(i => i.Id == item_id));
+        Assert.False(await _db_context.StockLots.AnyAsync(l => l.ItemId == item_id));
+
+        var movement = await _db_context.StockMovements
+            .SingleAsync(m => m.ItemId == item_id && m.Type == HomeInventory.Domain.Stock.StockMovementType.Out);
+        Assert.Equal(5, movement.Quantity);
+        Assert.Equal("Artículo eliminado", movement.Reason);
+    }
+
+    [Fact]
     public async Task DeleteItem_NotFound_FailsNotFound()
     {
         var handler = new DeleteItemHandler(_db_context, _current_user, _clock);

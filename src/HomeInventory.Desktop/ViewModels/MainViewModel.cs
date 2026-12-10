@@ -178,6 +178,13 @@ public sealed class MainViewModel : ObservableObject
         AddStockCommand = Register(new AsyncRelayCommand(AddStockAsync, () => HasSelectedItem, HandleCommandError));
         RemoveStockCommand = Register(new AsyncRelayCommand(RemoveStockAsync, () => SelectedItemLot is not null, HandleCommandError));
         AdjustStockCommand = Register(new AsyncRelayCommand(AdjustStockAsync, () => SelectedItemLot is not null, HandleCommandError));
+        RemoveOneFromLotCommand = Register(new AsyncRelayCommand<ILotRowViewModel>(
+            RemoveOneFromLotAsync,
+            lot => lot.Quantity > 0,
+            HandleCommandError));
+        DeleteLotCommand = Register(new AsyncRelayCommand<ILotRowViewModel>(
+            DeleteLotAsync,
+            on_error: HandleCommandError));
         MoveItemCommand = Register(new AsyncRelayCommand(
             MoveItemAsync,
             () => HasSelectedItem && MoveTargetSpace is not null
@@ -305,6 +312,12 @@ public sealed class MainViewModel : ObservableObject
     public AsyncRelayCommand AddStockCommand { get; }
 
     public AsyncRelayCommand RemoveStockCommand { get; }
+
+    /// <summary>Quita una unidad del lote de la fila (botón «−1»).</summary>
+    public AsyncRelayCommand<ILotRowViewModel> RemoveOneFromLotCommand { get; }
+
+    /// <summary>Elimina el lote de la fila completo, previa confirmación.</summary>
+    public AsyncRelayCommand<ILotRowViewModel> DeleteLotCommand { get; }
 
     public AsyncRelayCommand AdjustStockCommand { get; }
 
@@ -5155,14 +5168,20 @@ public sealed class MainViewModel : ObservableObject
 
         var item_id = SelectedItem.Detail.Item.Id;
         var item_name = SelectedItem.Name;
-        if (!_dialog_service.Confirm(
-                "Eliminar artículo",
-                $"¿Eliminar «{item_name}»? Esta acción no se puede deshacer.\n\nSi tiene stock activo, primero debes retirarlo."))
+        var active_lot_count = SelectedItem.Lots.Count(lot => lot.Quantity > 0);
+        var confirmation = active_lot_count == 0
+            ? $"¿Eliminar «{item_name}»? Esta acción no se puede deshacer."
+            : $"¿Eliminar «{item_name}»? Esta acción no se puede deshacer.\n\n" +
+              $"También se eliminarán sus {active_lot_count} lote(s) con " +
+              $"{SelectedItem.TotalLabel} en total; la salida queda en el historial.";
+        if (!_dialog_service.Confirm("Eliminar artículo", confirmation))
         {
             return;
         }
 
-        var result = await _inventory_service.DeleteItemAsync(item_id);
+        var result = active_lot_count == 0
+            ? await _inventory_service.DeleteItemAsync(item_id)
+            : await _inventory_service.DeleteItemWithLotsAsync(item_id);
         if (result.IsFailure)
         {
             _dialog_service.ShowError(result.Error!.Message);
@@ -5290,6 +5309,79 @@ public sealed class MainViewModel : ObservableObject
 
         await ReloadItemAndSpaceAsync();
         StatusMessage = $"Salida de {DisplayText.ForQuantity(quantity)} registrada.";
+    }
+
+    private async Task RemoveOneFromLotAsync(ILotRowViewModel lot)
+    {
+        var removed_quantity = Math.Min(1m, lot.Quantity);
+        var result = await _inventory_service.RemoveStockAsync(new RemoveStockCommand(
+            lot.LotId,
+            removed_quantity,
+            "Salida desde escritorio"));
+
+        if (result.IsFailure)
+        {
+            _dialog_service.ShowError(result.Error!.Message);
+            StatusMessage = result.Error.Message;
+            return;
+        }
+
+        await RefreshAfterLotChangeAsync();
+        StatusMessage = $"Se quitó {DisplayText.ForQuantity(removed_quantity)} de {lot.Description}.";
+    }
+
+    private async Task DeleteLotAsync(ILotRowViewModel lot)
+    {
+        if (!_dialog_service.Confirm(
+                "Eliminar lote",
+                $"¿Eliminar {lot.Description} con {DisplayText.ForQuantity(lot.Quantity)} unidad(es)?\n\n" +
+                "El lote desaparece y la salida queda registrada en el historial."))
+        {
+            return;
+        }
+
+        var result = await _inventory_service.DeleteLotAsync(new DeleteLotCommand(
+            lot.LotId,
+            "Lote eliminado desde escritorio"));
+
+        if (result.IsFailure)
+        {
+            _dialog_service.ShowError(result.Error!.Message);
+            StatusMessage = result.Error.Message;
+            return;
+        }
+
+        await RefreshAfterLotChangeAsync();
+        StatusMessage = $"Se eliminó {lot.Description}.";
+    }
+
+    /// <summary>
+    /// Recarga lo que muestra el lote modificado: el artículo abierto o, si se
+    /// actuó desde la lista de un espacio, ese espacio y el que se está viendo.
+    /// </summary>
+    private async Task RefreshAfterLotChangeAsync()
+    {
+        if (SelectedItem is not null)
+        {
+            await ReloadItemAndSpaceAsync();
+            return;
+        }
+
+        var detail_space_id = SelectedDetailSpace?.Id;
+        if (SelectedSpace is not null)
+        {
+            await SelectSpaceByIdInternalAsync(SelectedSpace.Id, preserve_item: false);
+        }
+
+        if (detail_space_id is Guid space_id && space_id != SelectedSpace?.Id)
+        {
+            var result = await _inventory_service.GetSpaceContentsAsync(space_id);
+            if (result.IsSuccess)
+            {
+                var contents = result.Value!;
+                SetSelectedDetailSpace(contents.Space, contents.ChildSpaces.Count, contents.StockLots);
+            }
+        }
     }
 
     private async Task AdjustStockAsync()
