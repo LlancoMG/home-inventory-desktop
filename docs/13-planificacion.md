@@ -171,14 +171,12 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [x] **T-9.09** Rediseño, fase 3: zoom sin recorte, WASD/QE y paleta de herramientas en 2D · 8 h · M · Claude (2026-11-18)
 - [x] **T-9.10** Rediseño, fase 4: cámara 3D con botón izquierdo, WASD/QE y paredes posteriores sin ejes ni ViewCube · 6 h · M · Claude (2026-11-18)
 - [x] **T-9.11** Rediseño, fase 5: paredes y puertas persistentes, migraciones aditivas y dibujo 2D/3D · 14 h · L · Claude (2026-11-18)
-- [ ] **T-9.12** Rediseño, fase 6: pruebas integrales y estabilización del editor · 6 h · M · Claude
+- [x] **T-9.12** Rediseño, fase 6: pruebas integrales y estabilización del editor · 6 h · M · Claude (2026-12-10)
 
 ### F10 · Editor 3D (34 h)
 
 - [x] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude (2026-11-30)
 - [x] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude (2026-12-10)
-- [ ] **T-10.03** Imanes, límites dentro del padre y colisiones simples · 8 h · S · Claude
-- [ ] **T-10.04** Arrastrar artículos entre contenedores en 3D · 6 h · S · Claude
 - [ ] **T-10.05** Deshacer y rehacer unificado entre 2D y 3D · 2 h · S · Claude
 
 ### F11 · Seguridad y respaldo (42 h)
@@ -188,7 +186,6 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [x] **T-11.03** Roles: Administrador, Editor y Solo lectura · 8 h · C · Claude (2026-12-10)
 - [x] **T-11.04** Auditoría completa y visor · 8 h · C · Claude (2026-12-10)
 - [x] **T-11.05** Cabeceras de seguridad, revisión de dependencias vulnerables y Dependabot · 4 h · S · Claude (2026-12-10; cabeceras no aplican sin API HTTP, ADR-024)
-- ~~**T-11.06** Autenticación en dos pasos (TOTP), opcional · 6 h · C · Claude~~ *(retirada por decisión del usuario, 2026-12-10)*
 
 ### F12 · Calidad, rendimiento y publicación (30 h)
 
@@ -202,11 +199,8 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 
 **Resultado de M5:** versión 1.0 lista para el uso diario.
 
-### F13 · Móvil sin conexión (retirada)
 
-Retirada el 2026-12-09 con ADR-024: sin app móvil no hace falta sincronización sin conexión. Las tareas T-13.01 a T-13.07 no se implementarán.
-
-### F14 · Asistente con Telegram y Gemini, opcional (76 h)
+### F13 · Asistente con Telegram y Gemini, opcional (76 h)
 
 Objetivo: consultar «dónde está» y «cuánto queda», cargar artículos desde una foto, una frase o una nota de voz, y eliminar o mover artículos, sin abrir puertos y sin depender de la nube para los datos. El bot vive en el proceso WPF, usa long polling de Telegram y llama a los casos de uso existentes. Gemini interpreta texto, fotos y audio; toda escritura se confirma en el chat y se ejecuta recién entonces. Las fotos y los audios se procesan y se descartan (ADR-022 y ADR-023).
 
@@ -229,7 +223,6 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 
 ### F15 · Futuro (sin estimar)
 
-- [ ] **T-15.01** Exportar e importar datos (CSV y JSON) · C
 - [ ] **T-15.02** Reportes en PDF · C
 - [ ] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube · C
 - [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C
@@ -294,12 +287,13 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-12.06 (icono) | 0,5 h | Icono de la barra de tareas desde el primer arranque: al mostrarse el login y la ventana principal se reenvía el icono grande y pequeño (`AppWindowIcon`, WM_SETICON). 2 pruebas nuevas. |
 | 2026-12-10 | Corrección T-10.02 | 4 h | Asas 3D más chicas y metidas en el vértice; ayuda del visor 3D que se oculta al interactuar. Plano 2D: sub espacios translúcidos que se eligen con un segundo clic, margen de paneo de media ventana con zoom anclado al centro, herramienta Paredes con imanes (15°, longitud por zoom, cruces, alineación a esquinas, `Alt` libre) y relleno dorado del resultado de búsqueda. 24 pruebas nuevas en `PlanEditingTests` y la vista 3D; suite de 1.632 (957 Domain, 675 Desktop). |
 | 2026-12-10 | T-12.07 | 6 h | Préstamos, notificaciones, configuración y cuenta pasan a paneles desplegables desde la barra superior (`IPanelHost`; las ventanas quedan como respaldo). Préstamos rediseñado: filtros con contadores, formulario desplegable con contacto nuevo y atajos de fecha, tarjetas por urgencia con plazo en palabras, devolución desde la tarjeta y contador en el botón. Flecha para subir de nivel en la tabla de contenido (2D y 3D) y primer clic en un sub mueble anidado que elige su contenedor y muestra la información. 19 pruebas nuevas. |
+| 2026-12-10 | T-9.12 | 1,5 h | `EditorIntegrationTests`: 6 pruebas integrales del editor contra la base SQLCipher real (mover, redimensionar y girar en 2D con deshacer/rehacer, persistencia en una sesión nueva, reparentado con sus hijos, movimiento 3D relativo al padre, historial compartido 2D/3D y deshacer tras borrar el espacio). Corrige que la vista 3D se abriera con el diseño anterior a los cambios guardados en 2D (y que su historial partiera de posiciones viejas): `ShowScene3DAsync` vuelve a leer el diseño. Suite completa: 1.674 (964 Domain, 710 Desktop). |
 | 2026-12-10 | T-11.01 | 6 h | Revisión del cifrado de fotos: `PhotoCipher` reúne el formato AES-256-GCM, las fotos se escriben con temporal y reemplazo, y las rutas que vienen de la base solo se aceptan dentro de la carpeta de datos. `MasterKeyRotation` (aprobada por el usuario): clave nueva, copia previa de la base, fotos re-cifradas, `PRAGMA rekey` y clave guardada con DPAPI al final; cada paso es idempotente y se retoma tras un corte, y si falla vuelve a la clave anterior. Se aplica al iniciar, antes de abrir la base. Panel «Seguridad y respaldo» con exportación de la clave de recuperación y cambio de clave. 24 pruebas nuevas. |
 | 2026-12-10 | T-11.02 | 10 h | `BackupArchive`: .zip con la base copiada con la API de respaldo de SQLite (sigue cifrada con SQLCipher), las fotos cifradas, `household.id` y un manifiesto con SHA-256 y huella HMAC de la clave; escritura con `.partial`. `BackupService`: respaldo verificado (hashes, apertura con la clave e `integrity_check`), retención de 7, automático diario configurable por carpeta, restauración diferida al inicio con pedido protegido por DPAPI, copia previa de los datos actuales en `restore-safety` y clave de recuperación para respaldos de otra PC. `BackupScheduler` cada hora; tras cambiar la clave se fuerza un respaldo nuevo. Sección «Respaldos» en el panel. 26 pruebas nuevas, entre ellas la ida y vuelta completa con SQLCipher real. |
 | 2026-12-10 | T-11.03 | 8 h | `UserRole` en `UserAccount` y migración aditiva `AddUserRoles` aprobada por el usuario (cuentas existentes como Administrador, nuevas como Editor; la primera del hogar, Administrador). `RolePolicy` y control en `AppDbContext`: el rol se lee de la base en cada guardado y una cuenta de solo lectura solo puede guardar sus preferencias, avisos y datos de su cuenta (`ForbiddenOperationException`). `ChangeUserRoleHandler` (CU-76) y `UpdateHouseholdHandler` exigen Administrador sin dejar el hogar sin administradores. Escritorio: rol en la sesión, escudo solo para administradores, sección «Cuentas y roles» y píldora «Solo lectura». 17 pruebas nuevas. |
 | 2026-12-10 | T-11.04 | 8 h | `AuditEntry` y migración aditiva `AddAuditEntries` aprobada por el usuario. `AppDbContext` registra en el mismo guardado cada creación, modificación y eliminación (también la lógica) con autor y campos antes/después, sin contraseñas ni hashes y sin el ruido de versión, fechas, inicios de sesión y avisos. `ListAuditEntriesHandler` (CU-77) solo para administradores, con filtros por fecha, tipo, usuario y texto. Visor `AuditWindow` desde el panel «Seguridad y respaldo». 12 pruebas nuevas. |
 | 2026-12-10 | T-11.05 | 1 h | Por decisión del usuario, las cabeceras de seguridad HTTP se marcan como no aplicables (sin API HTTP desde ADR-024). La CI ahora falla si hay paquetes vulnerables, directos o transitivos (lee el JSON de `dotnet list package --vulnerable`), y `.github/dependabot.yml` revisa cada semana NuGet y Actions. Revisión local del 2026-12-10: ningún proyecto tiene paquetes vulnerables. |
-| 2026-12-10 | T-11.06 | 0 h | Retirada por decisión del usuario: no se agrega la autenticación en dos pasos (TOTP). Con F11 completa, la fase cierra con T-11.01 a T-11.05. |
+| 2026-12-10 | T-11.06 | 0 h | Retirada por decisión del usuario: no se agrega la autenticación en dos pasos (TOTP) y la tarea se quitó del plan. F11 cierra con T-11.01 a T-11.05. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 
