@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Catalog;
@@ -74,7 +74,8 @@ public static class AssistantCandidateValidator
                 is_estimated,
                 attributes)
             {
-                CategoryId = category.CategoryId
+                CategoryId = category.CategoryId,
+                PhotoBox = detected.Box
             });
         }
 

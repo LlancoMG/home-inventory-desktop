@@ -302,6 +302,17 @@ public sealed class AssistantOrchestratorTests
         public Result<AssistantPhotoContent> Sanitize(AssistantPhotoContent raw_photo) =>
             Result<AssistantPhotoContent>.Success(
                 new AssistantPhotoContent([4, 5, 6], "image/jpeg"));
+        public List<AssistantBoundingBox> CropRequests { get; } = [];
+
+        public Result<AssistantPhotoContent> Crop(
+            AssistantPhotoContent sanitized_photo,
+            AssistantBoundingBox box)
+        {
+            CropRequests.Add(box);
+            return Result<AssistantPhotoContent>.Success(
+                new AssistantPhotoContent([7, 7, 7], "image/jpeg"));
+        }
+
     }
 
     private sealed class StubAssistantModel : IAssistantModel
@@ -392,6 +403,17 @@ public sealed class AssistantOrchestratorTests
         public List<AssistantExpiringLot> ExpiringLots { get; } = [];
 
         public int? RequestedExpiryDays { get; private set; }
+
+        public List<(Guid ItemId, byte[] Bytes)> AttachedPhotos { get; } = [];
+
+        public Task<Result> AttachItemPhotoAsync(
+            Guid item_id,
+            AssistantPhotoContent photo,
+            CancellationToken cancellation_token = default)
+        {
+            AttachedPhotos.Add((item_id, photo.JpegBytes.ToArray()));
+            return Task.FromResult(Result.Success());
+        }
 
         public Task<Result<AssistantExpiryReport>> ListExpiringAsync(
             int? days,

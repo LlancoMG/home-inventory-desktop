@@ -48,9 +48,10 @@ public sealed class AssistantPhotoLoadHandlerTests
         var start_result = await handler.StartFromPhotoAsync(100, CreatePhoto());
 
         Assert.True(start_result.IsSuccess);
-        // Las copias temporales en memoria deben quedar limpias al finalizar el análisis.
+        // La foto original se limpia al terminar el análisis; la saneada queda en
+        // memoria hasta confirmar para poder recortar cada artículo.
         Assert.All(raw_bytes, b => Assert.Equal(0, b));
-        Assert.All(sanitized_bytes, b => Assert.Equal(0, b));
+        Assert.Equal(new byte[] { 50, 60, 70 }, sanitized_bytes);
         Assert.Empty(inventory.CreatedItems);
         Assert.Empty(inventory.StockAdditions);
 
@@ -77,12 +78,166 @@ public sealed class AssistantPhotoLoadHandlerTests
         Assert.Contains("Guardé 2 artículos", confirm_result.Value![0].Text);
         Assert.Equal(2, inventory.CreatedItems.Count);
         Assert.Equal(alacena.SpaceId, inventory.CreatedItems[0].DestinationSpaceId);
+        // Sin recuadros y con dos artículos no se adjunta la foto entera, y al
+        // terminar se borra de memoria.
+        Assert.Empty(inventory.AttachedPhotos);
+        Assert.All(sanitized_bytes, b => Assert.Equal(0, b));
 
         // El token es de un solo uso: pulsar el mismo botón no duplica el alta.
         var repeat_result = await handler.HandleCallbackAsync(100, save_button.CallbackData);
         Assert.True(repeat_result.IsFailure);
         Assert.Equal("Assistant.NothingPending", repeat_result.Error!.Code);
         Assert.Equal(2, inventory.CreatedItems.Count);
+    }
+
+    [Fact]
+    public async Task Confirm_WithBoxes_CropsEachItemAndAttachesPhoto()
+    {
+        var sanitized_bytes = new byte[] { 50, 60, 70 };
+        var sanitizer = new StubPhotoSanitizer(sanitized_bytes);
+        var fideos_box = new AssistantBoundingBox(100, 50, 500, 400);
+        var aceite_box = new AssistantBoundingBox(200, 500, 900, 950);
+        var model = new StubAssistantModel
+        {
+            PhotoAnalysisResult = Result<AssistantPhotoAnalysis>.Success(
+                new AssistantPhotoAnalysis([
+                    new AssistantDetectedItem("Fideos", "Comida", null, 1m, "package", Confidence: 0.95m, Box: fideos_box),
+                    new AssistantDetectedItem("Aceite", "Comida", null, 1m, "liter", Confidence: 0.9m, Box: aceite_box)
+                ]))
+        };
+        var inventory = new StubAssistantInventory { RecentDestinations = [CreateDestination("Alacena")] };
+        var handler = new AssistantPhotoLoadHandler(
+            new StubTelegramGateway([1, 2, 3]),
+            sanitizer,
+            model,
+            inventory,
+            new StubClock(test_now));
+
+        var start = await handler.StartFromPhotoAsync(100, CreatePhoto());
+        var preview = await handler.HandleCallbackAsync(
+            100,
+            start.Value![0].Buttons.First(button => button.Label == "📍 Alacena").CallbackData);
+        var saved = await handler.HandleCallbackAsync(
+            100,
+            preview.Value![0].Buttons.First(button => button.Label == AssistantText.save_label).CallbackData);
+
+        Assert.True(saved.IsSuccess);
+        Assert.Equal([fideos_box, aceite_box], sanitizer.CropRequests);
+        Assert.Equal(2, inventory.AttachedPhotos.Count);
+        Assert.All(inventory.AttachedPhotos, photo => Assert.Equal(new byte[] { 7, 7, 7 }, photo.Bytes));
+        Assert.Contains("Fideos</b> — 1 paquete · 🆕 nuevo · 📸 foto recortada", saved.Value![0].Text);
+        Assert.All(sanitized_bytes, b => Assert.Equal(0, b));
+    }
+
+    [Fact]
+    public async Task Confirm_SingleItemWithoutBox_AttachesWholePhoto()
+    {
+        var sanitizer = new StubPhotoSanitizer([50, 60, 70]);
+        var model = new StubAssistantModel
+        {
+            PhotoAnalysisResult = Result<AssistantPhotoAnalysis>.Success(
+                new AssistantPhotoAnalysis([
+                    new AssistantDetectedItem("Taladro", "Herramientas", null, 1m, "unit", Confidence: 0.95m)
+                ]))
+        };
+        var inventory = new StubAssistantInventory { RecentDestinations = [CreateDestination("Alacena")] };
+        var handler = new AssistantPhotoLoadHandler(
+            new StubTelegramGateway([1, 2, 3]),
+            sanitizer,
+            model,
+            inventory,
+            new StubClock(test_now));
+
+        var start = await handler.StartFromPhotoAsync(100, CreatePhoto());
+        var preview = await handler.HandleCallbackAsync(100, start.Value![0].Buttons[0].CallbackData);
+        var saved = await handler.HandleCallbackAsync(
+            100,
+            preview.Value![0].Buttons.First(button => button.Label == AssistantText.save_label).CallbackData);
+
+        Assert.Empty(sanitizer.CropRequests);
+        var attached = Assert.Single(inventory.AttachedPhotos);
+        Assert.Equal(new byte[] { 50, 60, 70 }, attached.Bytes);
+        Assert.Contains(AssistantPhotoLoadHandler.whole_photo_note, saved.Value![0].Text);
+    }
+
+    [Fact]
+    public async Task Rename_FromPreview_ChangesChosenItemBeforeSaving()
+    {
+        var model = new StubAssistantModel
+        {
+            PhotoAnalysisResult = Result<AssistantPhotoAnalysis>.Success(
+                new AssistantPhotoAnalysis([
+                    new AssistantDetectedItem("Fideos", "Comida", null, 1m, "package", Confidence: 0.95m),
+                    new AssistantDetectedItem("Aceite", "Comida", null, 1m, "liter", Confidence: 0.9m)
+                ]))
+        };
+        var inventory = new StubAssistantInventory { RecentDestinations = [CreateDestination("Alacena")] };
+        var handler = new AssistantPhotoLoadHandler(
+            new StubTelegramGateway([1, 2, 3]),
+            new StubPhotoSanitizer([50, 60, 70]),
+            model,
+            inventory,
+            new StubClock(test_now));
+
+        var start = await handler.StartFromPhotoAsync(100, CreatePhoto());
+        var preview = await handler.HandleCallbackAsync(
+            100,
+            start.Value![0].Buttons.First(button => button.Label == "📍 Alacena").CallbackData);
+        var rename_button = preview.Value![0].Buttons.First(button => button.Label == AssistantText.rename_label);
+
+        var choose = await handler.HandleCallbackAsync(100, rename_button.CallbackData);
+        Assert.Contains("¿A qué artículo le cambio el nombre?", choose.Value![0].Text);
+        Assert.Equal(["✏️ Fideos", "✏️ Aceite", AssistantText.back_label], choose.Value[0].Buttons.Select(button => button.Label));
+
+        var prompt = await handler.HandleCallbackAsync(100, choose.Value[0].Buttons[1].CallbackData);
+        Assert.Contains("Ahora se llama <b>Aceite</b>", prompt.Value![0].Text);
+
+        var empty = await handler.HandlePendingTextAsync(100, "   ");
+        Assert.Contains("no puede quedar vacío", empty.Value![0].Text);
+
+        var renamed = await handler.HandlePendingTextAsync(100, "  Aceite   de oliva ");
+        Assert.True(renamed.IsSuccess);
+        Assert.Contains("Cambié «Aceite» por «Aceite de oliva»", renamed.Value![0].Text);
+        var new_preview = renamed.Value[1];
+        Assert.Contains("<b>Aceite de oliva</b>", new_preview.Text);
+
+        await handler.HandleCallbackAsync(
+            100,
+            new_preview.Buttons.First(button => button.Label == AssistantText.save_label).CallbackData);
+        Assert.Equal(["Fideos", "Aceite de oliva"], inventory.CreatedItems.Select(item => item.Name));
+    }
+
+    [Fact]
+    public async Task Rename_SingleItem_AsksNameDirectlyAndBackKeepsName()
+    {
+        var model = new StubAssistantModel
+        {
+            PhotoAnalysisResult = Result<AssistantPhotoAnalysis>.Success(
+                new AssistantPhotoAnalysis([
+                    new AssistantDetectedItem("Taladro", "Herramientas", null, 1m, "unit", Confidence: 0.95m)
+                ]))
+        };
+        var inventory = new StubAssistantInventory { RecentDestinations = [CreateDestination("Alacena")] };
+        var handler = new AssistantPhotoLoadHandler(
+            new StubTelegramGateway([1, 2, 3]),
+            new StubPhotoSanitizer([50, 60, 70]),
+            model,
+            inventory,
+            new StubClock(test_now));
+
+        var start = await handler.StartFromPhotoAsync(100, CreatePhoto());
+        var preview = await handler.HandleCallbackAsync(100, start.Value![0].Buttons[0].CallbackData);
+        var prompt = await handler.HandleCallbackAsync(
+            100,
+            preview.Value![0].Buttons.First(button => button.Label == AssistantText.rename_label).CallbackData);
+        Assert.Contains("Ahora se llama <b>Taladro</b>", prompt.Value![0].Text);
+
+        var back = await handler.HandleCallbackAsync(100, prompt.Value[0].Buttons.Single().CallbackData);
+        Assert.Contains("Revisá antes de guardar", back.Value![0].Text);
+
+        // Después de volver, un texto ya no renombra: se pide usar los botones.
+        var text = await handler.HandlePendingTextAsync(100, "Otro nombre");
+        Assert.Contains("Tenés una carga en curso", text.Value![0].Text);
     }
 
     [Fact]
@@ -529,6 +684,17 @@ public sealed class AssistantPhotoLoadHandlerTests
         public Result<AssistantPhotoContent> Sanitize(AssistantPhotoContent raw_photo) =>
             Result<AssistantPhotoContent>.Success(
                 new AssistantPhotoContent(sanitized_bytes, "image/jpeg"));
+        public List<AssistantBoundingBox> CropRequests { get; } = [];
+
+        public Result<AssistantPhotoContent> Crop(
+            AssistantPhotoContent sanitized_photo,
+            AssistantBoundingBox box)
+        {
+            CropRequests.Add(box);
+            return Result<AssistantPhotoContent>.Success(
+                new AssistantPhotoContent([7, 7, 7], "image/jpeg"));
+        }
+
     }
 
     private sealed class StubAssistantModel : IAssistantModel
@@ -631,6 +797,17 @@ public sealed class AssistantPhotoLoadHandlerTests
         public List<AssistantExpiringLot> ExpiringLots { get; } = [];
 
         public int? RequestedExpiryDays { get; private set; }
+
+        public List<(Guid ItemId, byte[] Bytes)> AttachedPhotos { get; } = [];
+
+        public Task<Result> AttachItemPhotoAsync(
+            Guid item_id,
+            AssistantPhotoContent photo,
+            CancellationToken cancellation_token = default)
+        {
+            AttachedPhotos.Add((item_id, photo.JpegBytes.ToArray()));
+            return Task.FromResult(Result.Success());
+        }
 
         public Task<Result<AssistantExpiryReport>> ListExpiringAsync(
             int? days,

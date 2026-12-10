@@ -32,6 +32,8 @@ public sealed class AssistantTextLoadHandler
     public const string choice_pick_prefix = "tcf:";
     public const string choice_page_prefix = "tfp:";
     public const string unit_pick_prefix = "tu:";
+    public const string rename_prefix = "trn:";
+    public const string rename_back_prefix = "trb:";
 
     /// <summary>
     /// Opciones por página. Categorías, unidades y campos de opción cerrada se
@@ -110,7 +112,9 @@ public sealed class AssistantTextLoadHandler
             || callback_data.StartsWith(category_page_prefix, StringComparison.Ordinal)
             || callback_data.StartsWith(choice_pick_prefix, StringComparison.Ordinal)
             || callback_data.StartsWith(choice_page_prefix, StringComparison.Ordinal)
-            || callback_data.StartsWith(unit_pick_prefix, StringComparison.Ordinal);
+            || callback_data.StartsWith(unit_pick_prefix, StringComparison.Ordinal)
+            || callback_data.StartsWith(rename_prefix, StringComparison.Ordinal)
+            || callback_data.StartsWith(rename_back_prefix, StringComparison.Ordinal);
     }
 
     public async Task<Result<IReadOnlyList<AssistantReply>>> StartFromTextAsync(
@@ -229,6 +233,11 @@ public sealed class AssistantTextLoadHandler
                 AssistantErrors.NothingPending);
         }
 
+        if (pending.RenamingIndex is not null)
+        {
+            return ApplyRename(conversation, pending, text);
+        }
+
         if (pending.Step != AssistantPendingStep.ChooseDestination)
         {
             return Result<IReadOnlyList<AssistantReply>>.Success([
@@ -289,6 +298,22 @@ public sealed class AssistantTextLoadHandler
                 reopen_result.Value!,
                 prefix_message: null,
                 cancellation_token);
+        }
+
+        if (TryParseTokenCallback(callback_data, rename_prefix, out var rename_token))
+        {
+            var begin_result = conversation.BeginRename(rename_token, 0, now);
+            return begin_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(begin_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(BuildRenamePrompt(begin_result.Value!));
+        }
+
+        if (TryParseTokenCallback(callback_data, rename_back_prefix, out var back_token))
+        {
+            var stop_result = conversation.StopRename(back_token, now);
+            return stop_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(stop_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(BuildConfirmationPreview(stop_result.Value!));
         }
 
         if (TryParseTokenCallback(callback_data, confirm_prefix, out var confirm_token))
@@ -1262,9 +1287,54 @@ public sealed class AssistantTextLoadHandler
             [
                 AssistantText.Action(AssistantText.save_label, confirm_prefix + pending.Token),
                 AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token),
+                AssistantText.Option(AssistantText.rename_label, rename_prefix + pending.Token),
                 AssistantText.Option(AssistantText.change_destination_label, destination_change_prefix + pending.Token)
             ]
         });
+    }
+
+    private static IReadOnlyList<AssistantReply> BuildRenamePrompt(AssistantPendingOperation pending) =>
+    [
+        new AssistantReply(
+            AssistantText.Title(AssistantText.icon_rename, "Cambiar nombre") + "\n" +
+            $"Ahora se llama {AssistantText.Bold(pending.Items[0].Name)}.\n" +
+            AssistantText.Question("¿Cómo querés que se llame?") + "\n" +
+            AssistantText.Hint("Escribí el nombre nuevo en un mensaje."))
+        {
+            Buttons = [AssistantText.Action(AssistantText.back_label, rename_back_prefix + pending.Token)]
+        }
+    ];
+
+    private Result<IReadOnlyList<AssistantReply>> ApplyRename(
+        AssistantConversation conversation,
+        AssistantPendingOperation pending,
+        string text)
+    {
+        var old_name = pending.Items[0].Name;
+        var rename_result = conversation.RenameItem(pending.Token, text, _clock.UtcNow);
+        if (rename_result.IsFailure)
+        {
+            if (rename_result.Error!.Code != AssistantErrors.InvalidItemName.Code)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(rename_result.Error);
+            }
+
+            return Result<IReadOnlyList<AssistantReply>>.Success([
+                new AssistantReply(AssistantText.Warning(rename_result.Error.Message) + "\n" +
+                    AssistantText.Hint("Escribí el nombre nuevo en un mensaje."))
+                {
+                    Buttons = [AssistantText.Action(AssistantText.back_label, rename_back_prefix + pending.Token)]
+                }
+            ]);
+        }
+
+        var updated = rename_result.Value!;
+        var replies = new List<AssistantReply>
+        {
+            new(AssistantText.Done($"Cambié «{old_name}» por «{updated.Items[0].Name}»"))
+        };
+        replies.AddRange(BuildConfirmationPreview(updated));
+        return Result<IReadOnlyList<AssistantReply>>.Success(replies);
     }
 
     private static IReadOnlyList<AssistantReply> BuildAmbiguousDestinationsReply(

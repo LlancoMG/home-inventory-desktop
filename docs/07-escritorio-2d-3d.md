@@ -339,7 +339,7 @@ No es un canal de notificaciones ni un asistente con acceso libre a la base:
 - Las consultas son de solo lectura.
 - Toda escritura se muestra antes con nombre, cantidad y destino, y requiere una confirmación explícita; eliminar y mover también piden confirmación por botones.
 - Gemini interpreta texto, imágenes y audio, pero no elige identificadores internos ni ejecuta operaciones.
-- Las fotos y los audios se procesan y se descartan; no se guardan como adjuntos salvo una decisión futura.
+- Los audios se procesan y se descartan. De las fotos solo se guarda, cifrado, el recorte de cada artículo nuevo como foto del artículo (`T-14.12`, ADR-023 actualizado); la foto completa se descarta.
 
 ### 11.2 Componentes
 
@@ -409,6 +409,11 @@ Las consultas no escriben nada y se pueden responder con la app en la bandeja. I
 9. Cada artículo se guarda de forma atómica; si uno falla, se informan los guardados y los fallidos con una opción de reintentar. Si Gemini bloquea la respuesta o devuelve un JSON inválido, no se escribe nada y se pide otra foto. La foto se borra de memoria y de cualquier archivo temporal en `finally`.
 
 La confirmación usa un token opaco por operación, válido unos 10 minutos y de un solo uso, para que un botón viejo o repetido no duplique el alta. Los mensajes de Telegram reenviados se deduplican por `update_id`. Implementado en `T-14.05` (2026-12-06): `SkiaAssistantPhotoSanitizer`, `AssistantCandidateValidator`, `AssistantPhotoLoadHandler`, `AssistantOrchestrator`, `AssistantMessageChunker` y `AssistantInventoryAdapter` sobre la base local.
+
+Desde `T-14.12` (2026-12-09):
+
+- **Foto recortada con el artículo.** Gemini devuelve siempre el recuadro de cada artículo (`box_2d`, obligatorio en el esquema, escala 0–1000; también se aceptan `box` y fracciones de 0 a 1). La foto saneada queda en memoria hasta confirmar; al guardar, `SkiaAssistantPhotoSanitizer.Crop` recorta cada artículo nuevo con un 6 % de margen y `IAssistantInventory.AttachItemPhotoAsync` lo guarda cifrado con `AttachPhotoHandler` (foto principal si es la primera). Sin recuadro, solo se guarda la foto entera si es el único artículo. El mensaje de guardado indica «📸 foto recortada» o «📸 foto completa (no se detectó el recuadro)». La foto completa nunca se guarda y se borra de memoria al confirmar, cancelar o vencer.
+- **Cambiar nombre antes de guardar.** La vista previa suma el botón «✏️ Cambiar nombre». Con un artículo pide el nombre directamente; con varios muestra un botón por artículo. El siguiente mensaje (texto o nota de voz) es el nombre nuevo (sin vacíos, hasta 200 caracteres) y se vuelve a la vista previa; «↩️ Volver» sale sin cambios. Los artículos que se suman a uno existente no se renombran. El mismo botón está en la vista previa del alta por texto y por voz (prefijos `rn:`, `ri:`, `rb:` en foto y `trn:`, `trb:` en texto).
 
 ### 11.6 Alta por texto y datos opcionales
 

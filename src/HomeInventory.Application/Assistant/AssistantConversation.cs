@@ -88,6 +88,9 @@ public sealed record AssistantDraftItem(
     /// </summary>
     public bool QuantityProvided { get; init; }
 
+    /// <summary>Recuadro del artículo en la foto de la carga, si el modelo lo indicó.</summary>
+    public AssistantBoundingBox? PhotoBox { get; init; }
+
     public bool NeedsDuplicateResolution => Duplicate is not null && DuplicateAction is null;
 }
 
@@ -121,6 +124,15 @@ public sealed record AssistantPendingOperation(
 
     public IReadOnlyList<AssistantOptionalField> RemainingFields { get; init; } = [];
 
+    /// <summary>
+    /// Foto saneada de una carga por foto. Se conserva en memoria hasta
+    /// confirmar para recortar cada artículo; se borra al cancelar o vencer.
+    /// </summary>
+    public AssistantPhotoContent? Photo { get; init; }
+
+    /// <summary>Índice del artículo que espera un nombre nuevo escrito en el chat.</summary>
+    public int? RenamingIndex { get; init; }
+
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
 
     public int? NextDuplicateIndex()
@@ -141,7 +153,11 @@ public sealed record AssistantConfirmedLoad(
     string Token,
     IReadOnlyList<AssistantDraftItem> Items,
     AssistantDestination Destination,
-    DateTimeOffset ConfirmedAt);
+    DateTimeOffset ConfirmedAt)
+{
+    /// <summary>Foto saneada de la carga; quien la usa debe borrarla al terminar.</summary>
+    public AssistantPhotoContent? Photo { get; init; }
+}
 
 /// <summary>
 /// Estado de una conversación por chat. Mantiene una sola operación pendiente,
@@ -204,7 +220,8 @@ public sealed class AssistantConversation
     public Result<AssistantPendingOperation> BeginLoad(
         IReadOnlyList<AssistantDraftItem> items,
         DateTimeOffset now,
-        TimeSpan? lifetime = null)
+        TimeSpan? lifetime = null,
+        AssistantPhotoContent? photo = null)
     {
         lock (_sync)
         {
@@ -241,11 +258,102 @@ public sealed class AssistantConversation
                 initial_step,
                 now,
                 now.Add(effective_lifetime),
-                copied_items);
+                copied_items)
+            {
+                Photo = photo
+            };
 
             return Result<AssistantPendingOperation>.Success(_pending);
         }
     }
+
+    /// <summary>
+    /// Marca qué artículo de la vista previa se va a renombrar; el próximo
+    /// texto del chat se toma como su nombre nuevo.
+    /// </summary>
+    public Result<AssistantPendingOperation> BeginRename(
+        string token,
+        int item_index,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckRenamable(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            if (item_index < 0
+                || item_index >= _pending!.Items.Count
+                || !IsRenamable(_pending.Items[item_index]))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            _pending = _pending with { RenamingIndex = item_index };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>Aplica el nombre nuevo al artículo marcado con <see cref="BeginRename"/>.</summary>
+    public Result<AssistantPendingOperation> RenameItem(
+        string token,
+        string new_name,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckRenamable(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            if (_pending!.RenamingIndex is not { } index)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            var name = NormalizeName(new_name);
+            if (name is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidItemName);
+            }
+
+            var items = _pending.Items.ToArray();
+            items[index] = items[index] with { Name = name };
+            _pending = _pending with
+            {
+                Items = items,
+                RenamingIndex = null
+            };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>Sale del cambio de nombre sin modificar nada.</summary>
+    public Result<AssistantPendingOperation> StopRename(string token, DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckRenamable(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            _pending = _pending! with { RenamingIndex = null };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Solo se renombran los artículos que se van a crear: los que se suman a
+    /// uno existente conservan el nombre del inventario.
+    /// </summary>
+    public static bool IsRenamable(AssistantDraftItem item) =>
+        item.DuplicateAction is null or AssistantDuplicateAction.CreateNew;
 
     public Result<AssistantPendingOperation> BeginTextLoad(
         AssistantDraftItem item,
@@ -512,7 +620,16 @@ public sealed class AssistantConversation
                 Items = items
             };
 
-            _pending = !has_unresolved && !has_active ? null : updated;
+            if (!has_unresolved && !has_active)
+            {
+                ClearPhoto(_pending);
+                _pending = null;
+            }
+            else
+            {
+                _pending = updated;
+            }
+
             return Result<AssistantPendingOperation>.Success(updated);
         }
     }
@@ -705,7 +822,8 @@ public sealed class AssistantConversation
             _pending = _pending with
             {
                 Step = AssistantPendingStep.ChooseDestination,
-                Destination = null
+                Destination = null,
+                RenamingIndex = null
             };
 
             return Result<AssistantPendingOperation>.Success(_pending);
@@ -750,7 +868,8 @@ public sealed class AssistantConversation
                     ? AssistantPendingStep.ConfirmTextLoad
                     : AssistantPendingStep.ConfirmLoad,
                 Destination = destination,
-                DestinationOptions = []
+                DestinationOptions = [],
+                RenamingIndex = null
             };
 
             return Result<AssistantPendingOperation>.Success(_pending);
@@ -794,7 +913,10 @@ public sealed class AssistantConversation
                 _pending.Token,
                 active_items,
                 _pending.Destination,
-                now);
+                now)
+            {
+                Photo = _pending.Photo
+            };
 
             _last_destination_id = _pending.Destination.SpaceId;
             _pending = null;
@@ -818,6 +940,7 @@ public sealed class AssistantConversation
 
             if (_pending.IsExpired(now))
             {
+                ClearPhoto(_pending);
                 _pending = null;
                 return Result<AssistantCancelOutcome>.Success(AssistantCancelOutcome.Expired);
             }
@@ -828,6 +951,7 @@ public sealed class AssistantConversation
                 return Result<AssistantCancelOutcome>.Failure(AssistantErrors.InvalidToken);
             }
 
+            ClearPhoto(_pending);
             _pending = null;
             return Result<AssistantCancelOutcome>.Success(AssistantCancelOutcome.Cancelled);
         }
@@ -845,11 +969,59 @@ public sealed class AssistantConversation
     {
         if (_pending is not null && _pending.IsExpired(now))
         {
+            ClearPhoto(_pending);
             _pending = null;
             return true;
         }
 
         return false;
+    }
+
+    private Result<AssistantPendingOperation> CheckRenamable(string token, DateTimeOffset now)
+    {
+        if (ExpireIfNeeded(now))
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+        }
+
+        if (_pending is null)
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+        }
+
+        if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+        }
+
+        if (_pending.Step is not (AssistantPendingStep.ConfirmLoad or AssistantPendingStep.ConfirmTextLoad))
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+        }
+
+        return Result<AssistantPendingOperation>.Success(_pending);
+    }
+
+    private static string? NormalizeName(string? value)
+    {
+        var collapsed = string.Join(
+            ' ',
+            (value ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (collapsed.Length == 0 || collapsed.Length > AssistantCandidateValidator.maximum_name_length)
+        {
+            return null;
+        }
+
+        return collapsed;
+    }
+
+    /// <summary>La foto en memoria se borra apenas deja de hacer falta.</summary>
+    private static void ClearPhoto(AssistantPendingOperation? pending)
+    {
+        if (pending?.Photo?.JpegBytes is { } bytes)
+        {
+            Array.Clear(bytes);
+        }
     }
 
     private static AssistantConversationState PendingState(AssistantPendingOperation? pending) =>

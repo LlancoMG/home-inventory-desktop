@@ -628,6 +628,47 @@ public sealed class GeminiAssistantModelTests
     }
 
     [Fact]
+    public async Task AnalyzePhotoAsync_Box_IsParsedAndInvalidBoxesIgnored()
+    {
+        const string inner =
+            """
+            {
+              "items": [
+                { "name": "Leche", "confidence": 0.9, "box_2d": [100, 200.4, 600, 1200] },
+                { "name": "Yogur", "confidence": 0.9, "box_2d": [500, 500, 505, 900] },
+                { "name": "Queso", "confidence": 0.9, "box_2d": [1, 2, 3] },
+                { "name": "Pan", "confidence": 0.9, "box_2d": "arriba" },
+                { "name": "Arroz", "confidence": 0.9, "box_2d": [0.1, 0.25, 0.5, 0.75] },
+                { "name": "Café", "confidence": 0.9, "box": [10, 20, 300, 400] }
+              ]
+            }
+            """;
+        var handler = new StubHttpMessageHandler();
+        handler.EnqueueJson(HttpStatusCode.OK, SuccessBody(inner));
+        var model = CreateModel(handler);
+
+        var result = await model.AnalyzePhotoAsync(
+            new AssistantPhotoContent([1, 2, 3], "image/jpeg"));
+
+        Assert.True(result.IsSuccess);
+        var items = result.Value!.Items;
+        Assert.Equal(new AssistantBoundingBox(100, 200, 600, 1000), items[0].Box);
+        Assert.Null(items[1].Box);
+        Assert.Null(items[2].Box);
+        Assert.Null(items[3].Box);
+        Assert.Equal(new AssistantBoundingBox(100, 250, 500, 750), items[4].Box);
+        Assert.Equal(new AssistantBoundingBox(10, 20, 300, 400), items[5].Box);
+        using var document = JsonDocument.Parse(Assert.Single(handler.Requests).Body!);
+        var schema = document.RootElement.GetProperty("generationConfig").GetProperty("responseSchema");
+        Assert.True(schema.GetProperty("properties").GetProperty("items").GetProperty("items")
+            .GetProperty("properties").TryGetProperty("box_2d", out _));
+        Assert.Contains(
+            "box_2d",
+            schema.GetProperty("properties").GetProperty("items").GetProperty("items")
+                .GetProperty("required").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    [Fact]
     public async Task AnalyzePhotoAsync_IsoDateTime_IsAcceptedAsDate()
     {
         const string inner =

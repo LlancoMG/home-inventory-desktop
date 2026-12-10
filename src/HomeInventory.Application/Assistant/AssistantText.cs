@@ -54,6 +54,9 @@ public static class AssistantText
     public const string skip_item_label = "⏭️ Omitir este";
     public const string next_page_label = "➡️ Ver más";
     public const string previous_page_label = "⬅️ Anteriores";
+    public const string rename_label = "✏️ Cambiar nombre";
+    public const string back_label = "↩️ Volver";
+    public const string icon_rename = "✏️";
 
     public const string cancel_hint = "Para salir en cualquier momento enviá /cancelar.";
 

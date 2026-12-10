@@ -108,6 +108,47 @@ public sealed class SkiaAssistantPhotoSanitizerTests
         Assert.Equal(240, decoded.Height);
     }
 
+    [Fact]
+    public void Crop_BoundingBox_ReturnsRegionWithMargin()
+    {
+        var sanitizer = new SkiaAssistantPhotoSanitizer();
+        var photo = new AssistantPhotoContent(CreateJpegBytes(1000, 500, SKColors.Orange), "image/jpeg");
+
+        var result = sanitizer.Crop(photo, new AssistantBoundingBox(200, 100, 600, 500));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("image/jpeg", result.Value!.MimeType);
+        using var decoded = SKBitmap.Decode(result.Value.JpegBytes);
+        // 400 px de ancho y 200 px de alto, más un 6 % de margen por lado.
+        Assert.Equal(448, decoded.Width);
+        Assert.Equal(224, decoded.Height);
+    }
+
+    [Fact]
+    public void Crop_BoxAtEdge_StaysInsideImage()
+    {
+        var sanitizer = new SkiaAssistantPhotoSanitizer();
+        var photo = new AssistantPhotoContent(CreateJpegBytes(400, 400, SKColors.Orange), "image/jpeg");
+
+        var result = sanitizer.Crop(photo, new AssistantBoundingBox(0, 0, 1000, 1000));
+
+        using var decoded = SKBitmap.Decode(result.Value!.JpegBytes);
+        Assert.Equal(400, decoded.Width);
+        Assert.Equal(400, decoded.Height);
+    }
+
+    [Fact]
+    public void Crop_CorruptBytes_ReturnsPhotoUnsupported()
+    {
+        var sanitizer = new SkiaAssistantPhotoSanitizer();
+
+        var result = sanitizer.Crop(
+            new AssistantPhotoContent([1, 2, 3, 4], "image/jpeg"),
+            new AssistantBoundingBox(0, 0, 500, 500));
+
+        Assert.Equal(AssistantModelErrors.PhotoUnsupported.Code, result.Error!.Code);
+    }
+
     private static byte[] CreateJpegBytes(int width, int height, SKColor color)
     {
         using var bitmap = new SKBitmap(width, height);
