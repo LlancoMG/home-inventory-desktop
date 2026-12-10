@@ -42,7 +42,7 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Auditoría completa | Quién cambió qué y cuándo, con visor |
 | Análisis de dependencias | Implementado en `T-11.05` (2026-12-10): la CI falla si `dotnet list package --vulnerable --include-transitive` encuentra algún paquete vulnerable, y Dependabot propone cada semana actualizaciones de NuGet y de Actions |
 | Cabeceras de seguridad HTTP | No aplica desde ADR-024: la app no expone API HTTP ni abre puertos (decisión del usuario, 2026-12-10) |
-| Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
+| Autenticación en dos pasos (TOTP) | Retirada por decisión del usuario (T-11.06, 2026-12-10); passkeys quedan como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
 
 **Implementado en `T-11.01` (2026-12-10): revisión del cifrado de fotos y rotación de clave.**

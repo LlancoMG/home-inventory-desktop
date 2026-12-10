@@ -46,7 +46,7 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 - F9: pendiente T-9.12 (pruebas integrales/estabilización); T-9.06 ya mide el rendimiento 3D con 300+ cajas.
 - F10: T-10.01 y T-10.02 terminadas; siguen T-10.03 a T-10.05 (restricciones, arrastre de artículos 3D, historial).
 - F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
-- F11 en curso en `feat/T-11-seguridad-y-respaldo`: T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
+- F11 terminada en `feat/T-11-seguridad-y-respaldo` (PR pendiente de revisión): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
 ## 6. Historial de cambios
 

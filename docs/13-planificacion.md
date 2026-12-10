@@ -188,7 +188,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [x] **T-11.03** Roles: Administrador, Editor y Solo lectura · 8 h · C · Claude (2026-12-10)
 - [x] **T-11.04** Auditoría completa y visor · 8 h · C · Claude (2026-12-10)
 - [x] **T-11.05** Cabeceras de seguridad, revisión de dependencias vulnerables y Dependabot · 4 h · S · Claude (2026-12-10; cabeceras no aplican sin API HTTP, ADR-024)
-- [ ] **T-11.06** Autenticación en dos pasos (TOTP), opcional · 6 h · C · Claude
+- ~~**T-11.06** Autenticación en dos pasos (TOTP), opcional · 6 h · C · Claude~~ *(retirada por decisión del usuario, 2026-12-10)*
 
 ### F12 · Calidad, rendimiento y publicación (30 h)
 
@@ -299,6 +299,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-11.03 | 8 h | `UserRole` en `UserAccount` y migración aditiva `AddUserRoles` aprobada por el usuario (cuentas existentes como Administrador, nuevas como Editor; la primera del hogar, Administrador). `RolePolicy` y control en `AppDbContext`: el rol se lee de la base en cada guardado y una cuenta de solo lectura solo puede guardar sus preferencias, avisos y datos de su cuenta (`ForbiddenOperationException`). `ChangeUserRoleHandler` (CU-76) y `UpdateHouseholdHandler` exigen Administrador sin dejar el hogar sin administradores. Escritorio: rol en la sesión, escudo solo para administradores, sección «Cuentas y roles» y píldora «Solo lectura». 17 pruebas nuevas. |
 | 2026-12-10 | T-11.04 | 8 h | `AuditEntry` y migración aditiva `AddAuditEntries` aprobada por el usuario. `AppDbContext` registra en el mismo guardado cada creación, modificación y eliminación (también la lógica) con autor y campos antes/después, sin contraseñas ni hashes y sin el ruido de versión, fechas, inicios de sesión y avisos. `ListAuditEntriesHandler` (CU-77) solo para administradores, con filtros por fecha, tipo, usuario y texto. Visor `AuditWindow` desde el panel «Seguridad y respaldo». 12 pruebas nuevas. |
 | 2026-12-10 | T-11.05 | 1 h | Por decisión del usuario, las cabeceras de seguridad HTTP se marcan como no aplicables (sin API HTTP desde ADR-024). La CI ahora falla si hay paquetes vulnerables, directos o transitivos (lee el JSON de `dotnet list package --vulnerable`), y `.github/dependabot.yml` revisa cada semana NuGet y Actions. Revisión local del 2026-12-10: ningún proyecto tiene paquetes vulnerables. |
+| 2026-12-10 | T-11.06 | 0 h | Retirada por decisión del usuario: no se agrega la autenticación en dos pasos (TOTP). Con F11 completa, la fase cierra con T-11.01 a T-11.05. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 
