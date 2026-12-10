@@ -198,6 +198,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [ ] **T-12.04** Instalador y autoactualización (Velopack u otra alternativa) · 6 h · S · Claude
 - [ ] **T-12.05** README con capturas y GIF, y revisión final de `docs/` · 6 h · C · Simple
 - [x] **T-12.06** Sistema visual unificado (botones, campos, temas), pantalla de carga, inicio de sesión, icono de la app y corrección del parpadeo 3D de muebles anidados o superpuestos · 8 h · S · Claude (2026-12-09)
+- [x] **T-12.07** Paneles desplegables (préstamos rediseñados, notificaciones, configuración y cuenta), flecha para subir de nivel en la tabla y selección de sub muebles al primer clic · 6 h · S · Claude (2026-12-10)
 
 **Resultado de M5:** versión 1.0 lista para el uso diario.
 
@@ -292,6 +293,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-12.06 (tabla) | 1,5 h | Tabla de contenido inferior: columnas redimensionables, ajuste al contenido con doble clic, franjas alternas y marco redondeado. 3 pruebas nuevas (`GridViewColumnFitTests`). |
 | 2026-12-10 | T-12.06 (icono) | 0,5 h | Icono de la barra de tareas desde el primer arranque: al mostrarse el login y la ventana principal se reenvía el icono grande y pequeño (`AppWindowIcon`, WM_SETICON). 2 pruebas nuevas. |
 | 2026-12-10 | Corrección T-10.02 | 4 h | Asas 3D más chicas y metidas en el vértice; ayuda del visor 3D que se oculta al interactuar. Plano 2D: sub espacios translúcidos que se eligen con un segundo clic, margen de paneo de media ventana con zoom anclado al centro, herramienta Paredes con imanes (15°, longitud por zoom, cruces, alineación a esquinas, `Alt` libre) y relleno dorado del resultado de búsqueda. 24 pruebas nuevas en `PlanEditingTests` y la vista 3D; suite de 1.632 (957 Domain, 675 Desktop). |
+| 2026-12-10 | T-12.07 | 6 h | Préstamos, notificaciones, configuración y cuenta pasan a paneles desplegables desde la barra superior (`IPanelHost`; las ventanas quedan como respaldo). Préstamos rediseñado: filtros con contadores, formulario desplegable con contacto nuevo y atajos de fecha, tarjetas por urgencia con plazo en palabras, devolución desde la tarjeta y contador en el botón. Flecha para subir de nivel en la tabla de contenido (2D y 3D) y primer clic en un sub mueble anidado que elige su contenedor y muestra la información. 19 pruebas nuevas. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

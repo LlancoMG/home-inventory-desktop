@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 
 namespace HomeInventory.Desktop.Mvvm;
 
@@ -118,22 +118,29 @@ public sealed class AsyncRelayCommand : RelayCommandBase
     private readonly Func<Task> _execute;
     private readonly Func<bool>? _can_execute;
     private readonly Action<Exception>? _on_error;
+    private readonly bool _allow_concurrent_executions;
     private bool _is_executing;
 
+    /// <param name="allow_concurrent_executions">
+    /// Permite volver a ejecutarlo mientras la ejecución anterior sigue abierta.
+    /// Lo usan los paneles desplegables: el segundo clic en su botón los cierra.
+    /// </param>
     public AsyncRelayCommand(
         Func<Task> execute,
         Func<bool>? can_execute = null,
-        Action<Exception>? on_error = null)
+        Action<Exception>? on_error = null,
+        bool allow_concurrent_executions = false)
     {
         _execute = execute ?? throw new ArgumentNullException(nameof(execute));
         _can_execute = can_execute;
         _on_error = on_error;
+        _allow_concurrent_executions = allow_concurrent_executions;
     }
 
     public Task? ExecutionTask { get; private set; }
 
     public override bool CanExecute(object? parameter) =>
-        !_is_executing && (_can_execute?.Invoke() ?? true);
+        (_allow_concurrent_executions || !_is_executing) && (_can_execute?.Invoke() ?? true);
 
     public override async void Execute(object? parameter) => await ExecuteAsync();
 

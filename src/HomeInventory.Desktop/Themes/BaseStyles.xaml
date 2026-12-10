@@ -166,6 +166,45 @@
     <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
   </Style>
 
+  <!-- Filtro en forma de píldora (RadioButton): el elegido toma el acento. -->
+  <Style x:Key="FilterChip" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="ChipBody"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="14"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="ChipBody" Property="Background" Value="{DynamicResource HoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="ChipBody" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+              <Setter TargetName="ChipBody" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="ChipBody" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="SkeletonBlock" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
     <Setter Property="CornerRadius" Value="6" />
@@ -844,6 +883,12 @@
   <Geometry x:Key="IconMoonGeometry">M 20,14.5 A 8.5,8.5 0 1 1 9.5,4 A 6.8,6.8 0 0 0 20,14.5 Z</Geometry>
   <Geometry x:Key="IconLoanGeometry">M 4,8 H 17 M 13,4 L 17,8 L 13,12 M 20,16 H 7 M 11,12 L 7,16 L 11,20</Geometry>
   <Geometry x:Key="IconArrowUpGeometry">M 12,20 V 5 M 5.5,11.5 L 12,5 L 18.5,11.5</Geometry>
+  <Geometry x:Key="IconCloseGeometry">M 6,6 L 18,18 M 18,6 L 6,18</Geometry>
+  <Geometry x:Key="IconPlusGeometry">M 12,5 V 19 M 5,12 H 19</Geometry>
+  <Geometry x:Key="IconCalendarGeometry">M 4,6 H 20 V 20 H 4 Z M 4,10 H 20 M 8,3 V 7 M 16,3 V 7</Geometry>
+  <Geometry x:Key="IconReturnGeometry">M 9,14 L 4,9 L 9,4 M 4,9 H 15 A 5,5 0 0 1 15,19 H 11</Geometry>
+  <Geometry x:Key="IconCheckGeometry">M 5,12.5 L 10,17.5 L 19,7</Geometry>
+  <Geometry x:Key="IconLogoutGeometry">M 10,4 H 5 V 20 H 10 M 14,8 L 18,12 L 14,16 M 18,12 H 9</Geometry>
   <!-- Herramientas del plano y acciones de vista -->
   <Geometry x:Key="ToolSelectGeometry">M 6,3 L 6,19 L 10.2,15 L 13,21 L 15.6,19.8 L 12.8,13.9 L 18.5,13.6 Z</Geometry>
   <Geometry x:Key="ToolRectangleGeometry">M 5.5,5 H 18.5 A 1.5,1.5 0 0 1 20,6.5 V 17.5 A 1.5,1.5 0 0 1 18.5,19 H 5.5 A 1.5,1.5 0 0 1 4,17.5 V 6.5 A 1.5,1.5 0 0 1 5.5,5 Z</Geometry>

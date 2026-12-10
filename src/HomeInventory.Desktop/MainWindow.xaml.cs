@@ -1656,6 +1656,21 @@ public partial class MainWindow : Window
 
     private async void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (TryClosePanelWithEscape(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Con un panel abierto, los atajos del plano no deben actuar sobre lo
+        // que se escribe en él.
+        if (PanelOverlay.Visibility == Visibility.Visible
+            && e.OriginalSource is DependencyObject source
+            && PanelDrawer.IsAncestorOf(source))
+        {
+            return;
+        }
+
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             SearchBox.Focus();

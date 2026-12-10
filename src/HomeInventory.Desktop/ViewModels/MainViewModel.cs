@@ -69,6 +69,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _is_busy;
     private string _status_message = "Listo.";
     private int _unread_notification_count;
+    private int _active_loan_count;
+    private int _overdue_loan_count;
     private string _assistant_status = "Asistente: inactivo.";
     private string _space_filter_text = string.Empty;
     private double _plan_zoom = 1.0;
@@ -233,11 +235,12 @@ public sealed class MainViewModel : ObservableObject
             FocusPlanSpaceAsync,
             on_error: HandleCommandError));
         ToggleThemeCommand = Register(new AsyncRelayCommand(ToggleThemeAsync, on_error: HandleCommandError));
-        OpenPreferencesCommand = Register(new AsyncRelayCommand(OpenPreferencesAsync, on_error: HandleCommandError));
-        OpenLoansCommand = Register(new AsyncRelayCommand(OpenLoansAsync, on_error: HandleCommandError));
+        OpenPreferencesCommand = Register(new AsyncRelayCommand(OpenPreferencesAsync, on_error: HandleCommandError, allow_concurrent_executions: true));
+        OpenLoansCommand = Register(new AsyncRelayCommand(OpenLoansAsync, on_error: HandleCommandError, allow_concurrent_executions: true));
         OpenNotificationsCommand = Register(new AsyncRelayCommand(
             OpenNotificationsAsync,
-            on_error: HandleCommandError));
+            on_error: HandleCommandError,
+            allow_concurrent_executions: true));
         OpenScene3DCommand = Register(new AsyncRelayCommand(ShowScene3DAsync, on_error: HandleCommandError));
         ShowPlan2DCommand = Register(new RelayCommand(ShowPlan2D));
         ChangePasswordCommand = Register(new RelayCommand(ChangePassword));
@@ -600,6 +603,43 @@ public sealed class MainViewModel : ObservableObject
     public string NotificationBadgeText => UnreadNotificationCount > 99
         ? "99+"
         : UnreadNotificationCount.ToString(CultureInfo.CurrentCulture);
+
+    /// <summary>Préstamos sin devolver: se muestran en el botón «Préstamos».</summary>
+    public int ActiveLoanCount
+    {
+        get => _active_loan_count;
+        private set
+        {
+            if (SetProperty(ref _active_loan_count, value))
+            {
+                OnPropertyChanged(nameof(HasActiveLoans));
+                OnPropertyChanged(nameof(LoansToolTip));
+            }
+        }
+    }
+
+    public int OverdueLoanCount
+    {
+        get => _overdue_loan_count;
+        private set
+        {
+            if (SetProperty(ref _overdue_loan_count, value))
+            {
+                OnPropertyChanged(nameof(HasOverdueLoans));
+                OnPropertyChanged(nameof(LoansToolTip));
+            }
+        }
+    }
+
+    public bool HasActiveLoans => ActiveLoanCount > 0;
+
+    public bool HasOverdueLoans => OverdueLoanCount > 0;
+
+    public string LoansToolTip => ActiveLoanCount == 0
+        ? "Préstamos: no hay nada prestado"
+        : OverdueLoanCount > 0
+            ? $"Préstamos: {ActiveLoanCount} sin devolver, {OverdueLoanCount} vencido(s)"
+            : $"Préstamos: {ActiveLoanCount} sin devolver";
 
     public string SpaceFilterText
     {
@@ -1426,7 +1466,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenPreferencesAsync()
     {
-        if (!_dialog_service.ShowPreferences())
+        if (!await _dialog_service.ShowPreferencesPanelAsync())
         {
             return;
         }
@@ -1439,7 +1479,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenLoansAsync()
     {
-        if (!_dialog_service.ShowLoans())
+        if (!await _dialog_service.ShowLoansPanelAsync())
         {
             return;
         }
@@ -1450,7 +1490,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task OpenNotificationsAsync()
     {
-        var changed = _dialog_service.ShowNotifications();
+        var changed = await _dialog_service.ShowNotificationsPanelAsync();
         await RefreshUnreadNotificationsAsync();
 
         if (changed)
@@ -1556,6 +1596,17 @@ public sealed class MainViewModel : ObservableObject
         {
             UnreadNotificationCount = result.Value!.Count;
         }
+
+        var loans = await _inventory_service.GetLoansAsync(cancellation_token: cancellation_token);
+        if (loans.IsSuccess)
+        {
+            var today = Today;
+            var active_loans = loans.Value!
+                .Where(loan => loan.ReturnedAtUtc is null && loan.Status != HomeInventory.Domain.Loans.LoanStatus.Returned)
+                .ToList();
+            ActiveLoanCount = active_loans.Count;
+            OverdueLoanCount = active_loans.Count(loan => loan.ExpectedReturnDate < today);
+        }
     }
 
     private async Task<bool> LoadPreferencesAsync(CancellationToken cancellation_token = default)
@@ -1598,11 +1649,20 @@ public sealed class MainViewModel : ObservableObject
         _preferences = result.Value;
     }
 
-    private void ChangePassword()
+    // El panel de cuenta queda abierto sin bloquear el comando: el segundo clic
+    // en el botón lo cierra. Con un servicio sin paneles termina en el acto.
+    private async void ChangePassword()
     {
-        if (_dialog_service.ShowChangePassword())
+        try
         {
-            StatusMessage = "Contraseña actualizada.";
+            if (await _dialog_service.ShowAccountPanelAsync())
+            {
+                StatusMessage = "Contraseña actualizada.";
+            }
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
         }
     }
 

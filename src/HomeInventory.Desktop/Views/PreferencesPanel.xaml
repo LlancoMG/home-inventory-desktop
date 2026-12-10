@@ -1,0 +1,172 @@
+<UserControl x:Class="HomeInventory.Desktop.Views.PreferencesPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Loaded="OnLoaded"
+        Unloaded="OnUnloaded">
+  <Grid Margin="18,10,18,16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Grid.Row="0"
+               Text="Personaliza la apariencia, los valores iniciales y el asistente opcional."
+               Style="{StaticResource MutedText}"
+               TextWrapping="Wrap"
+               Margin="0,0,0,14" />
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <TextBlock Text="TEMA" Style="{StaticResource SectionTitle}" />
+        <ComboBox x:Name="ThemeBox"
+                  DisplayMemberPath="Label"
+                  SelectedValuePath="Value"
+                  Margin="0,0,0,14" />
+
+        <TextBlock Text="IDIOMA" Style="{StaticResource SectionTitle}" />
+        <ComboBox x:Name="LanguageBox"
+                  DisplayMemberPath="Label"
+                  SelectedValuePath="Value"
+                  Margin="0,0,0,14" />
+
+        <TextBlock Text="UNIDAD POR DEFECTO" Style="{StaticResource SectionTitle}" />
+        <ComboBox x:Name="UnitBox"
+                  DisplayMemberPath="Label"
+                  SelectedValuePath="Value"
+                  Margin="0,0,0,12" />
+
+        <TextBlock Text="La unidad se propone al crear artículos nuevos."
+                   Style="{StaticResource MutedText}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,10" />
+
+        <Border x:Name="AssistantPanel"
+                Margin="0,16,0,0"
+                Padding="16"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+          <StackPanel>
+            <TextBlock Text="ASISTENTE DE TELEGRAM (OPCIONAL)"
+                       Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="Consulta el inventario y carga artículos por foto desde Telegram. Usa long polling: no abre puertos ni necesita webhooks. Las credenciales se guardan cifradas con DPAPI en este usuario de Windows."
+                       Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12" />
+
+            <CheckBox x:Name="AssistantEnabledBox"
+                      Content="Activar asistente"
+                      Margin="0,0,0,6" />
+            <TextBlock x:Name="AssistantStatusText"
+                       Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,14" />
+
+            <TextBlock Text="TOKEN DEL BOT" Style="{StaticResource SectionTitle}" />
+            <PasswordBox x:Name="TelegramTokenBox" Margin="0,0,0,4" />
+            <TextBlock x:Name="TelegramTokenStateText"
+                       Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12" />
+
+            <TextBlock Text="CLAVE DE GEMINI" Style="{StaticResource SectionTitle}" />
+            <PasswordBox x:Name="GeminiKeyBox" Margin="0,0,0,4" />
+            <TextBlock x:Name="GeminiKeyStateText"
+                       Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12" />
+
+            <TextBlock Text="MODELO DE GEMINI" Style="{StaticResource SectionTitle}" />
+            <TextBox x:Name="ModelBox" Margin="0,0,0,12" />
+
+            <CheckBox x:Name="AllowGroupsBox"
+                      Content="Permitir grupos (solo cuando mencionan al bot)"
+                      Margin="0,0,0,12" />
+
+            <WrapPanel Margin="0,0,0,12">
+              <Button x:Name="TestConnectionButton"
+                      Content="Probar conexión"
+                      Style="{StaticResource BaseButton}"
+                      MinWidth="130"
+                      Margin="0,0,8,8"
+                      Click="OnTestConnectionClick" />
+              <Button x:Name="DeleteTokenButton"
+                      Content="Borrar token"
+                      Style="{StaticResource BaseButton}"
+                      MinWidth="110"
+                      Margin="0,0,8,8"
+                      Click="OnDeleteTokenClick" />
+              <Button x:Name="DeleteKeyButton"
+                      Content="Borrar clave"
+                      Style="{StaticResource BaseButton}"
+                      MinWidth="110"
+                      Margin="0,0,8,8"
+                      Click="OnDeleteKeyClick" />
+              <Button x:Name="PairingCodeButton"
+                      Content="Generar código de vinculación"
+                      Style="{StaticResource BaseButton}"
+                      MinWidth="210"
+                      Margin="0,0,8,8"
+                      Click="OnGeneratePairingCodeClick" />
+            </WrapPanel>
+
+            <TextBlock x:Name="PairingCodeText"
+                       Style="{StaticResource MutedText}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,12" />
+
+            <TextBlock Text="CHATS AUTORIZADOS" Style="{StaticResource SectionTitle}" />
+            <ListBox x:Name="ChatsList" Height="104" Margin="0,0,0,8">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,2">
+                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding ChatId, StringFormat='Chat {0}'}"
+                               Style="{StaticResource MutedText}" />
+                    <TextBlock Text="{Binding LinkedUserId, StringFormat='Cuenta vinculada: {0}'}"
+                               Style="{StaticResource MutedText}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button x:Name="RevokeChatButton"
+                    Content="Quitar acceso al chat seleccionado"
+                    Style="{StaticResource BaseButton}"
+                    HorizontalAlignment="Left"
+                    MinWidth="260"
+                    Click="OnRevokeChatClick" />
+
+            <TextBlock x:Name="AssistantMessageText"
+                       Foreground="{DynamicResource SuccessBrush}"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed"
+                       Margin="0,12,0,0" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ErrorText"
+                   Foreground="{DynamicResource DangerBrush}"
+                   TextWrapping="Wrap"
+                   Visibility="Collapsed"
+                   Margin="0,14,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Margin="0,14,0,0">
+      <Button x:Name="CancelButton"
+              Content="Cancelar"
+              Style="{StaticResource BaseButton}"
+              Click="OnCancelClick"
+              MinWidth="100" />
+      <Button x:Name="SaveButton"
+              Content="Guardar"
+              Style="{StaticResource PrimaryButton}"
+              MinWidth="120"
+              Click="OnSaveClick" />
+    </StackPanel>
+  </Grid>
+</UserControl>

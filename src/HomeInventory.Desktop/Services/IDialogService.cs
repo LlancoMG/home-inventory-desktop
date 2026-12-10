@@ -88,6 +88,18 @@ public interface IDialogService
 
     bool ShowNotifications();
 
+    // Paneles desplegables de la barra superior. Terminan cuando el panel se
+    // cierra y devuelven si hubo cambios (o si se guardó). Por defecto usan
+    // las ventanas de siempre, para los servicios que no tienen contenedor.
+
+    Task<bool> ShowLoansPanelAsync() => Task.FromResult(ShowLoans());
+
+    Task<bool> ShowNotificationsPanelAsync() => Task.FromResult(ShowNotifications());
+
+    Task<bool> ShowPreferencesPanelAsync() => Task.FromResult(ShowPreferences());
+
+    Task<bool> ShowAccountPanelAsync() => Task.FromResult(ShowChangePassword());
+
     /// <summary>
     /// Abre la vista 3D del espacio indicado a partir de su diseño completo
     /// (posiciones absolutas). Si hay un resultado de búsqueda, se resalta y la

@@ -332,10 +332,11 @@
                   Style="{StaticResource BaseButton}"
                   Command="{Binding AddSpaceCommand}"
                   ToolTip="Nuevo espacio (Ctrl+Shift+N)" />
+          <!-- Préstamos: abre su panel; el número es lo que sigue prestado (rojo si hay vencidos). -->
           <Button Style="{StaticResource BaseButton}"
                   Command="{Binding OpenLoansCommand}"
-                  ToolTip="Lo que presté"
-                  AutomationProperties.Name="Lo que presté">
+                  ToolTip="{Binding LoansToolTip}"
+                  AutomationProperties.Name="Préstamos">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource IconLoanGeometry}"
                     Style="{StaticResource IconGlyph}"
@@ -343,6 +344,40 @@
                     Height="16"
                     Margin="0,0,6,0" />
               <TextBlock Text="Préstamos" VerticalAlignment="Center" />
+              <Border MinWidth="18"
+                      Height="18"
+                      CornerRadius="9"
+                      Padding="5,0"
+                      Margin="8,0,0,0"
+                      VerticalAlignment="Center"
+                      Visibility="{Binding HasActiveLoans, Converter={StaticResource BoolToVisibility}}">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding HasOverdueLoans}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding ActiveLoanCount}"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasOverdueLoans}" Value="True">
+                          <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </Border>
             </StackPanel>
           </Button>
 
@@ -402,8 +437,8 @@
           <Button Style="{StaticResource IconButton}"
                   Margin="0"
                   Command="{Binding ChangePasswordCommand}"
-                  ToolTip="Cuenta: cambiar contraseña"
-                  AutomationProperties.Name="Cambiar contraseña">
+                  ToolTip="Cuenta"
+                  AutomationProperties.Name="Cuenta">
             <Path Data="{StaticResource IconAccountGeometry}" Style="{StaticResource IconGlyph}" />
           </Button>
         </StackPanel>
@@ -2221,5 +2256,73 @@
         </StackPanel>
       </Grid>
     </Border>
+
+    <!--
+      Panel desplegable de la barra superior (notificaciones, préstamos,
+      configuración y cuenta). Se abre debajo de la barra, a la derecha y por
+      encima del contenido; se cierra con la X, Esc, un clic afuera o volviendo
+      a pulsar su botón. Ver PanelHost en MainWindow.xaml.cs.
+    -->
+    <Grid x:Name="PanelOverlay"
+          Grid.Row="1"
+          Grid.RowSpan="3"
+          Panel.ZIndex="50"
+          Visibility="Collapsed">
+      <Border Background="Transparent"
+              MouseDown="OnPanelOverlayMouseDown" />
+      <Border x:Name="PanelDrawer"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Top"
+              Width="460"
+              Margin="0,0,0,8"
+              Background="{DynamicResource PanelBrush}"
+              BorderBrush="{DynamicResource BorderStrongBrush}"
+              BorderThickness="1"
+              CornerRadius="{StaticResource PanelCornerRadius}"
+              Effect="{StaticResource SoftShadow}"
+              RenderTransformOrigin="1,0"
+              AutomationProperties.Name="{Binding Text, ElementName=PanelTitleText}">
+        <Border.RenderTransform>
+          <TranslateTransform x:Name="PanelDrawerOffset" />
+        </Border.RenderTransform>
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="18,14,10,10">
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource IconButton}"
+                    Width="30"
+                    Height="30"
+                    Margin="0"
+                    Click="OnPanelCloseClick"
+                    ToolTip="Cerrar (Esc)"
+                    AutomationProperties.Name="Cerrar panel">
+              <Path Data="{StaticResource IconCloseGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Width="14"
+                    Height="14" />
+            </Button>
+            <Path x:Name="PanelTitleIcon"
+                  DockPanel.Dock="Left"
+                  Style="{StaticResource IconGlyph}"
+                  Stroke="{DynamicResource AccentBrush}"
+                  Margin="0,0,10,0"
+                  VerticalAlignment="Center" />
+            <TextBlock x:Name="PanelTitleText"
+                       FontFamily="{StaticResource AppDisplayFontFamily}"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+          <Border Grid.Row="0"
+                  VerticalAlignment="Bottom"
+                  BorderBrush="{DynamicResource BorderBrush}"
+                  BorderThickness="0,0,0,1" />
+          <ContentPresenter x:Name="PanelContent" Grid.Row="1" />
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </Window>

@@ -25,7 +25,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 ## 3. Funcionalidad principal implementada en Desktop
 
 - Casos de uso de espacios, categorías/campos dinámicos, artículos, lotes y movimientos (T-3.11: eliminar lotes y artículos con stock); búsqueda FTS5 con código de barras exacto; adjuntos, autenticación/cuentas, hogares y preferencias.
-- Préstamos/devoluciones, evaluación periódica de alertas, deduplicación, resolución/reapertura y centro de notificaciones.
+- Préstamos/devoluciones, alertas periódicas y centro de notificaciones. T-12.07: préstamos, avisos, configuración y cuenta en paneles desplegables (`IPanelHost`, ventanas de respaldo); flecha «subir» en la tabla.
 - Plano principal único: habitaciones y objetos anidados se ven sin abrir subplanos. Búsqueda resalta el contenedor en 2D/3D.
 - Paredes editables y persistentes, puertas y aberturas con historial; geometría 3D de habitaciones, culling según cámara y navegación por teclado/rueda.
 - Editor 3D: arrastre X/Z, altura con `Mayús`, inspector en mm (solo dígitos, `Enter`/salida), giro Y, bloqueo e historial compartido. T-10.02: asas de tamaño por eje, sub muebles en dos clics, menú contextual y duplicado sin artículos; puertas/aberturas se ocultan con su pared (zócalo 12 cm). Sin marcadores de artículos 3D.
@@ -53,15 +53,15 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 | Fecha | Actualización |
 |---|---|
 | 2026-10-14–12-01 | Dominio, casos de uso, API (retirada después), interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas y movimiento 3D. |
-| 2026-12-04 | Plano principal único y búsqueda resaltada en 2D/3D. T-9.06: rendimiento 3D con 341 cajas (23 ms geometría, 48 ms carga) y refresco incremental de materiales. Suite Desktop validada: 1.203 pruebas. |
-| 2026-12-06 | Planificación F14 (ADR-022/023, T-14.01 a T-14.07). |
-| 2026-12-06–07 | T-14.01 a T-14.06: puertos y conversación, gateway de Telegram, cliente de Gemini, consultas, alta por foto y seguridad (DPAPI, lista blanca, límites, auditoría, Ajustes). Modelo por defecto `gemini-3.5-flash-lite`; URL absolutas en el gateway (el `:` del token se leía como esquema). |
+| 2026-12-04 | Plano principal único y búsqueda resaltada en 2D/3D. T-9.06: rendimiento 3D con 341 cajas y refresco incremental de materiales. |
+| 2026-12-06–07 | Plan F14 (ADR-022/023) y T-14.01 a T-14.06: Telegram, Gemini (`gemini-3.5-flash-lite`), consultas, alta por foto y seguridad. URL absolutas en el gateway (el `:` del token se leía como esquema). |
 | 2026-12-08 | T-14.08/09: alta por texto, comidas, búsqueda sin tildes, eliminar/mover con confirmación y notas de voz. Suite de 1.551. |
 | 2026-12-09 | T-14.10: MIME por extensión (Telegram manda `application/octet-stream`); mensajes HTML (`AssistantText`). |
 | 2026-12-09 | ADR-024: se retiran app móvil, `HomeInventory.Api`, consulta de códigos y Tailscale; alertas en `AlertEvaluationService`. Migración `RemoveRefreshTokens` (solo `refresh_tokens`, con respaldo). |
-| 2026-12-09 | T-12.06: sistema visual en `Themes/`, login, icono (también en el primer arranque), parpadeo 3D, iconos de línea, detalle en tarjetas, paleta sin ayuda fija y tabla con columnas ajustables. |
+| 2026-12-09 | T-12.06: sistema visual en `Themes/`, login, icono, parpadeo 3D, detalle en tarjetas, paleta y tabla ajustable. |
 | 2026-12-09 | T-14.11: cantidad en la frase («2 leches»), vencimientos sin Gemini, recetas por vencimiento y resumen diario. |
 | 2026-12-09 | T-14.12: Gemini da el recuadro (`box_2d`) de cada artículo; al confirmar se guarda cifrado el recorte como foto del artículo nuevo (ADR-023 actualizado). «✏️ Cambiar nombre» en la vista previa de foto, texto y voz. Suite de 1.554. |
 | 2026-12-10 | T-10.02: corte 3D de puertas/aberturas con su pared, marcadores 3D retirados, asas por eje, selección en dos clics, campos numéricos, menú contextual y `DuplicateSpaceHandler`. Suite de 1.597. |
 | 2026-12-10 | T-3.11: `DeleteLot` (CU-36), `DeleteItemCommand.DeleteActiveLots`, «−1» y papelera por lote. Suite de 1.612 (964 Domain, 648 Desktop). |
 | 2026-12-10 | Plano 2D: sub espacios en dos clics, margen de paneo y zoom al centro, imanes de paredes (`PlanWallSnapCalculator`, `Alt` libre) y búsqueda en dorado; asas 3D chicas y ayuda que se oculta. |
+| 2026-12-10 | T-12.07: paneles desplegables, préstamos rediseñados (filtros con contadores, plazos, devolución en la tarjeta), flecha para subir de nivel y sub muebles al primer clic. |

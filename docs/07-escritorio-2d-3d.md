@@ -336,6 +336,21 @@ Todos los controles salen de `Themes/BaseStyles.xaml` y los colores de `Themes/D
 
 La pantalla de carga es una tarjeta sin marco con sombra, logotipo y barra de progreso indeterminada animada. El inicio de sesión tiene dos columnas: presentación de la app con el degradado de marca a la izquierda y formulario a la derecha, con mensajes de estado y error en tarjetas suaves. Registro, cambio de contraseña, confirmación, préstamos, notificaciones y ajustes usan el mismo encabezado `PageTitle`.
 
+### 8.2 Paneles desplegables y navegación entre niveles (T-12.07)
+
+Préstamos, notificaciones, configuración y cuenta se abren como paneles que bajan desde la barra superior, a la derecha, sobre el plano y la tabla. Antes cada uno abría su propia ventana. Ya no hace falta salir de la pantalla principal.
+
+| Elemento | Regla |
+|---|---|
+| Contenedor | `MainWindow` implementa `IPanelHost` (`Services/PanelHost.cs`): un solo panel abierto a la vez (`PanelDrawer`), con encabezado de icono, título y cerrar, y entrada con fundido y deslizamiento. Se cierra con `Esc`, con un clic fuera o con un segundo clic en el botón que lo abrió (los comandos usan `allow_concurrent_executions`). Con el panel abierto, los atajos del plano no reciben las teclas escritas dentro del panel |
+| Servicio | `IDialogService` suma `Show…PanelAsync`. Por defecto delegan en las ventanas de siempre, que se conservan para los servicios sin contenedor (pruebas, otras ventanas) |
+| Préstamos | `LoansPanel` a todo lo alto (560 px). Filtros en píldoras (`FilterChip`) con contadores: Todos, Vigentes, Vencidos (en rojo si hay) y Devueltos. «Prestar un artículo» despliega el formulario en el lugar, con la disponibilidad del lote, un contacto nuevo sin salir del formulario y atajos de fecha (1 semana, 2 semanas, 1 mes). Las tarjetas van ordenadas por urgencia: primero los vencidos, después los vigentes por fecha y al final los devueltos. Cada tarjeta lleva una franja de estado y un plazo en palabras («Vence en 3 días», «Vence hoy», «Vencido hace 2 días»), en ámbar si vence hoy o mañana y en rojo si ya venció. «Devolver» abre abajo la confirmación con el espacio de origen ya elegido. El botón «Préstamos» de la barra muestra cuántos siguen prestados, en rojo si alguno venció |
+| Notificaciones | `NotificationsPanel` (440 px): tarjetas con franja de severidad y la marca «Nuevo»; la tarjeta elegida despliega Marcar leída, Descartar y Posponer. «Marcar todas como leídas» y un estado vacío «Todo al día» |
+| Configuración | `PreferencesPanel` (480 px): el mismo contenido de `PreferencesWindow`, con Guardar y Cancelar |
+| Cuenta | `AccountPanel` (360 px): avatar con iniciales, nombre, usuario y hogar, y cambio de contraseña en el mismo panel |
+| Subir de nivel | Flecha hacia arriba (`IconArrowUpGeometry`, `IconButton` de 22 px) en el encabezado de la tabla de contenido, sin cambiar su alto. Sube al espacio padre de lo que muestra la tabla, tanto en 2D como en 3D. La descripción emergente nombra el destino («Subir a «Cocina»») y la flecha se desactiva en el nivel más alto |
+| Clic en sub muebles | En el plano 2D, el primer clic sobre un sub mueble anidado elige su contenedor y muestra su información al instante. Cada clic siguiente baja un nivel, igual que en 3D (`ResolvePlanClickTarget`) |
+
 ## 9. Experiencia de uso
 
 - Atajos: `Ctrl+K` buscar, `Ctrl+N` nuevo artículo, `Ctrl+Shift+N` nuevo espacio, `Supr` eliminar con confirmación, `Ctrl+Z/Y`, `F5` actualizar, `Esc` cerrar. En el plano 2D: `WASD` desplaza, `Q`/`E` giran la vista, `F` ajusta la vista, `V`/`R`/`O`/`P` eligen herramienta, `M` activa Paredes y `Mayús+P` la herramienta de puertas. Con Paredes, `Esc` cancela la cadena; con Rectángulo, Óvalo o Polígono, `Esc` descarta el borrador.
