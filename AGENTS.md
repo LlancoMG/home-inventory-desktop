@@ -36,7 +36,7 @@ dotnet test HomeInventory.sln
 dotnet format HomeInventory.sln --verify-no-changes
 ```
 
-Última validación registrada (2026-12-09, T-14.11): .NET SDK 10.0.402; 1.540 pruebas correctas (950 Domain, 590 Desktop), en `Release` con `-m:1`. Esa ejecución no recopiló cobertura.
+Última validación registrada (2026-12-09, T-12.06): .NET SDK 10.0.402; 1.543 pruebas correctas (941 Domain, 602 Desktop), en `Release` con `-m:1`. Las pruebas Desktop corren en serie (`TestAssemblySettings.cs`) porque las vistas WPF/Helix en paralelo fallaban de forma intermitente. Esa ejecución no recopiló cobertura.
 
 ## Reglas esenciales
 
@@ -51,6 +51,8 @@ dotnet format HomeInventory.sln --verify-no-changes
 9. Toda la documentación y los comentarios van en español. Los identificadores van en inglés.
 10. Ante la duda, pregunta antes de implementar.
 11. Valida con pruebas automatizadas, build y análisis estático, y pide al usuario la comprobación visual.
+12. Si una tarea necesita una skill (Claude Code, catálogo de plugins o `.github/skills/`), instálala o cárgala directamente sin pedir permiso y sigue trabajando; solo gratuitas y de fuentes oficiales, y nómbralas en el informe final.
+13. Toda interfaz nueva usa los estilos y colores de `Themes/` (`PrimaryButton`, `BaseButton`, `GhostButton`, `IconButton`, `DangerButton`, `PageTitle`, `SectionTitle`…; ver `docs/07-escritorio-2d-3d.md` §8.1). Nada de colores fijos ni plantillas de botón propias en las vistas.
 
 ## Nomenclatura
 

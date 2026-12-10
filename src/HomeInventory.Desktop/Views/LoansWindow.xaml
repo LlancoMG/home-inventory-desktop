@@ -18,7 +18,7 @@
 
     <Grid Grid.Row="0" Margin="0,0,0,16">
       <StackPanel>
-        <TextBlock Text="LO QUE PRESTÉ" FontSize="22" FontWeight="Bold" />
+        <TextBlock Text="Lo que presté" Style="{StaticResource PageTitle}" />
         <TextBlock Text="Consulta los préstamos, registra uno nuevo y devuelve los artículos a su espacio."
                    Style="{StaticResource MutedText}"
                    Margin="0,6,0,0" />
@@ -250,7 +250,7 @@
                    Style="{StaticResource MutedText}"
                    TextWrapping="Wrap" />
         <TextBlock Text="{Binding ErrorMessage}"
-                   Foreground="#D9534F"
+                   Foreground="{DynamicResource DangerBrush}"
                    TextWrapping="Wrap"
                    Margin="0,4,0,0"
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />

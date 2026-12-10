@@ -15,20 +15,20 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Margin="0,0,0,18">
-      <TextBlock Text="CREAR CUENTA" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+      <TextBlock Text="Crear cuenta" Style="{StaticResource PageTitle}" />
       <TextBlock Text="La cuenta pertenece al hogar de este equipo."
                  Style="{StaticResource MutedText}"
                  Margin="0,6,0,0" />
     </StackPanel>
 
     <StackPanel Grid.Row="1">
-      <TextBlock Text="USUARIO *" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Usuario *" Style="{StaticResource SectionTitle}" />
       <TextBox x:Name="UsernameBox" Margin="0,0,0,12" MaxLength="100" />
 
-      <TextBlock Text="NOMBRE VISIBLE" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Nombre visible" Style="{StaticResource SectionTitle}" />
       <TextBox x:Name="DisplayNameBox" Margin="0,0,0,12" MaxLength="200" />
 
-      <TextBlock Text="CONTRASEÑA *" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Contraseña *" Style="{StaticResource SectionTitle}" />
       <Grid Margin="0,0,0,12">
         <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" />
         <TextBox x:Name="PasswordTextBox" Visibility="Collapsed" TextChanged="OnPasswordTextChanged" />
@@ -37,7 +37,7 @@
         </Button>
       </Grid>
 
-      <TextBlock Text="REPETIR CONTRASEÑA *" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Repetir contraseña *" Style="{StaticResource SectionTitle}" />
       <Grid Margin="0,0,0,12">
         <PasswordBox x:Name="ConfirmPasswordBox" PasswordChanged="OnConfirmPasswordChanged" />
         <TextBox x:Name="ConfirmPasswordTextBox" Visibility="Collapsed" TextChanged="OnConfirmPasswordTextChanged" />
@@ -52,7 +52,7 @@
                  Margin="0,0,0,10" />
 
       <TextBlock x:Name="ErrorText"
-                 Foreground="#D9534F"
+                 Foreground="{DynamicResource DangerBrush}"
                  TextWrapping="Wrap"
                  Visibility="Collapsed" />
     </StackPanel>

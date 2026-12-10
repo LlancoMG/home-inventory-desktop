@@ -219,6 +219,23 @@ public partial class Scene3DView : UserControl
         BuildMarkers();
         ApplyCamera();
         BuildVerticalMoveHandle();
+        MoveTranslucentVisualsToEnd();
+    }
+
+    /// <summary>
+    /// Pasa los contenedores translúcidos al final del árbol visual, de adentro
+    /// hacia afuera, para que los muebles, marcadores y paredes que contienen
+    /// se dibujen antes y no parpadeen detrás del vidrio.
+    /// </summary>
+    private void MoveTranslucentVisualsToEnd()
+    {
+        foreach (var item in Scene3DVisualBuilder.OrderTranslucentForDrawing(_visuals, item => item.Box))
+        {
+            if (Viewport.Children.Remove(item.Visual))
+            {
+                Viewport.Children.Add(item.Visual);
+            }
+        }
     }
 
     /// <summary>
@@ -332,6 +349,8 @@ public partial class Scene3DView : UserControl
             _marker_visuals.Add(visual);
             Viewport.Children.Add(visual);
         }
+
+        MoveTranslucentVisualsToEnd();
     }
 
     private void BuildVerticalMoveHandle()
@@ -1181,6 +1200,7 @@ public partial class Scene3DView : UserControl
         _applied_highlighted_id = null;
         UpdateMaterials();
         BuildVerticalMoveHandle();
+        MoveTranslucentVisualsToEnd();
     }
 
     public async Task<bool> CommitSelectedEditorTransformAsync()

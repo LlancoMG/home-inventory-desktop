@@ -36,10 +36,46 @@ public static class Scene3DVisualBuilder
 {
     public const double room_floor_elevation_tolerance_centimeters = 0.1;
     public const double floor_contact_offset_centimeters = 0.1;
+
+    /// <summary>
+    /// Separación horizontal extra por cada nivel de anidamiento. Un mueble
+    /// apoyado contra la pared de su contenedor tendría la cara en el mismo
+    /// plano que la del padre y el búfer de profundidad las alternaría
+    /// (parpadeo). Con 5 mm por nivel (más que el desfase máximo entre hermanos) la cara interior siempre queda detrás.
+    /// </summary>
+    public const double nested_inset_step_centimeters = 0.5;
+
+    /// <summary>
+    /// Paso de la separación determinista entre hermanos. Dos muebles del
+    /// mismo nivel con medidas y posición iguales (por ejemplo, recién
+    /// creados en el origen) serían coplanares; cada uno recibe un desfase
+    /// distinto según su identificador para que nunca coincidan.
+    /// </summary>
+    public const double sibling_inset_step_centimeters = 0.08;
+
+    private const int sibling_inset_variants = 5;
     private const int ellipse_segments = 64;
 
     public static IReadOnlyList<Scene3DVisual> Build(IReadOnlyList<Scene3DBox> boxes) =>
         boxes.Select(BuildVisual).ToList();
+
+    public static bool IsTranslucent(Scene3DBox box) => box.Opacity < 1;
+
+    /// <summary>
+    /// Orden de dibujo de las cajas translúcidas. WPF no ordena las
+    /// transparencias: si un contenedor translúcido se dibuja antes que su
+    /// contenido, su profundidad tapa a los muebles interiores y, al girar la
+    /// cámara, aparecen y desaparecen. Se dibujan al final y de adentro hacia
+    /// afuera (mayor anidamiento primero) para que cada vidrio se mezcle sobre
+    /// lo que ya contiene.
+    /// </summary>
+    public static IReadOnlyList<T> OrderTranslucentForDrawing<T>(
+        IEnumerable<T> items,
+        Func<T, Scene3DBox> box_selector) =>
+        items
+            .Where(item => IsTranslucent(box_selector(item)))
+            .OrderByDescending(item => box_selector(item).NestingDepth)
+            .ToList();
 
     public static Scene3DVisual BuildVisual(Scene3DBox box)
     {
@@ -173,10 +209,12 @@ public static class Scene3DVisualBuilder
         // ambas caras coincidieran, el búfer de profundidad las alternaría y la
         // vista parpadearía al girar la cámara. La separación es invisible a
         // simple vista y no afecta a la selección ni a las colisiones.
-        min_x += floor_contact_offset_centimeters;
-        max_x -= floor_contact_offset_centimeters;
-        min_z += floor_contact_offset_centimeters;
-        max_z -= floor_contact_offset_centimeters;
+        var inset = CalculateHorizontalInset(box);
+        min_x += inset;
+        max_x -= inset;
+        min_z += inset;
+        max_z -= inset;
+        max_y -= CalculateTopInset(box, max_y - min_y);
 
         var faces = new List<Scene3DFace>(4);
         var models = new List<GeometryModel3D>(5);
@@ -244,7 +282,8 @@ public static class Scene3DVisualBuilder
         min_y += visual_layer_offset + floor_contact_offset_centimeters;
         max_y += visual_layer_offset + floor_contact_offset_centimeters;
         var floor_y = min_y - (box.NestingDepth > 0 ? floor_contact_offset_centimeters : 0);
-        var boundary = GetBoundaryPoints(box, floor_contact_offset_centimeters);
+        max_y -= CalculateTopInset(box, max_y - min_y);
+        var boundary = GetBoundaryPoints(box, CalculateHorizontalInset(box));
         var orientation = CalculateSignedArea(boundary) >= 0 ? 1 : -1;
         var faces = new List<Scene3DFace>(boundary.Count);
         var models = new List<GeometryModel3D>(boundary.Count + 1);
@@ -288,7 +327,7 @@ public static class Scene3DVisualBuilder
     private static MeshGeometry3D CreateShapePrismMesh(Scene3DBox box)
     {
         var inset = !box.IsFloor && box.Id != Guid.Empty
-            ? floor_contact_offset_centimeters
+            ? CalculateHorizontalInset(box)
             : 0;
         var boundary = GetBoundaryPoints(box, inset);
         var orientation = CalculateSignedArea(boundary) >= 0 ? 1 : -1;
@@ -305,6 +344,7 @@ public static class Scene3DVisualBuilder
             var visual_layer_offset = box.NestingDepth * floor_contact_offset_centimeters;
             min_y += visual_layer_offset;
             max_y += visual_layer_offset;
+            max_y -= CalculateTopInset(box, max_y - min_y);
         }
 
         var positions = new Point3DCollection();
@@ -697,6 +737,50 @@ public static class Scene3DVisualBuilder
         return ((x * cos) + (z * sin), (-x * sin) + (z * cos));
     }
 
+    /// <summary>
+    /// Separación horizontal de las caras respecto del borde lógico: la base
+    /// evita coincidir con espacios contiguos, el anidamiento deja cada hijo
+    /// dentro de su contenedor y el desfase por identificador separa hermanos
+    /// superpuestos. Se limita a una fracción del lado para no deformar cajas
+    /// pequeñas. No afecta a la selección, las colisiones ni las medidas.
+    /// </summary>
+    public static double CalculateHorizontalInset(Scene3DBox box)
+    {
+        var inset = floor_contact_offset_centimeters
+            + (Math.Max(0, box.NestingDepth) * nested_inset_step_centimeters)
+            + CalculateSiblingInset(box.Id);
+        return Math.Min(inset, Math.Min(box.Width, box.Depth) / 4);
+    }
+
+    /// <summary>
+    /// Cuánto se baja la cara superior: un hijo a ras del borde superior de
+    /// su contenedor o un hermano de la misma altura quedan por debajo y no
+    /// compiten por el mismo plano.
+    /// </summary>
+    public static double CalculateTopInset(Scene3DBox box, double height)
+    {
+        if (box.IsFloor || box.Id == Guid.Empty || height <= 0)
+        {
+            return 0;
+        }
+
+        var inset = (Math.Max(0, box.NestingDepth) * nested_inset_step_centimeters)
+            + CalculateSiblingInset(box.Id);
+        return Math.Min(inset, height / 4);
+    }
+
+    private static double CalculateSiblingInset(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return 0;
+        }
+
+        // El último byte del Guid es aleatorio y estable para cada espacio.
+        var variant = id.ToByteArray()[15] % sibling_inset_variants;
+        return variant * sibling_inset_step_centimeters;
+    }
+
     public static MeshGeometry3D CreateBoxMesh(Scene3DBox box)
     {
         var min_x = box.CenterX - (box.Width / 2);
@@ -716,14 +800,16 @@ public static class Scene3DVisualBuilder
             var visual_layer_offset = box.NestingDepth * floor_contact_offset_centimeters;
             min_y += visual_layer_offset;
             max_y += visual_layer_offset;
+            max_y -= CalculateTopInset(box, max_y - min_y);
         }
 
         if (!box.IsFloor && box.Id != Guid.Empty)
         {
-            min_x += floor_contact_offset_centimeters;
-            max_x -= floor_contact_offset_centimeters;
-            min_z += floor_contact_offset_centimeters;
-            max_z -= floor_contact_offset_centimeters;
+            var inset = CalculateHorizontalInset(box);
+            min_x += inset;
+            max_x -= inset;
+            min_z += inset;
+            max_z -= inset;
         }
 
         var positions = new Point3DCollection(24);
