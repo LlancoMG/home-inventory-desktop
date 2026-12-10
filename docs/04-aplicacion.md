@@ -38,6 +38,9 @@ En `T-2.05` se completaron los casos de uso de stock `CU-30` a `CU-35` en `HomeI
 - **`CU-33` TransferLot:** traslado total o parcial de un lote a otro espacio con fusión automática si coincide vencimiento (RN-08).
 - **`CU-34` MoveItem:** traslado de todos los lotes activos de un artículo hacia un espacio destino.
 - **`CU-35` GetMovementHistory:** historial cronológico de movimientos de stock con filtrado por artículo o lote.
+- **`CU-36` DeleteLot** (`T-3.11`): elimina un lote completo. Si le queda stock registra un movimiento `Out` por esa cantidad (motivo indicado o «Lote eliminado»), lo deja agotado y aplica el borrado lógico, de modo que deja de listarse pero el historial se conserva. Avisa `ChangedByOther` como `RemoveStock`. Un préstamo abierto de ese lote se sigue pudiendo devolver: el lote de devolución queda sin vencimiento (comportamiento previo de `ReturnLoan`).
+
+En `T-3.11` `DeleteItemCommand` suma `DeleteActiveLots`: con `true`, `DeleteItemHandler` vacía y elimina primero cada lote con stock (motivo «Artículo eliminado», misma lógica que `CU-36`) y luego borra el artículo, todo en un único `SaveChangesAsync`. Sin la marca, un artículo con stock sigue fallando con `Item.HasContent`.
 
 En `T-2.06` se completó la búsqueda `CU-40` en `HomeInventory.Application.Search`:
 - **`CU-40` SearchItems:** búsqueda con integración de servicio FTS5 (`ISearchService`), preservación de ranking BM25, filtros por categoría, espacio y estado (`LowStock`, `OutOfStock`, `ExpiringSoon` evaluado con `IClock` y RN-07), y resolución jerárquica de la ruta de ubicación (breadcrumb: `Casa › Habitación › Mueble`). Desde 2026-11-06 también resuelve el código de barras por coincidencia exacta antes de combinar con FTS5, para encontrar artículos antiguos por código sin reindexar.
@@ -149,7 +152,7 @@ El editor de escritorio también usa `GetSpaceOpeningsHandler` para leer paredes
 `CU-20` CreateItem (con primer lote) · `CU-21` UpdateItem · `CU-22` DeleteItem · `CU-23` GetItemDetail (datos y ruta de ubicación) · `CU-24` AttachPhoto · ~~`CU-25` LookupBarcode~~ (retirado)
 
 ### Stock
-`CU-30` AddStock · `CU-31` RemoveStock · `CU-32` AdjustStock · `CU-33` TransferLot · `CU-34` MoveItem (traslado completo) · `CU-35` GetMovementHistory
+`CU-30` AddStock · `CU-31` RemoveStock · `CU-32` AdjustStock · `CU-33` TransferLot · `CU-34` MoveItem (traslado completo) · `CU-35` GetMovementHistory · `CU-36` DeleteLot
 
 ### Búsqueda
 `CU-40` SearchItems (texto, filtros por categoría, espacio y estado; devuelve coincidencias con su ubicación)

@@ -190,6 +190,22 @@ public sealed class InventoryService : IInventoryService
             .HandleAsync(new DeleteItemCommand(item_id), cancellation_token);
     }
 
+    public async Task<Result> DeleteItemWithLotsAsync(Guid item_id, CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new DeleteItemHandler(db_context, _current_user, _clock)
+            .HandleAsync(new DeleteItemCommand(item_id, DeleteActiveLots: true), cancellation_token);
+    }
+
+    public async Task<Result> DeleteLotAsync(
+        DeleteLotCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new DeleteLotHandler(db_context, _current_user, _clock)
+            .HandleAsync(command, cancellation_token);
+    }
+
     public async Task<Result<Guid>> AddStockAsync(
         AddStockCommand command,
         CancellationToken cancellation_token = default)

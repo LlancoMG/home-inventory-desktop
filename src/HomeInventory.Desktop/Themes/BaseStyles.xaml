@@ -862,6 +862,23 @@
 
   <Geometry x:Key="IconPinGeometry">M 12,21.5 C 12,21.5 5,14.5 5,9.5 A 7,7 0 0 1 19,9.5 C 19,14.5 12,21.5 12,21.5 Z M 12,7 A 2.5,2.5 0 1 0 12,12 A 2.5,2.5 0 1 0 12,7 Z</Geometry>
   <Geometry x:Key="IconSearchGeometry">M 10.5,4 A 6.5,6.5 0 1 0 10.5,17 A 6.5,6.5 0 1 0 10.5,4 Z M 15.3,15.3 L 20,20</Geometry>
+  <Geometry x:Key="IconTrashGeometry">M 4,7 H 20 M 9,7 V 4 H 15 V 7 M 6.5,7 L 7.5,20.5 H 16.5 L 17.5,7 M 10,11 V 16.5 M 14,11 V 16.5</Geometry>
+
+  <!--
+    Acciones dentro de una fila de lista (por ejemplo, cada lote): más chicas
+    que IconButton para no agrandar la fila; la destructiva toma el tono de peligro.
+  -->
+  <Style x:Key="RowIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style x:Key="RowDangerIconButton" TargetType="Button" BasedOn="{StaticResource RowIconButton}">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
 
   <Style x:Key="IconGlyph" TargetType="Path">
     <Setter Property="Width" Value="18" />

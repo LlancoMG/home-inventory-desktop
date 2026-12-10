@@ -6,7 +6,7 @@ using HomeInventory.Domain.Items;
 
 namespace HomeInventory.Desktop.ViewModels;
 
-public sealed class ItemLotRowViewModel
+public sealed class ItemLotRowViewModel : ILotRowViewModel
 {
     public ItemLotRowViewModel(ItemStockLotDto lot, DateOnly today)
     {
@@ -39,9 +39,13 @@ public sealed class ItemLotRowViewModel
     public string QuantityLabel => DisplayText.ForQuantity(Quantity);
 
     public string StatusLabel => Status == "Active" ? "Activo" : "Agotado";
+
+    Guid ILotRowViewModel.LotId => Id;
+
+    public string Description => $"el lote en «{SpaceName}» ({ExpiryLabel.ToLowerInvariant()})";
 }
 
-public sealed class SpaceLotRowViewModel
+public sealed class SpaceLotRowViewModel : ILotRowViewModel
 {
     public SpaceLotRowViewModel(SpaceStockLotDto lot, DateOnly today)
     {
@@ -75,6 +79,8 @@ public sealed class SpaceLotRowViewModel
     public bool IsExpiringSoon { get; }
 
     public string QuantityLabel => DisplayText.ForQuantity(Quantity);
+
+    public string Description => $"el lote de «{ItemName}» ({ExpiryLabel.ToLowerInvariant()})";
 
     public string UnitLabel =>
         Enum.TryParse<UnitOfMeasure>(Unit, out var unit) ? DisplayText.ForUnit(unit) : Unit;
