@@ -40,7 +40,8 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Respaldos automáticos cifrados | Base y fotos hacia disco externo o nube, con restauración probada |
 | Roles | Administrador, Editor y Solo lectura, aplicados en cada caso de uso |
 | Auditoría completa | Quién cambió qué y cuándo, con visor |
-| Análisis de dependencias | `dotnet list package --vulnerable` en CI; Dependabot pendiente en T-11.05 |
+| Análisis de dependencias | Implementado en `T-11.05` (2026-12-10): la CI falla si `dotnet list package --vulnerable --include-transitive` encuentra algún paquete vulnerable, y Dependabot propone cada semana actualizaciones de NuGet y de Actions |
+| Cabeceras de seguridad HTTP | No aplica desde ADR-024: la app no expone API HTTP ni abre puertos (decisión del usuario, 2026-12-10) |
 | Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
 

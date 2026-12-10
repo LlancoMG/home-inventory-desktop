@@ -1,0 +1,22 @@
+# Dependabot revisa cada semana los paquetes NuGet y las acciones de la CI
+# y abre un PR por actualización. Los PR pasan por la misma CI y revisión
+# que cualquier otro cambio; nunca se fusionan solos.
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
