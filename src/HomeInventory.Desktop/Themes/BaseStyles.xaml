@@ -843,6 +843,7 @@
   <Geometry x:Key="IconSunGeometry">M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8 Z M 12,2 V 4.5 M 12,19.5 V 22 M 2,12 H 4.5 M 19.5,12 H 22 M 4.9,4.9 L 6.7,6.7 M 17.3,17.3 L 19.1,19.1 M 4.9,19.1 L 6.7,17.3 M 17.3,6.7 L 19.1,4.9</Geometry>
   <Geometry x:Key="IconMoonGeometry">M 20,14.5 A 8.5,8.5 0 1 1 9.5,4 A 6.8,6.8 0 0 0 20,14.5 Z</Geometry>
   <Geometry x:Key="IconLoanGeometry">M 4,8 H 17 M 13,4 L 17,8 L 13,12 M 20,16 H 7 M 11,12 L 7,16 L 11,20</Geometry>
+  <Geometry x:Key="IconArrowUpGeometry">M 12,20 V 5 M 5.5,11.5 L 12,5 L 18.5,11.5</Geometry>
   <!-- Herramientas del plano y acciones de vista -->
   <Geometry x:Key="ToolSelectGeometry">M 6,3 L 6,19 L 10.2,15 L 13,21 L 15.6,19.8 L 12.8,13.9 L 18.5,13.6 Z</Geometry>
   <Geometry x:Key="ToolRectangleGeometry">M 5.5,5 H 18.5 A 1.5,1.5 0 0 1 20,6.5 V 17.5 A 1.5,1.5 0 0 1 18.5,19 H 5.5 A 1.5,1.5 0 0 1 4,17.5 V 6.5 A 1.5,1.5 0 0 1 5.5,5 Z</Geometry>

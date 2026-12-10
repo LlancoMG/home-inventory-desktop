@@ -49,6 +49,7 @@ public sealed class MainViewModel : ObservableObject
     private Guid? _scene_3d_highlight_space_id;
     private IReadOnlyDictionary<Guid, int> _scene_3d_item_counts = new Dictionary<Guid, int>();
     private Guid? _content_space_id;
+    private Guid? _content_parent_id;
     private string _content_space_name = string.Empty;
     private SpaceContentRowViewModel? _selected_content_row;
     private int _scene_3d_revision;
@@ -167,6 +168,7 @@ public sealed class MainViewModel : ObservableObject
         SearchCommand = Register(new AsyncRelayCommand(() => SearchAsync(), on_error: HandleCommandError));
         ClearSearchCommand = Register(new RelayCommand(ClearSearch));
         GoUpCommand = Register(new AsyncRelayCommand(GoUpAsync, () => SelectedSpace?.ParentId is not null, HandleCommandError));
+        ContentGoUpCommand = Register(new AsyncRelayCommand(ContentGoUpAsync, () => CanContentGoUp, HandleCommandError));
         AddItemCommand = Register(new AsyncRelayCommand(
             () => AddItemAsync(),
             () => StorableSpaces.Count > 0,
@@ -299,6 +301,9 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ClearSearchCommand { get; }
 
     public AsyncRelayCommand GoUpCommand { get; }
+
+    /// <summary>Flecha sobre la tabla: vuelve al espacio que contiene al que se está viendo.</summary>
+    public AsyncRelayCommand ContentGoUpCommand { get; }
 
     public AsyncRelayCommand AddItemCommand { get; }
 
@@ -2122,6 +2127,41 @@ public sealed class MainViewModel : ObservableObject
             + "Ctrl + clic para seleccionar varios.";
     }
 
+    /// <summary>
+    /// Espacio que debe seleccionar un clic sobre <paramref name="clicked_space"/>.
+    /// Un sub mueble fuera del foco no se elige de entrada: el primer clic
+    /// selecciona el mueble que lo contiene (el que se puede editar) y, con él
+    /// seleccionado, cada clic baja un nivel hasta el sub mueble, igual que en 3D.
+    /// </summary>
+    public PlanSpaceViewModel ResolvePlanClickTarget(PlanSpaceViewModel clicked_space)
+    {
+        ArgumentNullException.ThrowIfNull(clicked_space);
+        if (clicked_space.IsInteractive)
+        {
+            return clicked_space;
+        }
+
+        // Cadena desde el clicado hacia arriba hasta el primer espacio editable.
+        var chain = new List<PlanSpaceViewModel> { clicked_space };
+        var visited = new HashSet<Guid> { clicked_space.Id };
+        var cursor = clicked_space;
+        while (!cursor.IsInteractive
+            && cursor.ParentId is Guid parent_id
+            && visited.Add(parent_id)
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent)
+        {
+            chain.Insert(0, parent);
+            cursor = parent;
+        }
+
+        var selected_index = SelectedPlanSpace is { } selected
+            ? chain.FindIndex(candidate => candidate.Id == selected.Id)
+            : -1;
+        return selected_index >= 0
+            ? chain[Math.Min(selected_index + 1, chain.Count - 1)]
+            : chain[0];
+    }
+
     public void ActivateSelectedPlanSpace(PlanSpaceViewModel plan_space)
     {
         ArgumentNullException.ThrowIfNull(plan_space);
@@ -2247,6 +2287,7 @@ public sealed class MainViewModel : ObservableObject
             .ToList();
 
         _content_space_id = target_space.Id;
+        _content_parent_id = target_space.Id == SelectedSpace?.Id ? SelectedSpace.ParentId : target_space.ParentId;
         _content_space_name = target_space.Name;
         SelectedContentRow = null;
         ContentRows.Clear();
@@ -2256,6 +2297,8 @@ public sealed class MainViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentGoUpToolTip));
+        ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
         OnPropertyChanged(nameof(HasContentRows));
     }
@@ -2334,11 +2377,14 @@ public sealed class MainViewModel : ObservableObject
     private void ClearContentRows()
     {
         _content_space_id = null;
+        _content_parent_id = null;
         _content_space_name = string.Empty;
         SelectedContentRow = null;
         SetSelectedDetailSpace(null, 0, []);
         ContentRows.Clear();
         OnPropertyChanged(nameof(ContentTableTitle));
+        OnPropertyChanged(nameof(ContentGoUpToolTip));
+        ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
         OnPropertyChanged(nameof(HasContentRows));
     }
@@ -5041,6 +5087,37 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PlanGridLabel));
         OnPropertyChanged(nameof(PlanScaleBarLabel));
         OnPropertyChanged(nameof(PlanScaleBarWidth));
+    }
+
+    /// <summary>Hay un nivel arriba del espacio cuyo contenido muestra la tabla.</summary>
+    public bool CanContentGoUp => _content_space_id is not null && _content_parent_id is not null;
+
+    public string ContentGoUpToolTip =>
+        _content_parent_id is Guid parent_id && _space_index.TryGetValue(parent_id, out var parent)
+            ? $"Subir a «{parent.Name}»"
+            : "Ya estás en el nivel más alto";
+
+    /// <summary>
+    /// Sube un nivel desde el contenido que muestra la tabla. Dentro del plano
+    /// actual selecciona el contenedor (en 2D y 3D) sin mover la vista; si ya
+    /// se está viendo el espacio completo, abre el espacio que lo contiene.
+    /// </summary>
+    private async Task ContentGoUpAsync()
+    {
+        if (_content_space_id is not Guid content_id || _content_parent_id is not Guid parent_id)
+        {
+            return;
+        }
+
+        if (content_id == SelectedSpace?.Id)
+        {
+            await SelectSpaceByIdInternalAsync(parent_id, preserve_item: false);
+            return;
+        }
+
+        // El contenedor es el espacio que se está viendo: se quita la selección
+        // y la tabla vuelve a mostrar su contenido completo.
+        await SelectSharedSpaceAsync(parent_id == SelectedSpace?.Id ? null : parent_id);
     }
 
     private async Task GoUpAsync()

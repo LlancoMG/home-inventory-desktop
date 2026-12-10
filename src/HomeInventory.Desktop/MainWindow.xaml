@@ -1542,7 +1542,25 @@
             </Grid.RowDefinitions>
 
             <DockPanel Grid.Row="0">
+              <!-- Subir un nivel. Alto fijo y márgenes negativos para no
+                   cambiar la altura de la fila ni mover la tabla o el plano. -->
+              <Button DockPanel.Dock="Left"
+                      Style="{StaticResource IconButton}"
+                      Width="22"
+                      Height="22"
+                      Margin="0,-4,6,-4"
+                      VerticalAlignment="Center"
+                      Command="{Binding ContentGoUpCommand}"
+                      ToolTip="{Binding ContentGoUpToolTip}"
+                      ToolTipService.ShowOnDisabled="True"
+                      AutomationProperties.Name="Subir un nivel">
+                <Path Data="{StaticResource IconArrowUpGeometry}"
+                      Style="{StaticResource IconGlyph}"
+                      Width="14"
+                      Height="14" />
+              </Button>
               <TextBlock Text="{Binding ContentTableTitle}"
+                         VerticalAlignment="Center"
                          Style="{StaticResource SectionTitle}"
                          Margin="0" />
               <TextBlock Text="{Binding ContentTableSummary}"
