@@ -53,6 +53,29 @@ public sealed class MasterKeyManagerTests
         Assert.Throws<ArgumentException>(() => manager.ImportRecoveryKey(Convert.ToBase64String([1, 2, 3])));
     }
 
+    [Fact]
+    public void SaveMasterKey_ReplacesStoredKeyWithoutTemporaryFile()
+    {
+        var data_directory = CreateTemporaryDirectory();
+        try
+        {
+            var manager = new MasterKeyManager(data_directory);
+            Assert.False(manager.HasMasterKey);
+            var new_key = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
+
+            manager.SaveMasterKey(new_key);
+
+            Assert.True(manager.HasMasterKey);
+            Assert.Equal(new_key, new MasterKeyManager(data_directory).GetOrCreateMasterKey());
+            Assert.False(File.Exists(manager.ProtectedKeyPath + ".tmp"));
+            Assert.Throws<ArgumentException>(() => manager.SaveMasterKey(new byte[8]));
+        }
+        finally
+        {
+            Directory.Delete(data_directory, true);
+        }
+    }
+
     private static string CreateTemporaryDirectory()
     {
         var path = Path.Combine(Path.GetTempPath(), $"home-inventory-key-{Guid.NewGuid():N}");

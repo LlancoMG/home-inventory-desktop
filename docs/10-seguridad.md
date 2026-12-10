@@ -44,6 +44,12 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
 
+**Implementado en `T-11.01` (2026-12-10): revisión del cifrado de fotos y rotación de clave.**
+
+- Revisión: cada archivo usa AES-256-GCM con nonce aleatorio de 12 bytes y etiqueta de 16 (`nonce ‖ etiqueta ‖ texto cifrado`), lo que autentica el contenido. Se corrigió: escritura con temporal y reemplazo (un corte no deja fotos truncadas), rutas que vienen de la base aceptadas solo dentro de la carpeta de datos (un registro alterado con `..` o una ruta absoluta ya no lee ni borra archivos ajenos) y el formato quedó en un solo lugar (`PhotoCipher`). Queda como límite conocido que el archivo no se liga a su ruta (sin datos asociados en GCM): cambiarlo exigiría un formato nuevo y no protege contra nada que no permita ya el acceso al disco con la sesión del usuario.
+- Rotación (`MasterKeyRotation`): el usuario la pide desde «Seguridad y respaldo» y se aplica al iniciar, antes de abrir la base. Pasos: copia de la clave actual (todavía protegida con DPAPI), clave nueva y copia de la base en `key-rotation/`; fotos re-cifradas una por una; `PRAGMA rekey` de SQLCipher; recién al final se guarda la clave nueva con DPAPI (temporal y reemplazo) y se borra `key-rotation/`. Si el proceso se corta, el próximo inicio lo retoma: cada foto se prueba primero con la clave nueva y la base también. Si un paso falla, las fotos vuelven a la clave anterior, la base se revierte (o se restaura la copia) y se conserva la clave vieja. Las fotos dañadas no bloquean la rotación: se cuentan y se dejan como están.
+- Después de rotar, la clave de recuperación anterior deja de servir: la app avisa y el panel permite exportar la nueva a un archivo de texto elegido por el usuario.
+
 ## 5. Asistente por Telegram (F14, implementado)
 
 El asistente amplía la superficie de ataque: recibe mensajes de una red externa y envía fotos a un proveedor de IA. Se aplican estas reglas desde la primera versión.

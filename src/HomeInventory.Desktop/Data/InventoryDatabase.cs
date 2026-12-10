@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Households;
@@ -46,6 +46,11 @@ public sealed class InventoryDatabase
     public Guid HouseholdId { get; }
 
     /// <summary>
+    /// Resultado de la rotación de clave aplicada al iniciar, si había una.
+    /// </summary>
+    public KeyRotationOutcome KeyRotation { get; private init; } = new(KeyRotationStatus.NotRequested);
+
+    /// <summary>
     /// Vacía solo el grupo de conexiones de esta base. Es importante no usar
     /// <c>ClearAllPools</c>: en las pruebas hay varias bases abiertas a la vez y
     /// vaciar todos los grupos cerraba conexiones de otros tests en curso.
@@ -67,6 +72,10 @@ public sealed class InventoryDatabase
         var directory = data_directory ?? DesktopPaths.ResolveDataDirectory();
         Directory.CreateDirectory(directory);
 
+        // Una rotación pedida (o cortada) se aplica antes de abrir la base.
+        var key_rotation = await new MasterKeyRotation(directory, database_file_name)
+            .RunPendingAsync(cancellation_token);
+
         var master_key_manager = new MasterKeyManager(directory);
         var master_key = master_key_manager.GetOrCreateMasterKey();
         var household_id = LoadOrCreateHouseholdId(directory);
@@ -84,7 +93,10 @@ public sealed class InventoryDatabase
             .UseSqlite(connection_string)
             .Options;
 
-        var database = new InventoryDatabase(directory, database_path, household_id, master_key, options, connection_string);
+        var database = new InventoryDatabase(directory, database_path, household_id, master_key, options, connection_string)
+        {
+            KeyRotation = key_rotation
+        };
         await database.MigrateAndSeedAsync(seed_demo_data, cancellation_token);
         return database;
     }

@@ -429,6 +429,12 @@
             </Grid>
           </Button>
           <Button Style="{StaticResource IconButton}"
+                  Command="{Binding OpenSecurityCommand}"
+                  ToolTip="Seguridad y respaldo"
+                  AutomationProperties.Name="Seguridad y respaldo">
+            <Path Data="{StaticResource IconShieldGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
+          <Button Style="{StaticResource IconButton}"
                   Command="{Binding OpenPreferencesCommand}"
                   ToolTip="Configuración"
                   AutomationProperties.Name="Configuración">

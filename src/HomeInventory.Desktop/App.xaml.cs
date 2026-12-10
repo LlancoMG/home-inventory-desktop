@@ -39,10 +39,22 @@ public partial class App : System.Windows.Application
             startup_window = new StartupWindow();
             startup_window.Show();
 
+            await AppRestart.WaitForPreviousInstanceAsync(e.Args);
             var database = await InventoryDatabase.InitializeAsync();
             var session = new SessionService(database, new Pbkdf2PasswordHasher());
             startup_window.Close();
             startup_window = null;
+            if (SecurityService.DescribeKeyRotation(database.KeyRotation) is { } rotation_message)
+            {
+                MessageBox.Show(
+                    rotation_message,
+                    "Inventario del Hogar",
+                    MessageBoxButton.OK,
+                    database.KeyRotation.Status == KeyRotationStatus.Rotated
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
+            }
+
             var login_window = new LoginWindow(session);
             login_window.ContentRendered += (_, _) => AppWindowIcon.Apply(login_window);
             if (login_window.ShowDialog() != true)
@@ -83,7 +95,8 @@ public partial class App : System.Windows.Application
                     inventory_service,
                     theme_service,
                     assistant_settings,
-                    _assistant_host),
+                    _assistant_host,
+                    new SecurityService(database)),
                 theme_service);
             _main_view_model = view_model;
 

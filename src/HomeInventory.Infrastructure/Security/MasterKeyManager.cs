@@ -66,12 +66,32 @@ public sealed class MasterKeyManager
         CryptographicOperations.ZeroMemory(master_key);
     }
 
+    public bool HasMasterKey => File.Exists(_protected_key_path);
+
+    /// <summary>
+    /// Reemplaza la clave guardada. La usa la rotación cuando la base y las
+    /// fotos ya quedaron cifradas con la clave nueva.
+    /// </summary>
+    public void SaveMasterKey(byte[] master_key)
+    {
+        ArgumentNullException.ThrowIfNull(master_key);
+        if (master_key.Length != master_key_size)
+        {
+            throw new ArgumentException("La clave maestra no tiene el tamaño esperado.", nameof(master_key));
+        }
+
+        PersistProtectedKey(master_key);
+    }
+
     private void PersistProtectedKey(byte[] master_key)
     {
         var directory = Path.GetDirectoryName(_protected_key_path)!;
         Directory.CreateDirectory(directory);
         var protected_key = ProtectedData.Protect(master_key, null, DataProtectionScope.CurrentUser);
-        File.WriteAllBytes(_protected_key_path, protected_key);
+        // Temporal y reemplazo: un corte nunca deja la clave a medio escribir.
+        var temporary_path = _protected_key_path + ".tmp";
+        File.WriteAllBytes(temporary_path, protected_key);
+        File.Move(temporary_path, _protected_key_path, overwrite: true);
         CryptographicOperations.ZeroMemory(protected_key);
     }
 

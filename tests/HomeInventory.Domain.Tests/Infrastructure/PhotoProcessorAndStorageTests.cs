@@ -1,4 +1,5 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
+using HomeInventory.Infrastructure.Security;
 using HomeInventory.Infrastructure.Storage;
 using SkiaSharp;
 
@@ -141,6 +142,50 @@ public sealed class PhotoProcessorAndStorageTests : IDisposable
         var result = await service.ReadPhotoAsync("photos/does_not_exist.enc");
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task EncryptedPhotoStorageService_PathOutsideDataDirectory_IsIgnored()
+    {
+        var outside_path = Path.Combine(Path.GetTempPath(), $"fuera-{Guid.NewGuid():N}.enc");
+        await File.WriteAllBytesAsync(outside_path, PhotoCipher.Encrypt([1, 2, 3], _key));
+        try
+        {
+            var service = new EncryptedPhotoStorageService(_tempDirectory, _key);
+
+            var read_relative = await service.ReadPhotoAsync($"../{Path.GetFileName(outside_path)}");
+            var read_rooted = await service.ReadPhotoAsync(outside_path);
+            await service.DeletePhotoAsync(outside_path, "../otro.enc");
+
+            Assert.Null(read_relative);
+            Assert.Null(read_rooted);
+            Assert.True(File.Exists(outside_path));
+        }
+        finally
+        {
+            File.Delete(outside_path);
+        }
+    }
+
+    [Fact]
+    public async Task EncryptedPhotoStorageService_StorePhoto_LeavesNoTemporaryFiles()
+    {
+        var service = new EncryptedPhotoStorageService(_tempDirectory, _key);
+        using var imageStream = CreateBitmapStream(200, 100, SKColors.Teal);
+
+        await service.StorePhotoAsync(imageStream, "teal.jpg", "image/jpeg");
+
+        Assert.Empty(Directory.GetFiles(Path.Combine(_tempDirectory, "photos"), "*.tmp"));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_tempDirectory, "photos"), "*.enc").Length);
+    }
+
+    [Fact]
+    public void PhotoCipher_TruncatedPayloadOrWrongKeySize_Fails()
+    {
+        Assert.Throws<CryptographicException>(() => PhotoCipher.Decrypt([1, 2, 3], _key));
+        Assert.False(PhotoCipher.TryDecrypt([1, 2, 3], _key, out var plaintext));
+        Assert.Empty(plaintext);
+        Assert.Throws<ArgumentException>(() => PhotoCipher.Encrypt([1], new byte[16]));
     }
 
     private static MemoryStream CreateBitmapStream(int width, int height, SKColor color)

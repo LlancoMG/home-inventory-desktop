@@ -42,6 +42,12 @@ public sealed partial class TopBarPanelsSmokeTests
     public void AccountAndPreferencesPanels_LoadWithTheTheme(string theme_name) =>
         RenderOnStaThread(theme_name, ("AccountPanel.xaml", null), ("PreferencesPanel.xaml", null));
 
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public void SecurityPanel_LoadsWithTheTheme(string theme_name) =>
+        RenderOnStaThread(theme_name, ("SecurityPanel.xaml", null));
+
     /// <summary>
     /// Carga cada panel desde su XAML sin la clase de código, con sus recursos:
     /// los temas y los convertidores de App.xaml, y lo mide.

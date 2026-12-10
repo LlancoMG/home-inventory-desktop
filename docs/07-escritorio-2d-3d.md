@@ -351,6 +351,14 @@ Préstamos, notificaciones, configuración y cuenta se abren como paneles que ba
 | Subir de nivel | Flecha hacia arriba (`IconArrowUpGeometry`, `IconButton` de 22 px) en el encabezado de la tabla de contenido, sin cambiar su alto. Sube al espacio padre de lo que muestra la tabla, tanto en 2D como en 3D. La descripción emergente nombra el destino («Subir a «Cocina»») y la flecha se desactiva en el nivel más alto |
 | Clic en sub muebles | En el plano 2D, el primer clic sobre un sub mueble anidado elige su contenedor y muestra su información al instante. Cada clic siguiente baja un nivel, igual que en 3D (`ResolvePlanClickTarget`) |
 
+### 8.3 Seguridad y respaldo (F11)
+
+El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema y Configuración, abre el panel `SecurityPanel` (480 px, a todo lo alto) con `SecurityService`. Las operaciones que cambian archivos abiertos (cambio de clave, restauración) se aplican al reiniciar: `AppRestart` lanza la instancia nueva con `--after-exit <pid>` y esta espera a que termine la anterior antes de abrir la base.
+
+| Fecha | Tarea | Cambio |
+|---|---|---|
+| 2026-12-10 | T-11.01 | Sección «Clave de cifrado»: «Exportar clave de recuperación…» (archivo `.txt` elegido por el usuario, con aviso) y «Cambiar clave…» con confirmación; queda pendiente hasta reiniciar («Cancelar cambio pendiente»). Al iniciar se informa el resultado: clave cambiada (pide exportar la nueva clave) o vuelta atrás con el detalle. |
+
 ## 9. Experiencia de uso
 
 - Atajos: `Ctrl+K` buscar, `Ctrl+N` nuevo artículo, `Ctrl+Shift+N` nuevo espacio, `Supr` eliminar con confirmación, `Ctrl+Z/Y`, `F5` actualizar, `Esc` cerrar. En el plano 2D: `WASD` desplaza, `Q`/`E` giran la vista, `F` ajusta la vista, `V`/`R`/`O`/`P` eligen herramienta, `M` activa Paredes y `Mayús+P` la herramienta de puertas. Con Paredes, `Esc` cancela la cadena; con Rectángulo, Óvalo o Polígono, `Esc` descarta el borrador.
