@@ -1513,6 +1513,7 @@ public sealed class MainViewModel : ObservableObject
 
         _scene_3d_selected_space_id = SelectedPlanSpace?.Id;
         OnPropertyChanged(nameof(Scene3DSelectedSpaceId));
+        await ReloadPlanLayoutAsync(space.Id, CancellationToken.None);
         await RefreshScene3DAsync(space, CancellationToken.None);
         if (SelectedSpace?.Id != space.Id)
         {
@@ -1523,6 +1524,25 @@ public sealed class MainViewModel : ObservableObject
     }
 
     private void ShowPlan2D() => IsScene3DMode = false;
+
+    /// <summary>
+    /// Vuelve a leer el diseño del nivel visible. Los cambios guardados desde
+    /// el plano 2D solo actualizan sus espacios, así que la escena 3D y su
+    /// historial partirían de posiciones viejas si se usara la copia anterior.
+    /// </summary>
+    private async Task ReloadPlanLayoutAsync(Guid space_id, CancellationToken cancellation_token)
+    {
+        if (_plan_view_space_id != space_id)
+        {
+            return;
+        }
+
+        var layout_result = await _inventory_service.GetSpaceLayoutAsync(space_id, cancellation_token);
+        if (layout_result.IsSuccess && _plan_view_space_id == space_id)
+        {
+            _plan_layout = layout_result.Value!;
+        }
+    }
 
     /// <summary>
     /// Recalcula la escena desde el layout vigente y los conteos de artículos.

@@ -171,7 +171,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [x] **T-9.09** Rediseño, fase 3: zoom sin recorte, WASD/QE y paleta de herramientas en 2D · 8 h · M · Claude (2026-11-18)
 - [x] **T-9.10** Rediseño, fase 4: cámara 3D con botón izquierdo, WASD/QE y paredes posteriores sin ejes ni ViewCube · 6 h · M · Claude (2026-11-18)
 - [x] **T-9.11** Rediseño, fase 5: paredes y puertas persistentes, migraciones aditivas y dibujo 2D/3D · 14 h · L · Claude (2026-11-18)
-- [ ] **T-9.12** Rediseño, fase 6: pruebas integrales y estabilización del editor · 6 h · M · Claude
+- [x] **T-9.12** Rediseño, fase 6: pruebas integrales y estabilización del editor · 6 h · M · Claude (2026-12-10)
 
 ### F10 · Editor 3D (34 h)
 
@@ -287,6 +287,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-12.06 (icono) | 0,5 h | Icono de la barra de tareas desde el primer arranque: al mostrarse el login y la ventana principal se reenvía el icono grande y pequeño (`AppWindowIcon`, WM_SETICON). 2 pruebas nuevas. |
 | 2026-12-10 | Corrección T-10.02 | 4 h | Asas 3D más chicas y metidas en el vértice; ayuda del visor 3D que se oculta al interactuar. Plano 2D: sub espacios translúcidos que se eligen con un segundo clic, margen de paneo de media ventana con zoom anclado al centro, herramienta Paredes con imanes (15°, longitud por zoom, cruces, alineación a esquinas, `Alt` libre) y relleno dorado del resultado de búsqueda. 24 pruebas nuevas en `PlanEditingTests` y la vista 3D; suite de 1.632 (957 Domain, 675 Desktop). |
 | 2026-12-10 | T-12.07 | 6 h | Préstamos, notificaciones, configuración y cuenta pasan a paneles desplegables desde la barra superior (`IPanelHost`; las ventanas quedan como respaldo). Préstamos rediseñado: filtros con contadores, formulario desplegable con contacto nuevo y atajos de fecha, tarjetas por urgencia con plazo en palabras, devolución desde la tarjeta y contador en el botón. Flecha para subir de nivel en la tabla de contenido (2D y 3D) y primer clic en un sub mueble anidado que elige su contenedor y muestra la información. 19 pruebas nuevas. |
+| 2026-12-10 | T-9.12 | 1,5 h | `EditorIntegrationTests`: 6 pruebas integrales del editor contra la base SQLCipher real (mover, redimensionar y girar en 2D con deshacer/rehacer, persistencia en una sesión nueva, reparentado con sus hijos, movimiento 3D relativo al padre, historial compartido 2D/3D y deshacer tras borrar el espacio). Corrige que la vista 3D se abriera con el diseño anterior a los cambios guardados en 2D (y que su historial partiera de posiciones viejas): `ShowScene3DAsync` vuelve a leer el diseño. Suite completa: 1.674 (964 Domain, 710 Desktop). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 
