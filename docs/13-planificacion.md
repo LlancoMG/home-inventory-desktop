@@ -291,6 +291,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-12.06 (paleta) | 2 h | Paleta de herramientas con iconos propios, descripciones emergentes con nombre, uso y atajo, y grupo «Estructura». Se quita el texto de ayuda fijo bajo la paleta y se compactan los botones para que entren sin desplazamiento; los avisos del dibujo quedan en un recuadro que solo aparece cuando hacen falta. Deshacer, rehacer y girar con iconos de línea. 8 pruebas nuevas. |
 | 2026-12-10 | T-12.06 (tabla) | 1,5 h | Tabla de contenido inferior: columnas redimensionables, ajuste al contenido con doble clic, franjas alternas y marco redondeado. 3 pruebas nuevas (`GridViewColumnFitTests`). |
 | 2026-12-10 | T-12.06 (icono) | 0,5 h | Icono de la barra de tareas desde el primer arranque: al mostrarse el login y la ventana principal se reenvía el icono grande y pequeño (`AppWindowIcon`, WM_SETICON). 2 pruebas nuevas. |
+| 2026-12-10 | Corrección T-10.02 | 4 h | Asas 3D más chicas y metidas en el vértice; ayuda del visor 3D que se oculta al interactuar. Plano 2D: sub espacios translúcidos que se eligen con un segundo clic, margen de paneo de media ventana con zoom anclado al centro, herramienta Paredes con imanes (15°, longitud por zoom, cruces, alineación a esquinas, `Alt` libre) y relleno dorado del resultado de búsqueda. 24 pruebas nuevas en `PlanEditingTests` y la vista 3D; suite de 1.632 (957 Domain, 675 Desktop). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

@@ -21,6 +21,13 @@ public static class PlanViewportCalculator
     public const double fast_pan_step_pixels = 220;
     public const double space_drag_threshold_pixels = 8;
 
+    /// <summary>
+    /// Fracción de la ventana que se agrega alrededor del lienzo. Con media
+    /// ventana por lado cualquier punto del plano puede llevarse al centro,
+    /// como en las apps de planos, y el lienzo nunca queda pegado a una esquina.
+    /// </summary>
+    public const double pan_margin_factor = 0.5;
+
     /// <summary>Margen relativo que deja el ajuste para no pegar el contenido al borde.</summary>
     public const double fit_margin_factor = 1.06;
 
@@ -87,4 +94,12 @@ public static class PlanViewportCalculator
             Math.Clamp(horizontal_offset, 0, maximum_horizontal),
             Math.Clamp(vertical_offset, 0, maximum_vertical));
     }
+
+    /// <summary>Margen de paneo alrededor del lienzo para una ventana del tamaño dado.</summary>
+    public static double CalculatePanMargin(double viewport_size) =>
+        viewport_size > 0 ? Math.Round(viewport_size * pan_margin_factor) : 0;
+
+    /// <summary>Desplazamiento que deja el contenido centrado en la ventana.</summary>
+    public static double CalculateCenteredOffset(double extent_size, double viewport_size) =>
+        Math.Max(0, (extent_size - viewport_size) / 2);
 }

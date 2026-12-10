@@ -822,6 +822,7 @@
                             Style="{StaticResource LeftScrollViewer}"
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Auto"
+                            SizeChanged="OnPlanScrollViewerSizeChanged"
                             PreviewMouseWheel="OnPlanMouseWheel"
                             PreviewMouseDown="OnPlanPreviewMouseDown"
                             PreviewMouseMove="OnPlanPreviewMouseMove"
@@ -913,6 +914,17 @@
                               DragOver="OnPlanSpaceDragOver"
                               DragLeave="OnPlanSpaceDragLeave"
                               Drop="OnPlanSpaceDrop">
+                          <!-- Los sub espacios de un mueble no seleccionado se ven
+                               translúcidos y dejan pasar el clic al mueble. -->
+                          <Grid.Style>
+                            <Style TargetType="Grid">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPickable}" Value="False">
+                                  <Setter Property="Opacity" Value="0.4" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Grid.Style>
                           <Grid.RenderTransform>
                             <RotateTransform Angle="{Binding RotationAngle}" />
                           </Grid.RenderTransform>
@@ -922,6 +934,7 @@
                                 Fill="{Binding Color}"
                                 Stretch="None"
                                 Cursor="Hand"
+                                IsHitTestVisible="{Binding IsPickable}"
                                 ToolTip="{Binding ToolTipText}"
                                 ToolTipService.InitialShowDelay="450"
                                 ToolTipService.ShowDuration="10000"
@@ -946,6 +959,13 @@
                               </ContextMenu>
                             </Path.ContextMenu>
                           </Path>
+
+                          <!-- Relleno dorado del resultado de búsqueda, como en 3D. -->
+                          <Path Data="{Binding ShapeGeometry}"
+                                Fill="{DynamicResource PlanSearchBrush}"
+                                Opacity="0.45"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding IsSearchResult, Converter={StaticResource BoolToVisibility}}" />
 
                           <!-- Interior no válido mientras se colocan puertas. -->
                           <Path Data="{Binding ShapeGeometry}"

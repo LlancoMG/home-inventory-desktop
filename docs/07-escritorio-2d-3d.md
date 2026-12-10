@@ -282,6 +282,14 @@ En `T-10.02` (2026-12-10) el editor 3D gana manipuladores y un corte de paredes 
 - **Campos numéricos:** ancho, profundidad, altura, distancia al suelo y giro solo aceptan dígitos (también al pegar, máximo 6). El valor se aplica con `Enter` o al salir del campo y `Esc` lo descarta; antes el guardado ocurría antes de actualizar el enlace y el valor volvía al anterior.
 - **Menú contextual 3D:** clic derecho sobre un mueble o sub mueble ofrece Agregar artículo, Crear sub espacio, Editar, Duplicar… y Eliminar. Duplicar pide un nombre nuevo, copia los sub muebles, paredes y aberturas pero no los artículos, y coloca la copia junto al original donde haya lugar (`DuplicateSpaceHandler`). El plano 2D suma «Duplicar espacio…» en su menú.
 
+Ajustes del 2026-12-10 (corrección sobre `T-10.02`):
+
+- **3D:** las asas de tamaño miden unos 6 px (máximo 4 cm) y se meten un 35 % dentro del mueble, así apenas sobresalen del vértice. La ayuda bajo el visor se muestra al entrar y se quita con el primer clic, giro de rueda o tecla de cámara.
+- **2D, sub espacios en dos clics:** un sub espacio (hijo de un mueble, no de una habitación) se dibuja al 40 % de opacidad y deja pasar el clic a su mueble hasta que ese mueble, o uno de sus sub espacios, está seleccionado (`PlanSpaceViewModel.IsPickable`). El primer clic toma y arrastra el mueble completo; el segundo, el sub espacio bajo el puntero.
+- **2D, navegación con zoom:** el lienzo tiene alrededor un margen de media ventana (`PlanViewportCalculator.CalculatePanMargin`), así cualquier punto se puede llevar al centro y el plano ya no queda pegado a una esquina. Los botones de zoom y el enfoque mantienen fijo el centro de la ventana (la rueda con `Ctrl` sigue anclada al cursor) e «inicio» centra el contenido.
+- **2D, herramienta Paredes** (`PlanWallSnapCalculator`, al estilo de Sweet Home 3D o Floorplanner): el inicio libre se redondea al paso de longitud; el final se une a extremos cercanos o, si no, ajusta el ángulo en pasos de 15° (0° y 90° exactos), redondea la longitud a una décima de la cuadrícula (1 a 10 cm), se detiene donde cruza otra pared y, si es horizontal o vertical, se alinea con las esquinas de las demás paredes (extremos libres o giros de 30° o más; los tramos de una pared curva no cuentan). Mantener `Alt` traza libre. Reemplaza la dirección «pegajosa» de dos cuadrículas.
+- **2D, búsqueda:** además del borde, el mueble que contiene el artículo buscado se rellena en dorado (`PlanSearchBrush` al 45 %), como en 3D. Si el artículo está en un sub mueble se resalta el mueble principal.
+
 
 ## 8. Pantallas y diálogos
 

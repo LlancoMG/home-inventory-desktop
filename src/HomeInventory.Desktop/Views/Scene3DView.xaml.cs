@@ -25,9 +25,13 @@ namespace HomeInventory.Desktop.Views;
 public partial class Scene3DView : UserControl
 {
     private const double click_drag_threshold_pixels = 8;
-    private const double resize_handle_size_pixels = 9;
-    private const double minimum_resize_handle_centimeters = 0.8;
-    private const double maximum_resize_handle_centimeters = 12;
+    private const double resize_handle_size_pixels = 6;
+    private const double minimum_resize_handle_centimeters = 0.6;
+    private const double maximum_resize_handle_centimeters = 4;
+
+    // Fracción del asa que se mete dentro del mueble: así apenas sobresale
+    // del vértice y no tapa la vista.
+    private const double resize_handle_inset_factor = 0.35;
     private const double resize_probe_centimeters = 10;
 
     private readonly List<Scene3DVisual> _visuals = [];
@@ -79,6 +83,11 @@ public partial class Scene3DView : UserControl
         Viewport.CameraChanged += OnViewportCameraChanged;
         Viewport.MouseMove += OnViewportMouseMove;
         Viewport.PreviewMouseRightButtonDown += OnViewportPreviewMouseRightButtonDown;
+
+        // La ayuda inferior se muestra al entrar y se quita en cuanto se usa el
+        // plano, para dejarle todo el alto al visor.
+        Viewport.PreviewMouseDown += (_, _) => HideHelpText();
+        Viewport.PreviewMouseWheel += (_, _) => HideHelpText();
         Viewport.AddHandler(
             MouseRightButtonUpEvent,
             new MouseButtonEventHandler(OnViewportMouseRightButtonUp),
@@ -550,12 +559,24 @@ public partial class Scene3DView : UserControl
         foreach (var handle in handles)
         {
             var size = HandleSizeAt(camera, new Point3D(handle.PositionX, handle.PositionY, handle.PositionZ));
+            var inset = size * resize_handle_inset_factor;
+            var inner_box = box with
+            {
+                Width = Math.Max(box.Width - (2 * inset), 0.1),
+                Height = Math.Max(box.Height - (2 * inset), 0.1),
+                Depth = Math.Max(box.Depth - (2 * inset), 0.1)
+            };
+            var (cube_x, cube_y, cube_z) = Scene3DResizeCalculator.CornerPosition(
+                inner_box,
+                handle.SignX,
+                handle.SignY,
+                handle.SignZ);
             var cube = new Scene3DBox(
                 Guid.Empty,
                 string.Empty,
-                handle.PositionX,
-                handle.PositionY,
-                handle.PositionZ,
+                cube_x,
+                cube_y,
+                cube_z,
                 size,
                 size,
                 size,
@@ -1066,9 +1087,15 @@ public partial class Scene3DView : UserControl
     {
         if (TryMoveWithKey(e.Key, Keyboard.Modifiers))
         {
+            HideHelpText();
             e.Handled = true;
         }
     }
+
+    /// <summary>Indica si la ayuda de controles sigue visible bajo el visor.</summary>
+    public bool IsHelpTextVisible => HelpText.Visibility == Visibility.Visible;
+
+    private void HideHelpText() => HelpText.Visibility = Visibility.Collapsed;
 
     private void OnViewportPreviewKeyUp(object sender, KeyEventArgs e)
     {

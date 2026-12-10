@@ -60,7 +60,8 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 | 2026-12-09 | T-14.10: MIME por extensión (Telegram manda `application/octet-stream`); mensajes HTML (`AssistantText`). |
 | 2026-12-09 | ADR-024: se retiran app móvil, `HomeInventory.Api`, consulta de códigos y Tailscale; alertas en `AlertEvaluationService`. Migración `RemoveRefreshTokens` (solo `refresh_tokens`, con respaldo). |
 | 2026-12-09 | T-12.06: sistema visual en `Themes/`, login, icono (también en el primer arranque), parpadeo 3D, iconos de línea, detalle en tarjetas, paleta sin ayuda fija y tabla con columnas ajustables. |
-| 2026-12-09 | T-14.11: «2 leches» = 2 unidades sin preguntar cantidad; consulta de vencimientos sin Gemini; recetas con `diasParaVencer` y marca ⏰; resumen diario informativo por chat (vencimientos y stock, `LastSummaryDate`). Suite de 1.540. |
+| 2026-12-09 | T-14.11: cantidad en la frase («2 leches»), vencimientos sin Gemini, recetas por vencimiento y resumen diario. |
 | 2026-12-09 | T-14.12: Gemini da el recuadro (`box_2d`) de cada artículo; al confirmar se guarda cifrado el recorte como foto del artículo nuevo (ADR-023 actualizado). «✏️ Cambiar nombre» en la vista previa de foto, texto y voz. Suite de 1.554. |
 | 2026-12-10 | T-10.02: corte 3D de puertas/aberturas con su pared, marcadores 3D retirados, asas por eje, selección en dos clics, campos numéricos, menú contextual y `DuplicateSpaceHandler`. Suite de 1.597. |
 | 2026-12-10 | T-3.11: `DeleteLot` (CU-36), `DeleteItemCommand.DeleteActiveLots`, «−1» y papelera por lote. Suite de 1.612 (964 Domain, 648 Desktop). |
+| 2026-12-10 | Plano 2D: sub espacios en dos clics, margen de paneo y zoom al centro, imanes de paredes (`PlanWallSnapCalculator`, `Alt` libre) y búsqueda en dorado; asas 3D chicas y ayuda que se oculta. |

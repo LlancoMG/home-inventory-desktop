@@ -111,7 +111,6 @@ public sealed class MainViewModel : ObservableObject
     private IReadOnlyList<SpaceWallDto>? _wall_edit_original;
     private IReadOnlyList<SpaceWallDto>? _wall_edit_preview;
     private bool _wall_edit_is_start;
-    private (double X, double Z)? _wall_direction;
     private readonly List<PlanWallPoint> _wall_chain_points = [];
     private readonly List<(PlanWallPoint Start, PlanWallPoint End)> _wall_chain_segments = [];
     private bool _is_creating_room_from_walls;
@@ -429,6 +428,7 @@ public sealed class MainViewModel : ObservableObject
             }
 
             _selected_plan_space = value;
+            UpdatePlanPickability();
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedPlanSpace));
@@ -1845,9 +1845,44 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
+        UpdatePlanPickability();
+
         // Se recalcula el origen y el lienzo con los espacios ya cargados para
         // que la rotación no quede recortada al abrir el nivel.
         ApplyPlanScale();
+    }
+
+    /// <summary>
+    /// Igual que en 3D, un sub espacio (hijo de un mueble, no de una habitación)
+    /// solo recibe clics cuando su contenedor es el espacio seleccionado o uno de
+    /// sus ancestros. El primer clic toma el mueble y el segundo, el sub espacio
+    /// que quede bajo el puntero.
+    /// </summary>
+    private void UpdatePlanPickability()
+    {
+        var spaces_by_id = new Dictionary<Guid, PlanSpaceViewModel>();
+        foreach (var plan_space in PlanSpaces)
+        {
+            spaces_by_id.TryAdd(plan_space.Id, plan_space);
+        }
+
+        var selected_chain = new HashSet<Guid>();
+        var current = _selected_plan_space;
+        while (current is not null && selected_chain.Add(current.Id))
+        {
+            current = current.ParentId is Guid parent_id
+                && spaces_by_id.TryGetValue(parent_id, out var parent)
+                    ? parent
+                    : null;
+        }
+
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.IsPickable = plan_space.ParentId is not Guid parent_id
+                || !spaces_by_id.TryGetValue(parent_id, out var parent)
+                || parent.Type is SpaceType.Room or SpaceType.Home
+                || selected_chain.Contains(parent_id);
+        }
     }
 
     private Task FocusPlanSpaceAsync(PlanSpaceViewModel? plan_space)
@@ -4459,7 +4494,7 @@ public sealed class MainViewModel : ObservableObject
     /// Antes del primer clic solo muestra el mensaje; después dibuja la línea
     /// y las medidas hasta el puntero.
     /// </summary>
-    public void PreviewWallAt(double pointer_x, double pointer_y)
+    public void PreviewWallAt(double pointer_x, double pointer_y, bool use_magnetism = true)
     {
         if (ActivePlanTool != PlanToolKind.Wall)
         {
@@ -4468,7 +4503,7 @@ public sealed class MainViewModel : ObservableObject
 
         if (_wall_start is not { } start)
         {
-            var point = ResolveWallPoint(pointer_x, pointer_y);
+            var point = ResolveWallStartPoint(pointer_x, pointer_y, use_magnetism);
             HasWallPreview = false;
             WallPlacementHint = point.IsSnapped
                 ? "Inicio sobre una pared existente. Haz clic para fijarlo."
@@ -4476,7 +4511,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var end = ResolveWallEndPoint(start, pointer_x, pointer_y);
+        var end = ResolveWallEndPoint(start, pointer_x, pointer_y, use_magnetism);
         ApplyWallDraft(PlanWallPlacementCalculator.CalculateDraft(
             start,
             end,
@@ -4490,7 +4525,7 @@ public sealed class MainViewModel : ObservableObject
     /// dos puntos y la guarda con deshacer. Ambos clics se unen a las paredes
     /// existentes cuando caen cerca de ellas.
     /// </summary>
-    public async Task PlaceWallAtAsync(double pointer_x, double pointer_y)
+    public async Task PlaceWallAtAsync(double pointer_x, double pointer_y, bool use_magnetism = true)
     {
         if (ActivePlanTool != PlanToolKind.Wall || _is_placing_wall)
         {
@@ -4499,9 +4534,8 @@ public sealed class MainViewModel : ObservableObject
 
         if (_wall_start is not { } start)
         {
-            var point = ResolveWallPoint(pointer_x, pointer_y);
+            var point = ResolveWallStartPoint(pointer_x, pointer_y, use_magnetism);
             _wall_start = point;
-            _wall_direction = null;
             _wall_chain_points.Clear();
             _wall_chain_points.Add(point);
             _wall_chain_segments.Clear();
@@ -4510,11 +4544,11 @@ public sealed class MainViewModel : ObservableObject
             HasWallPreview = false;
             WallPlacementHint = point.IsSnapped
                 ? "Inicio unido a una pared existente. Haz clic en el final; Esc cancela."
-                : "Inicio fijado. Haz clic en el final de la pared; Esc cancela.";
+                : "Inicio fijado. Haz clic en el final de la pared (Alt: trazo libre); Esc cancela.";
             return;
         }
 
-        var end = ResolveWallEndPoint(start, pointer_x, pointer_y);
+        var end = ResolveWallEndPoint(start, pointer_x, pointer_y, use_magnetism);
         var draft = PlanWallPlacementCalculator.CalculateDraft(
             start,
             end,
@@ -4540,7 +4574,6 @@ public sealed class MainViewModel : ObservableObject
     private void ResetWallChain()
     {
         _wall_start = null;
-        _wall_direction = null;
         _wall_chain_points.Clear();
         _wall_chain_segments.Clear();
         HasWallStart = false;
@@ -4561,7 +4594,7 @@ public sealed class MainViewModel : ObservableObject
         WallPlacementHint = ActivePlanTool == PlanToolKind.Wall
             ? _wall_start is null
                 ? "Haz clic para fijar el inicio de la pared."
-                : "Inicio fijado. Haz clic en el final de la pared; Esc cancela."
+                : "Inicio fijado. Haz clic en el final de la pared (Alt: trazo libre); Esc cancela."
             : string.Empty;
     }
 
@@ -4574,75 +4607,38 @@ public sealed class MainViewModel : ObservableObject
             _plan_origin_x,
             _plan_origin_y);
 
+    private PlanWallPoint ResolveWallStartPoint(double pointer_x, double pointer_y, bool use_magnetism) =>
+        PlanWallSnapCalculator.ResolveStart(
+            pointer_x,
+            pointer_y,
+            GetViewedWalls(),
+            PlanScale,
+            _plan_origin_x,
+            _plan_origin_y,
+            PlanGridStepCentimeters,
+            use_magnetism);
+
     /// <summary>
-    /// Resuelve el final de la pared. Los extremos y el cuerpo de otras paredes
-    /// tienen prioridad. Si no hay imán, la pared conserva la dirección que ya
-    /// tenía y solo cambia cuando el puntero se aparta dos cuadrículas o más.
+    /// Resuelve el final de la pared con los imanes de
+    /// <see cref="PlanWallSnapCalculator"/>: extremos existentes, ángulos de
+    /// 15°, longitud redondeada, cruces con otras paredes y alineación a
+    /// escuadra. Con <c>Alt</c> el final sigue al puntero.
     /// </summary>
     private PlanWallPoint ResolveWallEndPoint(
         PlanWallPoint start,
         double pointer_x,
-        double pointer_y)
-    {
-        var raw = ResolveWallPoint(pointer_x, pointer_y);
-        var delta_x = (double)(raw.X - start.X);
-        var delta_z = (double)(raw.Z - start.Z);
-        var length = Math.Sqrt((delta_x * delta_x) + (delta_z * delta_z));
-        if (length < 0.001)
-        {
-            return raw;
-        }
-
-        var unit_x = delta_x / length;
-        var unit_z = delta_z / length;
-        if (raw.IsSnapped)
-        {
-            // El imán manda: la pared se une al extremo o al cuerpo elegido.
-            _wall_direction = (unit_x, unit_z);
-            return raw;
-        }
-
-        var threshold = Math.Max(1, PlanGridStepCentimeters) * 2;
-        if (_wall_direction is not { } direction)
-        {
-            direction = (unit_x, unit_z);
-            _wall_direction = direction;
-        }
-        else
-        {
-            var perpendicular = Math.Abs((delta_x * direction.Z) - (delta_z * direction.X));
-            if (perpendicular >= threshold)
-            {
-                direction = (unit_x, unit_z);
-                _wall_direction = direction;
-            }
-        }
-
-        var projection = (delta_x * direction.X) + (delta_z * direction.Z);
-        if (projection <= 0)
-        {
-            // El puntero pasó detrás del inicio: la pared cambia de sentido.
-            direction = (unit_x, unit_z);
-            _wall_direction = direction;
-            projection = length;
-        }
-
-        var end_x = Math.Round((double)start.X + (direction.X * projection), 1);
-        var end_z = Math.Round((double)start.Z + (direction.Z * projection), 1);
-        var (pixel_x, pixel_y) = PlanWallPlacementCalculator.ToPixels(
-            (decimal)end_x,
-            (decimal)end_z,
+        double pointer_y,
+        bool use_magnetism) =>
+        PlanWallSnapCalculator.ResolveEnd(
+            start,
+            pointer_x,
+            pointer_y,
+            GetViewedWalls(),
             PlanScale,
             _plan_origin_x,
-            _plan_origin_y);
-        return new PlanWallPoint(
-            (decimal)end_x,
-            (decimal)end_z,
-            pixel_x,
-            pixel_y,
-            IsSnapped: false,
-            IsEndpoint: false);
-    }
+            _plan_origin_y,
+            PlanGridStepCentimeters,
+            use_magnetism);
 
     private static bool SamePoint(PlanWallPoint left, PlanWallPoint right) =>
         Math.Abs(left.X - right.X) < 0.05m
@@ -4736,7 +4732,6 @@ public sealed class MainViewModel : ObservableObject
             // Sin unión: el dibujo continúa desde el final de la pared creada.
             _wall_start = draft.End;
             _wall_chain_points.Add(draft.End);
-            _wall_direction = null;
             UpdateWallStartMarker();
             HasWallPreview = false;
             WallPlacementHint = "Pared creada. El dibujo continúa desde el final; Esc cancela.";

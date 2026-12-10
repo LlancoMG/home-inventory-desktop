@@ -27,6 +27,7 @@ public sealed class PlanSpaceViewModel : ObservableObject
     private bool _is_drop_target;
     private bool _is_reparent_target;
     private bool _is_search_result;
+    private bool _is_pickable = true;
     private bool _is_door_placement_target;
     private bool _is_door_placement_invalid;
     private bool _is_edit_enabled = true;
@@ -250,6 +251,18 @@ public sealed class PlanSpaceViewModel : ObservableObject
     {
         get => _is_search_result;
         set => SetProperty(ref _is_search_result, value);
+    }
+
+    /// <summary>
+    /// Indica si el espacio recibe clics. Un sub espacio dentro de un mueble
+    /// solo se puede elegir (y arrastrar) después de seleccionar su mueble, así
+    /// el primer clic siempre toma el mueble completo; mientras tanto se dibuja
+    /// más transparente.
+    /// </summary>
+    public bool IsPickable
+    {
+        get => _is_pickable;
+        set => SetProperty(ref _is_pickable, value);
     }
 
     /// <summary>Resalta el borde válido mientras se apunta con la puerta.</summary>
