@@ -79,4 +79,32 @@ public interface IAssistantInventory
         Guid item_id,
         Guid destination_space_id,
         CancellationToken cancellation_token = default);
+
+    Task<Result<IReadOnlyList<AssistantContact>>> ListContactsAsync(
+        CancellationToken cancellation_token = default);
+
+    Task<Result<AssistantContact>> CreateContactAsync(
+        string name,
+        CancellationToken cancellation_token = default);
+
+    /// <summary>
+    /// Registra el préstamo de una cantidad de un lote: descuenta el stock y
+    /// deja el préstamo abierto, igual que la pantalla de Préstamos.
+    /// </summary>
+    Task<Result<Guid>> LendAsync(
+        AssistantNewLoan loan,
+        CancellationToken cancellation_token = default);
+
+    /// <summary>Préstamos sin devolver, los más próximos a vencer primero.</summary>
+    Task<Result<IReadOnlyList<AssistantLoanInfo>>> ListOpenLoansAsync(
+        CancellationToken cancellation_token = default);
+
+    /// <summary>
+    /// Registra la devolución completa: repone la cantidad en el espacio
+    /// indicado, igual que la pantalla de Préstamos.
+    /// </summary>
+    Task<Result> ReturnLoanAsync(
+        Guid loan_id,
+        Guid destination_space_id,
+        CancellationToken cancellation_token = default);
 }

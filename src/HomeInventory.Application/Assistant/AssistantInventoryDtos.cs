@@ -28,6 +28,9 @@ public sealed record AssistantItemMatch(
     public bool IsLowStock => TotalQuantity < MinimumStock;
 
     public string? Barcode { get; init; }
+
+    /// <summary>Préstamos sin devolver de este artículo.</summary>
+    public IReadOnlyList<AssistantLoanInfo> OpenLoans { get; init; } = [];
 }
 
 public sealed record AssistantCategoryField(
@@ -90,3 +93,31 @@ public sealed record AssistantItemUpdate(
     string? Brand = null,
     decimal? MinimumStock = null,
     IReadOnlyDictionary<string, string>? ExtraData = null);
+
+/// <summary>Contacto al que se le puede prestar un artículo.</summary>
+public sealed record AssistantContact(
+    Guid ContactId,
+    string Name);
+
+/// <summary>Préstamo confirmado desde el chat, listo para registrar.</summary>
+public sealed record AssistantNewLoan(
+    Guid LotId,
+    Guid ContactId,
+    decimal Quantity,
+    DateOnly ExpectedReturnDate);
+
+/// <summary>
+/// Préstamo sin devolver. <see cref="OriginSpaceId"/> es el espacio del que
+/// salió; la devolución vuelve ahí salvo que se elija otro lugar.
+/// </summary>
+public sealed record AssistantLoanInfo(
+    Guid LoanId,
+    Guid ItemId,
+    string ItemName,
+    UnitOfMeasure Unit,
+    string ContactName,
+    decimal Quantity,
+    DateOnly ExpectedReturnDate,
+    bool IsOverdue,
+    Guid? OriginSpaceId,
+    string OriginPath);

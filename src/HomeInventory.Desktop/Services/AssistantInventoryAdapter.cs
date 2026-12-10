@@ -6,10 +6,12 @@ using HomeInventory.Application.Attachments;
 using HomeInventory.Application.Categories;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
+using HomeInventory.Application.Loans;
 using HomeInventory.Application.Stock;
 using HomeInventory.Desktop.Data;
 using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Items;
+using HomeInventory.Domain.Loans;
 using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Stock;
@@ -208,6 +210,26 @@ public sealed class AssistantInventoryAdapter : IAssistantInventory
             {
                 Barcode = item.Barcode
             });
+        }
+
+        // Se suman los préstamos abiertos para que la búsqueda diga quién lo tiene.
+        var open_loans = await LoadOpenLoansAsync(db_context, item_ids, spaces, cancellation_token);
+        if (open_loans.Count > 0)
+        {
+            matches = matches
+                .Select(match =>
+                {
+                    var item_loans = open_loans.Where(loan => loan.ItemId == match.ItemId).ToList();
+                    return match with
+                    {
+                        OpenLoans = item_loans,
+                        // Si todo está prestado no queda lote en casa: se dice dónde está.
+                        LocationPath = match.TotalQuantity == 0 && item_loans.Count > 0
+                            ? "Todo prestado"
+                            : match.LocationPath
+                    };
+                })
+                .ToList();
         }
 
         return Result<IReadOnlyList<AssistantItemMatch>>.Success(matches);
@@ -746,6 +768,166 @@ public sealed class AssistantInventoryAdapter : IAssistantInventory
         await new ItemSearchIndexer(db_context)
             .IndexItemAsync(item_id, cancellation_token);
         return Result.Success();
+    }
+
+    public async Task<Result<IReadOnlyList<AssistantContact>>> ListContactsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var result = await new ListContactsHandler(db_context)
+            .HandleAsync(new ListContactsQuery(), cancellation_token);
+        if (result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantContact>>.Failure(result.Error!);
+        }
+
+        return Result<IReadOnlyList<AssistantContact>>.Success(result.Value!
+            .Select(contact => new AssistantContact(contact.Id, contact.Name))
+            .ToList());
+    }
+
+    public async Task<Result<AssistantContact>> CreateContactAsync(
+        string name,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var result = await new CreateContactHandler(db_context)
+            .HandleAsync(new CreateContactCommand(name), cancellation_token);
+        return result.IsFailure
+            ? Result<AssistantContact>.Failure(result.Error!)
+            : Result<AssistantContact>.Success(new AssistantContact(result.Value!.Id, result.Value.Name));
+    }
+
+    public async Task<Result<Guid>> LendAsync(
+        AssistantNewLoan loan,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var result = await new LendItemHandler(db_context, _current_user, _clock)
+            .HandleAsync(
+                new LendItemCommand(loan.LotId, loan.ContactId, loan.Quantity, loan.ExpectedReturnDate),
+                cancellation_token);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        // El préstamo cambia el stock; se reindexa para que la búsqueda muestre la cantidad nueva.
+        var item_id = await db_context.StockLots
+            .Where(lot => lot.Id == loan.LotId)
+            .Select(lot => lot.ItemId)
+            .FirstOrDefaultAsync(cancellation_token);
+        if (item_id != Guid.Empty)
+        {
+            await new ItemSearchIndexer(db_context)
+                .IndexItemAsync(item_id, cancellation_token);
+        }
+
+        return result;
+    }
+
+    public async Task<Result<IReadOnlyList<AssistantLoanInfo>>> ListOpenLoansAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var spaces = await db_context.Spaces
+            .AsNoTracking()
+            .ToDictionaryAsync(space => space.Id, cancellation_token);
+        var loans = await LoadOpenLoansAsync(db_context, null, spaces, cancellation_token);
+        return Result<IReadOnlyList<AssistantLoanInfo>>.Success(loans);
+    }
+
+    public async Task<Result> ReturnLoanAsync(
+        Guid loan_id,
+        Guid destination_space_id,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var item_id = await db_context.Loans
+            .Where(loan => loan.Id == loan_id)
+            .Select(loan => loan.ItemId)
+            .FirstOrDefaultAsync(cancellation_token);
+        var result = await new ReturnLoanHandler(db_context, _current_user, _clock)
+            .HandleAsync(new ReturnLoanCommand(loan_id, destination_space_id), cancellation_token);
+        if (result.IsFailure)
+        {
+            return Result.Failure(result.Error!);
+        }
+
+        if (item_id != Guid.Empty)
+        {
+            await new ItemSearchIndexer(db_context)
+                .IndexItemAsync(item_id, cancellation_token);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Préstamos sin devolver con nombre de artículo y contacto, y la ruta del
+    /// espacio del que salieron. <paramref name="item_ids"/> nulo trae todos.
+    /// </summary>
+    private async Task<List<AssistantLoanInfo>> LoadOpenLoansAsync(
+        AppDbContext db_context,
+        IReadOnlyCollection<Guid>? item_ids,
+        IReadOnlyDictionary<Guid, Space> spaces,
+        CancellationToken cancellation_token)
+    {
+        var query = db_context.Loans
+            .AsNoTracking()
+            .Where(loan => loan.Status != LoanStatus.Returned);
+        if (item_ids is not null)
+        {
+            query = query.Where(loan => item_ids.Contains(loan.ItemId));
+        }
+
+        var loans = await query.ToListAsync(cancellation_token);
+        if (loans.Count == 0)
+        {
+            return [];
+        }
+
+        var loan_item_ids = loans.Select(loan => loan.ItemId).Distinct().ToList();
+        var items = await db_context.Items
+            .AsNoTracking()
+            .Where(item => loan_item_ids.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, cancellation_token);
+        var contact_ids = loans.Select(loan => loan.ContactId).Distinct().ToList();
+        var contacts = await db_context.Contacts
+            .AsNoTracking()
+            .Where(contact => contact_ids.Contains(contact.Id))
+            .ToDictionaryAsync(contact => contact.Id, cancellation_token);
+        var lot_ids = loans.Select(loan => loan.LotId).Distinct().ToList();
+        var lot_spaces = await db_context.StockLots
+            .AsNoTracking()
+            .Where(lot => lot_ids.Contains(lot.Id))
+            .ToDictionaryAsync(lot => lot.Id, lot => lot.SpaceId, cancellation_token);
+        var today = DateOnly.FromDateTime(_clock.UtcNow.UtcDateTime);
+
+        return loans
+            .Where(loan => items.ContainsKey(loan.ItemId))
+            .Select(loan =>
+            {
+                var item = items[loan.ItemId];
+                Guid? origin_id = lot_spaces.TryGetValue(loan.LotId, out var space_id)
+                    && spaces.ContainsKey(space_id)
+                    ? space_id
+                    : null;
+                return new AssistantLoanInfo(
+                    loan.Id,
+                    item.Id,
+                    item.Name,
+                    item.Unit,
+                    contacts.TryGetValue(loan.ContactId, out var contact) ? contact.Name : "(sin contacto)",
+                    loan.Quantity,
+                    loan.ExpectedReturnDate,
+                    loan.IsOverdue(today),
+                    origin_id,
+                    origin_id is { } id ? BuildSpacePath(id, spaces) : string.Empty);
+            })
+            .OrderBy(loan => loan.ExpectedReturnDate)
+            .ThenBy(loan => loan.ItemName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     private static IReadOnlyDictionary<string, string>? MergeExtraData(

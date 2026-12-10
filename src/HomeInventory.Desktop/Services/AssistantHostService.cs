@@ -63,6 +63,8 @@ public sealed class AssistantHostService : IAsyncDisposable
     private AssistantQueryStore? _query_store;
     private AssistantConversationStore? _conversations;
     private AssistantItemActionStore? _action_store;
+    private AssistantLoanStore? _loan_store;
+    private AssistantLoanReturnStore? _loan_return_store;
     private HttpClient? _telegram_http;
     private HttpClient? _gemini_http;
     private CancellationTokenSource? _cancellation;
@@ -158,6 +160,8 @@ public sealed class AssistantHostService : IAsyncDisposable
             _query_store = new AssistantQueryStore();
             _conversations = new AssistantConversationStore();
             _action_store = new AssistantItemActionStore();
+            _loan_store = new AssistantLoanStore();
+            _loan_return_store = new AssistantLoanReturnStore();
             _guard = new AssistantMessageGuard(_access, _pairing, _rate_limiter);
             _cancellation = cancellation;
         }
@@ -209,6 +213,8 @@ public sealed class AssistantHostService : IAsyncDisposable
             _query_store = null;
             _conversations = null;
             _action_store = null;
+            _loan_store = null;
+            _loan_return_store = null;
         }
 
         DisposeOwnedClients();
@@ -618,7 +624,9 @@ public sealed class AssistantHostService : IAsyncDisposable
             meal_handler,
             action_handler,
             voice_handler,
-            new AssistantExpiryHandler(inventory));
+            new AssistantExpiryHandler(inventory),
+            new AssistantLoanHandler(inventory, _clock, _loan_store),
+            new AssistantLoanReturnHandler(inventory, _clock, _loan_return_store));
     }
 
     private async Task SendSafeAsync(

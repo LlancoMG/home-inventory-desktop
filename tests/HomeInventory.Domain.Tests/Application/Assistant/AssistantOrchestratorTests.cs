@@ -226,6 +226,44 @@ public sealed class AssistantOrchestratorTests
         Assert.Single(inventory.DeletedItemIds);
     }
 
+    [Fact]
+    public async Task HandleAsync_LoanPhrase_RoutesButtonsAndBlocksOtherOperations()
+    {
+        var inventory = new StubAssistantInventory(
+            new AssistantDestination(Guid.NewGuid(), "Alacena", "Casa › Cocina › Alacena"))
+        {
+            Matches =
+            [
+                new AssistantItemMatch(
+                    Guid.NewGuid(),
+                    "Taladro",
+                    "Herramientas",
+                    "Casa › Garaje",
+                    1m,
+                    UnitOfMeasure.Unit,
+                    0m,
+                    [new AssistantItemLot(Guid.NewGuid(), Guid.NewGuid(), "Casa › Garaje", 1m, null)])
+            ]
+        };
+        var orchestrator = CreateOrchestrator(inventory);
+
+        var start = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(1, 100, 1, "Prestale el taladro a Juan"));
+        Assert.Contains("¿Para cuándo te lo devuelven?", start.Value![0].Text);
+
+        var blocked = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(2, 100, 1, "/prestar martillo"));
+        Assert.Contains(AssistantErrors.OperationInProgress.Message, blocked.Value![0].Text);
+
+        var confirmation = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(3, 100, 1, CallbackData: start.Value![0].Buttons[0].CallbackData));
+        Assert.Contains("¿Prestar «Taladro»?", confirmation.Value![0].Text);
+
+        var cancelled = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(4, 100, 1, "/cancelar"));
+        Assert.Contains("No se prestó nada", cancelled.Value![0].Text);
+    }
+
     private static AssistantOrchestrator CreateOrchestrator(
         StubAssistantInventory? inventory = null,
         StubAssistantModel? model = null)
@@ -254,7 +292,8 @@ public sealed class AssistantOrchestratorTests
             meal_handler,
             action_handler,
             voice_handler,
-            new AssistantExpiryHandler(inv));
+            new AssistantExpiryHandler(inv),
+            new AssistantLoanHandler(inv, clock));
     }
 
     private sealed class StubClock(DateTimeOffset now) : IClock
@@ -463,6 +502,30 @@ public sealed class AssistantOrchestratorTests
             DeletedItemIds.Add(item_id);
             return Task.FromResult(Result.Success());
         }
+
+        public Task<Result<IReadOnlyList<AssistantContact>>> ListContactsAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<IReadOnlyList<AssistantContact>>.Success([]));
+
+        public Task<Result<AssistantContact>> CreateContactAsync(
+            string name,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<AssistantContact>.Success(new AssistantContact(Guid.NewGuid(), name)));
+
+        public Task<Result<Guid>> LendAsync(
+            AssistantNewLoan loan,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+
+        public Task<Result<IReadOnlyList<AssistantLoanInfo>>> ListOpenLoansAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<IReadOnlyList<AssistantLoanInfo>>.Success([]));
+
+        public Task<Result> ReturnLoanAsync(
+            Guid loan_id,
+            Guid destination_space_id,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result.Success());
 
         public Task<Result> MoveItemAsync(
             Guid item_id,
