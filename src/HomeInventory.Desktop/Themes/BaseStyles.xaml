@@ -843,6 +843,23 @@
   <Geometry x:Key="IconSunGeometry">M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8 Z M 12,2 V 4.5 M 12,19.5 V 22 M 2,12 H 4.5 M 19.5,12 H 22 M 4.9,4.9 L 6.7,6.7 M 17.3,17.3 L 19.1,19.1 M 4.9,19.1 L 6.7,17.3 M 17.3,6.7 L 19.1,4.9</Geometry>
   <Geometry x:Key="IconMoonGeometry">M 20,14.5 A 8.5,8.5 0 1 1 9.5,4 A 6.8,6.8 0 0 0 20,14.5 Z</Geometry>
   <Geometry x:Key="IconLoanGeometry">M 4,8 H 17 M 13,4 L 17,8 L 13,12 M 20,16 H 7 M 11,12 L 7,16 L 11,20</Geometry>
+  <!-- Herramientas del plano y acciones de vista -->
+  <Geometry x:Key="ToolSelectGeometry">M 6,3 L 6,19 L 10.2,15 L 13,21 L 15.6,19.8 L 12.8,13.9 L 18.5,13.6 Z</Geometry>
+  <Geometry x:Key="ToolRectangleGeometry">M 5.5,5 H 18.5 A 1.5,1.5 0 0 1 20,6.5 V 17.5 A 1.5,1.5 0 0 1 18.5,19 H 5.5 A 1.5,1.5 0 0 1 4,17.5 V 6.5 A 1.5,1.5 0 0 1 5.5,5 Z</Geometry>
+  <Geometry x:Key="ToolEllipseGeometry">M 12,5 A 9,7 0 1 0 12,19 A 9,7 0 1 0 12,5 Z</Geometry>
+  <Geometry x:Key="ToolPolygonGeometry">M 12,3 L 21,9.5 L 17.5,20.5 L 6.5,20.5 L 3,9.5 Z</Geometry>
+  <!-- Símbolo de puerta en planos: hoja abierta y su arco de giro. -->
+  <Geometry x:Key="ToolDoorGeometry">M 3,20 H 21 M 6,20 V 5 M 6,5 A 15,15 0 0 1 21,20</Geometry>
+  <!-- Pared cortada por un hueco. -->
+  <Geometry x:Key="ToolOpeningGeometry">M 3,20 V 5 H 9 V 20 M 21,20 V 5 H 15 V 20 M 11,12.5 H 13 M 2,20 H 10 M 14,20 H 22</Geometry>
+  <!-- Pared de ladrillos. -->
+  <Geometry x:Key="ToolWallGeometry">M 3,5 H 21 V 19 H 3 Z M 3,12 H 21 M 10,5 V 12 M 14,12 V 19</Geometry>
+  <Geometry x:Key="ToolFitGeometry">M 4,9 V 4 H 9 M 15,4 H 20 V 9 M 20,15 V 20 H 15 M 9,20 H 4 V 15</Geometry>
+  <Geometry x:Key="IconUndoGeometry">M 9,13 L 4,8 L 9,3 M 4,8 H 14.5 A 5.5,5.5 0 0 1 14.5,19 H 9</Geometry>
+  <Geometry x:Key="IconRedoGeometry">M 15,13 L 20,8 L 15,3 M 20,8 H 9.5 A 5.5,5.5 0 0 0 9.5,19 H 15</Geometry>
+  <Geometry x:Key="IconRotateLeftGeometry">M 4,12 A 8,8 0 1 0 6.34,6.34 M 5.5,2.5 V 6.8 H 9.8</Geometry>
+  <Geometry x:Key="IconRotateRightGeometry">M 20,12 A 8,8 0 1 1 17.66,6.34 M 18.5,2.5 V 6.8 H 14.2</Geometry>
+
   <Geometry x:Key="IconPinGeometry">M 12,21.5 C 12,21.5 5,14.5 5,9.5 A 7,7 0 0 1 19,9.5 C 19,14.5 12,21.5 12,21.5 Z M 12,7 A 2.5,2.5 0 1 0 12,12 A 2.5,2.5 0 1 0 12,7 Z</Geometry>
   <Geometry x:Key="IconSearchGeometry">M 10.5,4 A 6.5,6.5 0 1 0 10.5,17 A 6.5,6.5 0 1 0 10.5,4 Z M 15.3,15.3 L 20,20</Geometry>
 

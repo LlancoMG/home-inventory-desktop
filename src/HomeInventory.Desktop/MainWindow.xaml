@@ -94,18 +94,21 @@
       </StackPanel>
     </DataTemplate>
 
-    <!-- Botón de la paleta de herramientas: se comporta como opción única y
-         muestra el estado activo con el color de selección del tema. -->
+    <!-- Botón de la paleta de herramientas: icono (geometría en Tag) sobre el
+         nombre. Se comporta como opción única; la activa toma el acento. -->
     <Style x:Key="PlanToolButton" TargetType="RadioButton">
-      <Setter Property="Margin" Value="0,0,0,4" />
-      <Setter Property="Padding" Value="6,7" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="Padding" Value="4,5,4,4" />
       <Setter Property="MinHeight" Value="{StaticResource ControlMinHeight}" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="11" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="ToolTipService.Placement" Value="Right" />
+      <Setter Property="ToolTipService.InitialShowDelay" Value="250" />
+      <Setter Property="ToolTipService.ShowDuration" Value="15000" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
@@ -115,10 +118,18 @@
                     BorderThickness="1"
                     CornerRadius="{StaticResource ControlCornerRadius}"
                     Padding="{TemplateBinding Padding}">
-              <ContentPresenter x:Name="ToolContent"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                TextElement.Foreground="{TemplateBinding Foreground}" />
+              <StackPanel HorizontalAlignment="Center">
+                <Path Data="{TemplateBinding Tag}"
+                      Style="{StaticResource IconGlyph}"
+                      Width="18"
+                      Height="18"
+                      Stroke="{TemplateBinding Foreground}"
+                      HorizontalAlignment="Center" />
+                <ContentPresenter x:Name="ToolContent"
+                                  HorizontalAlignment="Center"
+                                  Margin="0,2,0,0"
+                                  TextElement.Foreground="{TemplateBinding Foreground}" />
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -130,7 +141,7 @@
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                 <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                <Setter TargetName="ToolContent" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                 <Setter TargetName="ToolContent" Property="TextElement.FontWeight" Value="SemiBold" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
@@ -381,7 +392,7 @@
     <!-- Contenido principal -->
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="110" />
+        <ColumnDefinition Width="124" />
         <ColumnDefinition Width="0" />
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="8" />
@@ -517,70 +528,166 @@
 
           <StackPanel Grid.Row="1">
             <RadioButton Content="Seleccionar"
+                         Tag="{StaticResource ToolSelectGeometry}"
                          GroupName="PlanTools"
                          Style="{StaticResource PlanToolButton}"
                          IsChecked="{Binding IsSelectToolActive, Mode=OneWay}"
                          Command="{Binding ActivatePlanToolCommand}"
                          CommandParameter="Select"
-                         ToolTip="Seleccionar y mover espacios (V)" />
+                         AutomationProperties.Name="Seleccionar (V)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Seleccionar · V" FontWeight="SemiBold" />
+                  <TextBlock Text="Elige un espacio para ver su detalle, arrástralo para moverlo o selecciona una pared para editar sus extremos. Supr elimina lo seleccionado; WASD mueve la vista y Q/E la gira."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
             <RadioButton Content="Rectángulo"
+                         Tag="{StaticResource ToolRectangleGeometry}"
                          GroupName="PlanTools"
                          Style="{StaticResource PlanToolButton}"
                          IsChecked="{Binding IsRectangleToolActive, Mode=OneWay}"
                          Command="{Binding ActivatePlanToolCommand}"
                          CommandParameter="Rectangle"
-                         ToolTip="Crear un rectángulo (R)" />
+                         AutomationProperties.Name="Rectángulo (R)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Rectángulo · R" FontWeight="SemiBold" />
+                  <TextBlock Text="Crea una habitación, mueble o zona rectangular: arrastra en el plano o haz clic en dos esquinas opuestas. Esc descarta el dibujo."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
             <RadioButton Content="Óvalo"
+                         Tag="{StaticResource ToolEllipseGeometry}"
                          GroupName="PlanTools"
                          Style="{StaticResource PlanToolButton}"
                          IsChecked="{Binding IsEllipseToolActive, Mode=OneWay}"
                          Command="{Binding ActivatePlanToolCommand}"
                          CommandParameter="Ellipse"
-                         ToolTip="Crear un óvalo (O)" />
+                         AutomationProperties.Name="Óvalo (O)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Óvalo · O" FontWeight="SemiBold" />
+                  <TextBlock Text="Crea un espacio redondo u ovalado, como una mesa redonda: arrastra en el plano o haz clic en dos esquinas opuestas. Esc descarta el dibujo."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
             <RadioButton Content="Polígono"
+                         Tag="{StaticResource ToolPolygonGeometry}"
                          GroupName="PlanTools"
                          Style="{StaticResource PlanToolButton}"
                          IsChecked="{Binding IsPolygonToolActive, Mode=OneWay}"
                          Command="{Binding ActivatePlanToolCommand}"
                          CommandParameter="Polygon"
-                         ToolTip="Dibujar un polígono libre (P)" />
-            <RadioButton Content="Puerta"
-                         GroupName="PlanTools"
-                         Style="{StaticResource PlanToolButton}"
-                         IsChecked="{Binding IsDoorToolActive, Mode=OneWay}"
-                         Command="{Binding ActivatePlanToolCommand}"
-                         CommandParameter="Door"
-                         ToolTip="Colocar o quitar una puerta en el borde de una habitación (Mayús+P)" />
-            <RadioButton Content="Abertura"
-                         GroupName="PlanTools"
-                         Style="{StaticResource PlanToolButton}"
-                         IsChecked="{Binding IsOpeningToolActive, Mode=OneWay}"
-                         Command="{Binding ActivatePlanToolCommand}"
-                         CommandParameter="Opening"
-                         ToolTip="Crear un hueco de 210 cm de alto en una pared con dos clics" />
+                         AutomationProperties.Name="Polígono (P)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Polígono · P" FontWeight="SemiBold" />
+                  <TextBlock Text="Dibuja un espacio de forma libre, como una habitación en L: un clic por vértice; doble clic o clic en el primero para cerrar."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
+
+            <TextBlock Text="Estructura"
+                       Style="{StaticResource SectionTitle}"
+                       FontSize="10"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,2" />
+
             <RadioButton Content="Paredes"
+                         Tag="{StaticResource ToolWallGeometry}"
                          GroupName="PlanTools"
                          Style="{StaticResource PlanToolButton}"
                          IsChecked="{Binding IsWallToolActive, Mode=OneWay}"
                          Command="{Binding ActivatePlanToolCommand}"
                          CommandParameter="Wall"
-                         ToolTip="Dibujar una pared con dos clics (M)" />
+                         AutomationProperties.Name="Paredes (M)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Paredes · M" FontWeight="SemiBold" />
+                  <TextBlock Text="Dibuja paredes con un clic en cada extremo. Se encadenan y se unen solas a las paredes cercanas; Esc termina."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
+            <RadioButton Content="Puerta"
+                         Tag="{StaticResource ToolDoorGeometry}"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsDoorToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Door"
+                         AutomationProperties.Name="Puerta (Mayús+P)">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Puerta · Mayús+P" FontWeight="SemiBold" />
+                  <TextBlock Text="Coloca una puerta en el borde de una habitación, o quita una existente haciendo clic sobre ella. En rojo no se puede colocar."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
+            <RadioButton Content="Abertura"
+                         Tag="{StaticResource ToolOpeningGeometry}"
+                         GroupName="PlanTools"
+                         Style="{StaticResource PlanToolButton}"
+                         IsChecked="{Binding IsOpeningToolActive, Mode=OneWay}"
+                         Command="{Binding ActivatePlanToolCommand}"
+                         CommandParameter="Opening"
+                         AutomationProperties.Name="Abertura">
+              <RadioButton.ToolTip>
+                <StackPanel MaxWidth="240">
+                  <TextBlock Text="Abertura" FontWeight="SemiBold" />
+                  <TextBlock Text="Abre un hueco de paso de 210 cm de alto en una pared: un clic donde empieza y otro donde termina."
+                             TextWrapping="Wrap"
+                             Margin="0,4,0,0" />
+                </StackPanel>
+              </RadioButton.ToolTip>
+            </RadioButton>
 
-            <Separator Margin="0,8" />
+            <Separator Margin="0,6" />
 
-            <Button Content="Ajustar"
-                    Style="{StaticResource BaseButton}"
+            <Button Style="{StaticResource BaseButton}"
                     HorizontalAlignment="Stretch"
+                    Margin="0"
+                    Padding="4,7"
                     Click="OnPlanFitClick"
-                    ToolTip="Ajustar todo el plano a la ventana (F)" />
+                    ToolTipService.Placement="Right"
+                    ToolTip="Encuadrar: muestra todo el plano en la ventana (F)"
+                    AutomationProperties.Name="Encuadrar plano (F)">
+              <StackPanel Orientation="Horizontal">
+                <Path Data="{StaticResource ToolFitGeometry}"
+                      Style="{StaticResource IconGlyph}"
+                      Width="15"
+                      Height="15"
+                      Margin="0,0,6,0" />
+                <TextBlock Text="Encuadrar" FontSize="11" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </StackPanel>
 
-          <TextBlock Grid.Row="2"
-                     Text="{Binding PlanToolHint}"
-                     Style="{StaticResource MutedText}"
-                     FontSize="10"
-                     TextWrapping="Wrap"
-                     Margin="0,10,0,0" />
+          <!-- Solo aparece con un aviso real del dibujo («demasiado pequeño»…);
+               la explicación de cada herramienta está en su descripción emergente. -->
+          <Border Grid.Row="2"
+                  Background="{DynamicResource WarningSoftBrush}"
+                  CornerRadius="{StaticResource ControlCornerRadius}"
+                  Padding="6,5"
+                  Margin="0,8,0,0"
+                  Visibility="{Binding HasPlanToolWarning, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding PlanToolWarning}"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource WarningBrush}" />
+          </Border>
         </Grid>
       </Border>
 
@@ -604,29 +711,37 @@
           <DockPanel Grid.Row="0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
               <StackPanel Orientation="Horizontal" Margin="0,0,4,0">
-                <Button Content="↶"
+                <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding UndoPlanCommand}"
                         ToolTip="Deshacer el último cambio (Ctrl+Z)"
-                        AutomationProperties.Name="Deshacer último cambio" />
-                <Button Content="↷"
+                        AutomationProperties.Name="Deshacer último cambio">
+                        <Path Data="{StaticResource IconUndoGeometry}" Style="{StaticResource IconGlyph}" />
+                        </Button>
+                <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding RedoPlanCommand}"
                         ToolTip="Rehacer el último cambio (Ctrl+Y)"
-                        AutomationProperties.Name="Rehacer último cambio" />
+                        AutomationProperties.Name="Rehacer último cambio">
+                        <Path Data="{StaticResource IconRedoGeometry}" Style="{StaticResource IconGlyph}" />
+                        </Button>
               </StackPanel>
               <StackPanel Orientation="Horizontal"
                           Visibility="{Binding IsPlan2DMode, Converter={StaticResource BoolToVisibility}}">
-                <Button Content="⟲"
+                <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding RotatePlanLeftCommand}"
                         ToolTip="Girar el plano a la izquierda (Q)"
-                        AutomationProperties.Name="Girar plano a la izquierda" />
-                <Button Content="⟳"
+                        AutomationProperties.Name="Girar plano a la izquierda">
+                        <Path Data="{StaticResource IconRotateLeftGeometry}" Style="{StaticResource IconGlyph}" />
+                        </Button>
+                <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding RotatePlanRightCommand}"
                         ToolTip="Girar el plano a la derecha (E)"
-                        AutomationProperties.Name="Girar plano a la derecha" />
+                        AutomationProperties.Name="Girar plano a la derecha">
+                        <Path Data="{StaticResource IconRotateRightGeometry}" Style="{StaticResource IconGlyph}" />
+                        </Button>
                 <Button Content="−"
                         Style="{StaticResource IconButton}"
                         Command="{Binding ZoomOutCommand}"
