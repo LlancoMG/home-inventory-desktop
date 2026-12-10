@@ -89,6 +89,25 @@ public sealed class EvaluateAlertsHandler
                 key));
         }
 
+        // Con 50.000 lotes (T-12.01) recorrer la lista por cada artículo y
+        // rearmar la ruta de cada lote era cuadrático: se agrupan una vez y las
+        // rutas se calculan una sola vez por espacio.
+        var location_paths = new Dictionary<Guid, string>();
+        string LocationOf(Guid space_id)
+        {
+            if (!location_paths.TryGetValue(space_id, out var path))
+            {
+                path = BuildLocationPath(spaces, space_id);
+                location_paths[space_id] = path;
+            }
+
+            return path;
+        }
+
+        var lots_by_item = lots
+            .GroupBy(lot => lot.ItemId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
         foreach (var lot in lots)
         {
             if (!items_by_id.TryGetValue(lot.ItemId, out var item) || lot.ExpiryDate is not DateOnly expiry)
@@ -97,7 +116,7 @@ public sealed class EvaluateAlertsHandler
             }
 
             var alert_days = ResolveExpiryAlertDays(item, categories, expiry_alert_days);
-            var location = BuildLocationPath(spaces, lot.SpaceId);
+            var location = LocationOf(lot.SpaceId);
             if (expiry < today)
             {
                 Add(
@@ -120,9 +139,9 @@ public sealed class EvaluateAlertsHandler
             }
         }
 
-        var stock_by_item = lots
-            .GroupBy(lot => lot.ItemId)
-            .ToDictionary(group => group.Key, group => group.Sum(lot => lot.Quantity));
+        var stock_by_item = lots_by_item.ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value.Sum(lot => lot.Quantity));
 
         foreach (var item in items)
         {
@@ -145,7 +164,9 @@ public sealed class EvaluateAlertsHandler
             }
 
             var stock = stock_by_item.GetValueOrDefault(item.Id);
-            var location = BuildItemLocationPath(spaces, lots, item.Id);
+            var location = BuildItemLocationPath(
+                lots_by_item.GetValueOrDefault(item.Id) ?? [],
+                LocationOf);
             if (stock <= 0)
             {
                 Add(
@@ -277,13 +298,11 @@ public sealed class EvaluateAlertsHandler
             : household_alert_days);
 
     private static string BuildItemLocationPath(
-        IReadOnlyDictionary<Guid, Space> spaces,
-        IReadOnlyList<StockLot> lots,
-        Guid item_id)
+        IReadOnlyList<StockLot> item_lots,
+        Func<Guid, string> location_of)
     {
-        var paths = lots
-            .Where(lot => lot.ItemId == item_id)
-            .Select(lot => BuildLocationPath(spaces, lot.SpaceId))
+        var paths = item_lots
+            .Select(lot => location_of(lot.SpaceId))
             .Where(path => path.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .ToList();
