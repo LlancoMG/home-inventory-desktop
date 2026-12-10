@@ -177,8 +177,6 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 
 - [x] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude (2026-11-30)
 - [x] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude (2026-12-10)
-- [ ] **T-10.03** Imanes, límites dentro del padre y colisiones simples · 8 h · S · Claude
-- [ ] **T-10.04** Arrastrar artículos entre contenedores en 3D · 6 h · S · Claude
 - [ ] **T-10.05** Deshacer y rehacer unificado entre 2D y 3D · 2 h · S · Claude
 
 ### F11 · Seguridad y respaldo (42 h)
@@ -188,7 +186,6 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 - [ ] **T-11.03** Roles: Administrador, Editor y Solo lectura · 8 h · C · Claude
 - [ ] **T-11.04** Auditoría completa y visor · 8 h · C · Claude
 - [ ] **T-11.05** Cabeceras de seguridad, revisión de dependencias vulnerables y Dependabot · 4 h · S · Copilot
-- [ ] **T-11.06** Autenticación en dos pasos (TOTP), opcional · 6 h · C · Claude
 
 ### F12 · Calidad, rendimiento y publicación (30 h)
 
@@ -202,11 +199,8 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 
 **Resultado de M5:** versión 1.0 lista para el uso diario.
 
-### F13 · Móvil sin conexión (retirada)
 
-Retirada el 2026-12-09 con ADR-024: sin app móvil no hace falta sincronización sin conexión. Las tareas T-13.01 a T-13.07 no se implementarán.
-
-### F14 · Asistente con Telegram y Gemini, opcional (76 h)
+### F13 · Asistente con Telegram y Gemini, opcional (76 h)
 
 Objetivo: consultar «dónde está» y «cuánto queda», cargar artículos desde una foto, una frase o una nota de voz, y eliminar o mover artículos, sin abrir puertos y sin depender de la nube para los datos. El bot vive en el proceso WPF, usa long polling de Telegram y llama a los casos de uso existentes. Gemini interpreta texto, fotos y audio; toda escritura se confirma en el chat y se ejecuta recién entonces. Las fotos y los audios se procesan y se descartan (ADR-022 y ADR-023).
 
@@ -229,7 +223,6 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 
 ### F15 · Futuro (sin estimar)
 
-- [ ] **T-15.01** Exportar e importar datos (CSV y JSON) · C
 - [ ] **T-15.02** Reportes en PDF · C
 - [ ] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube · C
 - [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C
