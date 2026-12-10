@@ -307,6 +307,83 @@ public sealed class AssistantInventoryAdapterTests
         Assert.Equal(3, month.Value!.Lots.Count);
     }
 
+    [Fact]
+    public async Task LoanFlow_FromChat_CreatesContactLoanAndDiscountsStock()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync("Casa");
+        var living_id = await context.CreateRoomAsync(home_id, "Living");
+        var item_id = await context.CreateItemAsync(living_id, "Sillas plegables", quantity: 3m);
+        var adapter = new AssistantInventoryAdapter(context.Database, clock: context.Clock);
+        var handler = new AssistantLoanHandler(adapter, context.Clock);
+        var today = DateOnly.FromDateTime(context.Clock.UtcNow.UtcDateTime);
+
+        var started = await handler.StartAsync(100, "Prestale 2 sillas a Marta por una semana");
+        Assert.True(started.IsSuccess, started.Error?.Message);
+        Assert.Contains("Marta (contacto nuevo)", started.Value![0].Text);
+        var confirm = started.Value![0].Buttons.Single(
+            button => button.Label == AssistantText.confirm_lend_label);
+
+        var lent = await handler.HandleCallbackAsync(100, confirm.CallbackData);
+
+        Assert.True(lent.IsSuccess, lent.Error?.Message);
+        Assert.Contains("Presté «Sillas plegables» a Marta", lent.Value![0].Text);
+        var contacts = await adapter.ListContactsAsync();
+        var marta = Assert.Single(contacts.Value!);
+        Assert.Equal("Marta", marta.Name);
+        var search = await adapter.SearchAsync("sillas");
+        Assert.Equal(1m, search.Value!.Single(match => match.ItemId == item_id).TotalQuantity);
+
+        await using var db_context = context.Database.CreateContext(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var loans = await new HomeInventory.Application.Loans.ListLoansHandler(db_context, context.Clock)
+            .HandleAsync(new HomeInventory.Application.Loans.ListLoansQuery());
+        var loan = Assert.Single(loans.Value!);
+        Assert.Equal(item_id, loan.ItemId);
+        Assert.Equal(marta.ContactId, loan.ContactId);
+        Assert.Equal(2m, loan.Quantity);
+        Assert.Equal(today.AddDays(7), loan.ExpectedReturnDate);
+    }
+
+    [Fact]
+    public async Task LoanReturnFlow_FromChat_ShowsLoanInSearchAndRestoresStock()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync("Casa");
+        var garage_id = await context.CreateRoomAsync(home_id, "Garage");
+        var item_id = await context.CreateItemAsync(garage_id, "Taladro", quantity: 1m);
+        var adapter = new AssistantInventoryAdapter(context.Database, clock: context.Clock);
+        var lend = new AssistantLoanHandler(adapter, context.Clock);
+        var returns = new AssistantLoanReturnHandler(adapter, context.Clock);
+
+        var lend_start = await lend.StartAsync(100, "Prestale el taladro a Juan por una semana");
+        await lend.HandleCallbackAsync(
+            100,
+            lend_start.Value![0].Buttons.Single(button => button.Label == AssistantText.confirm_lend_label).CallbackData);
+
+        var lent_match = (await adapter.SearchAsync("taladro")).Value!.Single(match => match.ItemId == item_id);
+        Assert.Equal(0m, lent_match.TotalQuantity);
+        Assert.Equal("Todo prestado", lent_match.LocationPath);
+        var open_loan = Assert.Single(lent_match.OpenLoans);
+        Assert.Equal("Juan", open_loan.ContactName);
+        Assert.Equal("Casa › Garage", open_loan.OriginPath);
+
+        var listed = await returns.ListAsync("¿Qué tengo prestado?");
+        Assert.Contains("<b>Taladro</b> — 1 unidad · 👤 Juan", listed.Value![0].Text);
+
+        var return_start = await returns.StartAsync(100, "Juan me devolvió el taladro");
+        Assert.True(return_start.IsSuccess, return_start.Error?.Message);
+        var returned = await returns.HandleCallbackAsync(
+            100,
+            return_start.Value![0].Buttons.Single(button => button.Label == AssistantText.confirm_return_label).CallbackData);
+
+        Assert.Contains("Juan devolvió «Taladro»", returned.Value![0].Text);
+        var back_match = (await adapter.SearchAsync("taladro")).Value!.Single(match => match.ItemId == item_id);
+        Assert.Equal(1m, back_match.TotalQuantity);
+        Assert.Empty(back_match.OpenLoans);
+        Assert.Equal("Casa › Garage", back_match.LocationPath);
+        Assert.Empty((await adapter.ListOpenLoansAsync()).Value!);
+    }
+
     private static AssistantPhoto CreatePhoto() =>
         new("photo-1", "unique-1", 4096, "image/jpeg", 1800, 1200);
 

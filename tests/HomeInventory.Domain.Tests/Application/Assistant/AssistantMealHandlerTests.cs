@@ -208,6 +208,30 @@ public sealed class AssistantMealHandlerTests
             CancellationToken cancellation_token = default) =>
             throw new NotSupportedException();
 
+        public Task<Result<IReadOnlyList<AssistantContact>>> ListContactsAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<IReadOnlyList<AssistantContact>>.Success([]));
+
+        public Task<Result<AssistantContact>> CreateContactAsync(
+            string name,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<AssistantContact>.Success(new AssistantContact(Guid.NewGuid(), name)));
+
+        public Task<Result<Guid>> LendAsync(
+            AssistantNewLoan loan,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+
+        public Task<Result<IReadOnlyList<AssistantLoanInfo>>> ListOpenLoansAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result<IReadOnlyList<AssistantLoanInfo>>.Success([]));
+
+        public Task<Result> ReturnLoanAsync(
+            Guid loan_id,
+            Guid destination_space_id,
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(Result.Success());
+
         public Task<Result> MoveItemAsync(
             Guid item_id,
             Guid destination_space_id,

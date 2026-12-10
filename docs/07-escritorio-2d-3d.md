@@ -378,12 +378,12 @@ Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`)
 
 ### 11.1 Alcance y límites
 
-Un bot opcional permite que varios miembros del hogar consulten **dónde está** un artículo y **cuánto queda**, carguen artículos desde una foto, una frase o una nota de voz, eliminen o muevan artículos y pidan **sugerencias de comidas** con lo que hay. El bot vive dentro de la app WPF, usa long polling de Telegram (sin webhook ni puertos públicos) y llama a los casos de uso existentes. Solo está disponible mientras la app está abierta o en la bandeja; si se cierra del todo, el bot se detiene.
+Un bot opcional permite que varios miembros del hogar consulten **dónde está** un artículo y **cuánto queda**, carguen artículos desde una foto, una frase o una nota de voz, eliminen, muevan o presten artículos y pidan **sugerencias de comidas** con lo que hay. El bot vive dentro de la app WPF, usa long polling de Telegram (sin webhook ni puertos públicos) y llama a los casos de uso existentes. Solo está disponible mientras la app está abierta o en la bandeja; si se cierra del todo, el bot se detiene.
 
 No es un canal de notificaciones ni un asistente con acceso libre a la base:
 
 - Las consultas son de solo lectura.
-- Toda escritura se muestra antes con nombre, cantidad y destino, y requiere una confirmación explícita; eliminar y mover también piden confirmación por botones.
+- Toda escritura se muestra antes con nombre, cantidad y destino, y requiere una confirmación explícita; eliminar, mover y prestar también piden confirmación por botones.
 - Gemini interpreta texto, imágenes y audio, pero no elige identificadores internos ni ejecuta operaciones.
 - Los audios se procesan y se descartan. De las fotos solo se guarda, cifrado, el recorte de cada artículo nuevo como foto del artículo (`T-14.12`, ADR-023 actualizado); la foto completa se descarta.
 
@@ -507,6 +507,19 @@ Desde `T-14.11` (2026-12-09) también se reconocen «recetas» y frases como «r
 3. Si hay varias coincidencias se muestran hasta cinco botones para elegir el artículo. Para mover, el destino se propone con los espacios recientes y «🔎 Buscar otro espacio» para buscar por nombre.
 4. Antes de escribir se muestra qué va a pasar: para eliminar, nombre, categoría, ubicación y cantidad; para mover, origen, destino y cantidad. La acción se ejecuta solo al pulsar «Eliminar» o «Mover», con token opaco de 10 minutos y consumo único.
 5. Eliminar es un borrado lógico recuperable: el adaptador vacía primero los lotes activos con `RemoveStockHandler` y luego aplica `DeleteItemHandler`, que exige que no queden lotes con stock. Mover usa `MoveItemHandler` para trasladar los lotes activos y reindexa la búsqueda.
+
+### 11.8.1 Préstamos desde el chat
+
+Desde `T-14.13` (2026-12-10) el bot registra préstamos con el mismo caso de uso que la pantalla de Préstamos (`LendItemHandler`), así que descuenta el stock y deja el préstamo abierto.
+
+1. Se reconoce «prestale el taladro a Juan por una semana», «le presté 2 sillas a Marta hasta el 20/12», «le presté a Juan el taladro» o los comandos `/prestar` y `/prestamo`. `AssistantLoanPlanner` separa artículo, cantidad (número o palabra), contacto (después de «a», «al» o «para») y plazo («por/durante N días, semanas o meses», «hasta el dd/mm[/aaaa]»; una fecha ya pasada sin año se toma del año siguiente).
+2. `AssistantLoanHandler` completa en orden lo que falta, siempre con botones y la posibilidad de escribir: artículo (solo los que tienen stock), lote si está en varios lugares, cantidad («1» o «Todo», o se escribe), contacto (hasta seis contactos; uno nuevo se ofrece y se crea recién al confirmar) y fecha de devolución («1 semana», «2 semanas», «1 mes», «3 meses» o una fecha; no se aceptan fechas pasadas).
+3. El resumen muestra artículo, contacto («contacto nuevo» si corresponde), cantidad, fecha prevista y lugar de salida, con «🤝 Sí, prestar», «❌ Cancelar», «👤 Cambiar contacto» y «📅 Cambiar fecha». El token es opaco, dura 10 minutos y se consume una sola vez (prefijos `lni:` a `lnx:`).
+4. Al confirmar se crea el contacto si es nuevo, se llama a `LendAsync` y se reindexa la búsqueda.
+5. **Consulta.** «¿Qué tengo prestado?», «mis préstamos», «¿qué le presté a Juan?» o `/prestamos [contacto]` listan los préstamos sin devolver (`AssistantLoanReturnHandler.ListAsync`): artículo, cantidad, contacto y fecha prevista, con «⏰ Vencido» si ya pasó y el total de vencidos. El botón «↩️ Registrar devolución» empieza una devolución. «¿Cuándo me devuelve Juan el taladro?» también responde con la lista.
+6. **Devolución.** «Juan me devolvió el taladro», «me devolvió Juan el taladro», «Ana me devolvió todo» o `/devolver [artículo]`. Se buscan los préstamos abiertos por artículo (sin tildes, singular o plural) y contacto; con varios se elige con botones. El resumen indica quién lo devolvió, la cantidad, la fecha prevista y que vuelve al lugar del que salió; «📍 Guardar en otro lugar» ofrece los espacios recientes o la búsqueda por nombre. Se registra solo con «✅ Sí, devuelto» mediante `ReturnLoanHandler` (repone el stock y cierra el préstamo) y se reindexa la búsqueda. Prefijos `lri:` a `lrx:` y `lrs`.
+7. **Búsqueda.** El detalle de un artículo muestra «🤝 Prestado: 1 unidad a Juan» con la fecha prevista o el vencimiento; en la lista de coincidencias se marca «🤝 prestado a Juan». Si todo está prestado, la ubicación dice «Todo prestado».
+8. El mensaje de bienvenida (`/start`, `/ayuda`) suma la sección «🤝 Préstamos» con prestar, consultar y devolver.
 
 ### 11.9 Notas de voz
 

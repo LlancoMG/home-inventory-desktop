@@ -57,6 +57,16 @@ public static class AssistantText
     public const string rename_label = "✏️ Cambiar nombre";
     public const string back_label = "↩️ Volver";
     public const string icon_rename = "✏️";
+    public const string icon_loan = "🤝";
+    public const string icon_contact = "👤";
+    public const string confirm_lend_label = "🤝 Sí, prestar";
+    public const string change_contact_label = "👤 Cambiar contacto";
+    public const string change_return_date_label = "📅 Cambiar fecha";
+    public const string icon_return = "↩️";
+    public const string icon_overdue = "⏰";
+    public const string confirm_return_label = "✅ Sí, devuelto";
+    public const string other_place_label = "📍 Guardar en otro lugar";
+    public const string register_return_label = "↩️ Registrar devolución";
 
     public const string cancel_hint = "Para salir en cualquier momento enviá /cancelar.";
 

@@ -31,11 +31,16 @@ public sealed class AssistantQueryHandler
         "• 🚚 «Mové el taladro a la caja 2»\n" +
         "• 🗑️ «Eliminá la leche»\n" +
         "\n" +
+        "🤝 <b>Préstamos</b>\n" +
+        "• «Prestale el taladro a Juan por una semana» o /prestar taladro\n" +
+        "• «¿Qué tengo prestado?» o /prestamos\n" +
+        "• ↩️ «Juan me devolvió el taladro» o /devolver taladro\n" +
+        "\n" +
         "🍽️ <b>Ideas de comidas</b>: /comidas o «recetas con lo que vence»\n" +
         "🔔 Cada mañana te mando un resumen de vencimientos y stock bajo.\n" +
         "🎙️ También entiendo notas de voz con cualquiera de estos pedidos.\n" +
         "\n" +
-        "<i>Antes de guardar, mover o eliminar siempre te pido confirmación.</i>";
+        "<i>Antes de guardar, mover, eliminar, prestar o registrar una devolución siempre te pido confirmación.</i>";
 
     public const string photo_help_text =
         "📸 <b>Cargar con una foto</b>\n" +
@@ -265,9 +270,13 @@ public sealed class AssistantQueryHandler
         for (var index = 0; index < session.Matches.Count; index++)
         {
             var match = session.Matches[index].Item;
+            var loan_note = match.OpenLoans.Count == 0
+                ? string.Empty
+                : $" · {AssistantText.icon_loan} prestado a " +
+                    AssistantText.Escape(string.Join(", ", match.OpenLoans.Select(loan => loan.ContactName).Distinct()));
             lines.Add(
                 $"{index + 1}. {AssistantText.Bold(match.Name)} — " +
-                AssistantText.Escape(AssistantText.Quantity(match.TotalQuantity, match.Unit)));
+                AssistantText.Escape(AssistantText.Quantity(match.TotalQuantity, match.Unit)) + loan_note);
             lines.Add($"    {AssistantText.icon_location} {AssistantText.Path(match.LocationPath)}");
         }
 
@@ -319,6 +328,19 @@ public sealed class AssistantQueryHandler
                         $"• {AssistantText.Escape(AssistantText.Quantity(lot.Quantity, match.Unit))} en " +
                         $"{AssistantText.Path(lot.SpacePath)}{expiry}");
                 }
+            }
+        }
+
+        if (match.OpenLoans.Count > 0)
+        {
+            lines.Add(string.Empty);
+            foreach (var loan in match.OpenLoans)
+            {
+                lines.Add(
+                    $"{AssistantText.icon_loan} {AssistantText.Bold("Prestado")}: " +
+                    $"{AssistantText.Escape(AssistantText.Quantity(loan.Quantity, loan.Unit))} a " +
+                    $"{AssistantText.Bold(loan.ContactName)}");
+                lines.Add($"    {AssistantLoanReturnHandler.DescribeDueDate(loan)}");
             }
         }
 

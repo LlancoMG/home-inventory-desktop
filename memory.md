@@ -8,7 +8,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 
 - `home-inventory-desktop`: Domain, Application, Infrastructure, Desktop, pruebas y documentación. Solución `HomeInventory.sln`.
 - `home-inventory-mobile` se retiró el 2026-12-09 (copia local borrada; el remoto en GitHub no se tocó).
-- T-0.10 registra hooks locales, pero no se encontró configuración de hooks versionada; no asumir que bloquean commits a `main`.
+- Los hooks de T-0.10 no están versionados; no asumir que bloquean commits a `main`.
 
 ## 2. Arquitectura y reglas estables
 
@@ -29,7 +29,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 - Plano principal único: habitaciones y objetos anidados se ven sin abrir subplanos. Búsqueda resalta el contenedor en 2D/3D.
 - Paredes editables y persistentes, puertas y aberturas con historial; geometría 3D de habitaciones, culling según cámara y navegación por teclado/rueda.
 - Editor 3D: arrastre X/Z, altura con `Mayús`, inspector en mm (solo dígitos, `Enter`/salida), giro Y, bloqueo e historial compartido. T-10.02: asas de tamaño por eje, sub muebles en dos clics, menú contextual y duplicado sin artículos; puertas/aberturas se ocultan con su pared (zócalo 12 cm). Sin marcadores de artículos 3D.
-- F14 en curso: T-14.01 a T-14.06 y T-14.08 a T-14.12 terminadas; sigue T-14.07 (pruebas integrales). Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; sugerencias de comidas; búsqueda sin mayúsculas ni tildes y parcial; eliminar y mover con confirmación y borrado lógico; campos cerrados solo con botones; mensajes HTML con íconos (`AssistantText`); cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence y resumen diario a las 9:00 (`AssistantDailySummary`); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa. Telegram y Gemini por HTTP, sin SDK.
+- F14 en curso: T-14.01 a T-14.06 y T-14.08 a T-14.13 terminadas; sigue T-14.07 (pruebas integrales). Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; sugerencias de comidas; búsqueda sin mayúsculas ni tildes y parcial; eliminar y mover con confirmación y borrado lógico; campos cerrados solo con botones; mensajes HTML con íconos (`AssistantText`); cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence y resumen diario a las 9:00 (`AssistantDailySummary`); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`). Telegram y Gemini por HTTP, sin SDK.
 
 ## 4. Validación del checkout
 
@@ -39,14 +39,14 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-9.12 (2026-12-10, Debug): 1.674 pruebas (Domain 964, Desktop 710) con `-m:1`; las pruebas Desktop corren en serie porque WPF/Helix en paralelo fallaba de forma intermitente. `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Resultado tras T-14.13 (2026-12-10, Debug): 1.723 pruebas (Domain 1.011, Desktop 712) con `-m:1`; las pruebas Desktop corren en serie porque WPF/Helix en paralelo fallaba de forma intermitente. `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
 - F10: T-10.01 y T-10.02 terminadas; sigue T-10.05 (historial). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
-- F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
-- F11 terminada en `feat/T-11-seguridad-y-respaldo` (PR pendiente de revisión): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
+- F14: T-14.01 a T-14.06 y T-14.08 a T-14.13 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
+- F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
 ## 6. Historial de cambios
 
@@ -59,4 +59,5 @@ Resultado tras T-9.12 (2026-12-10, Debug): 1.674 pruebas (Domain 964, Desktop 71
 | 2026-12-10 | Plano 2D: sub espacios en dos clics, margen de paneo y zoom al centro, imanes de paredes (`PlanWallSnapCalculator`, `Alt` libre) y búsqueda en dorado; asas 3D chicas y ayuda que se oculta. |
 | 2026-12-10 | T-12.07: paneles desplegables, préstamos rediseñados (filtros con contadores, plazos, devolución en la tarjeta), flecha para subir de nivel y sub muebles al primer clic. |
 | 2026-12-10 | T-9.12: 6 pruebas integrales del editor; la vista 3D vuelve a leer el diseño al abrirse (antes mostraba la posición previa a un cambio en 2D). Suite de 1.674. |
+| 2026-12-10 | T-14.13: préstamos desde el chat: prestar (`/prestar`), consultar (`/prestamos`) y devolver (`/devolver`, `AssistantLoanReturnHandler`) con botones; la búsqueda dice a quién se prestó. Suite de 1.723. |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |

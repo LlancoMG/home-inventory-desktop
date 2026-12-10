@@ -17,6 +17,8 @@ public sealed class AssistantOrchestrator
     private readonly AssistantItemActionHandler? _action_handler;
     private readonly AssistantVoiceHandler? _voice_handler;
     private readonly AssistantExpiryHandler? _expiry_handler;
+    private readonly AssistantLoanHandler? _loan_handler;
+    private readonly AssistantLoanReturnHandler? _loan_return_handler;
 
     public AssistantOrchestrator(
         AssistantQueryHandler query_handler,
@@ -25,7 +27,9 @@ public sealed class AssistantOrchestrator
         AssistantMealHandler meal_handler,
         AssistantItemActionHandler? action_handler = null,
         AssistantVoiceHandler? voice_handler = null,
-        AssistantExpiryHandler? expiry_handler = null)
+        AssistantExpiryHandler? expiry_handler = null,
+        AssistantLoanHandler? loan_handler = null,
+        AssistantLoanReturnHandler? loan_return_handler = null)
     {
         _query_handler = query_handler ?? throw new ArgumentNullException(nameof(query_handler));
         _photo_handler = photo_handler ?? throw new ArgumentNullException(nameof(photo_handler));
@@ -34,6 +38,8 @@ public sealed class AssistantOrchestrator
         _action_handler = action_handler;
         _voice_handler = voice_handler;
         _expiry_handler = expiry_handler;
+        _loan_handler = loan_handler;
+        _loan_return_handler = loan_return_handler;
     }
 
     public async Task<Result<IReadOnlyList<AssistantReply>>> HandleAsync(
@@ -99,6 +105,22 @@ public sealed class AssistantOrchestrator
                         new AssistantReply(AssistantQueryHandler.help_text)
                     ]);
                 case AssistantIntent.Cancel:
+                    if (_loan_handler?.Cancel(message.ChatId) ?? false)
+                    {
+                        return Result<IReadOnlyList<AssistantReply>>.Success([
+                            new AssistantReply(
+                                AssistantText.Cancelled(AssistantLoanHandler.cancelled_detail))
+                        ]);
+                    }
+
+                    if (_loan_return_handler?.Cancel(message.ChatId) ?? false)
+                    {
+                        return Result<IReadOnlyList<AssistantReply>>.Success([
+                            new AssistantReply(
+                                AssistantText.Cancelled(AssistantLoanReturnHandler.cancelled_detail))
+                        ]);
+                    }
+
                     var action_cancelled = _action_handler?.Cancel(message.ChatId) ?? false;
                     var cancel_reply = _photo_handler.Cancel(message.ChatId);
                     return action_cancelled
@@ -163,6 +185,12 @@ public sealed class AssistantOrchestrator
                             message.ChatId,
                             text,
                             cancellation_token));
+                case AssistantIntent.LendItem:
+                    return await StartLoanAsync(message.ChatId, text, cancellation_token);
+                case AssistantIntent.ReturnLoan:
+                    return await StartReturnAsync(message.ChatId, text, cancellation_token);
+                case AssistantIntent.ListLoans:
+                    return await ListLoansAsync(text, cancellation_token);
                 case AssistantIntent.SuggestMeals:
                     return ConvertExpectedErrors(
                         await _meal_handler.SuggestAsync(text, cancellation_token));
@@ -203,6 +231,26 @@ public sealed class AssistantOrchestrator
                     cancellation_token));
         }
 
+        if (_loan_return_handler is not null
+            && _loan_return_handler.HasPendingOperation(message.ChatId))
+        {
+            return ConvertExpectedErrors(
+                await _loan_return_handler.HandlePendingTextAsync(
+                    message.ChatId,
+                    text,
+                    cancellation_token));
+        }
+
+        if (_loan_handler is not null
+            && _loan_handler.HasPendingOperation(message.ChatId))
+        {
+            return ConvertExpectedErrors(
+                await _loan_handler.HandlePendingTextAsync(
+                    message.ChatId,
+                    text,
+                    cancellation_token));
+        }
+
         if (_action_handler is not null
             && _action_handler.HasPendingOperation(message.ChatId))
         {
@@ -211,6 +259,21 @@ public sealed class AssistantOrchestrator
                     message.ChatId,
                     text,
                     cancellation_token));
+        }
+
+        if (command.Intent == AssistantIntent.LendItem)
+        {
+            return await StartLoanAsync(message.ChatId, text, cancellation_token);
+        }
+
+        if (command.Intent == AssistantIntent.ReturnLoan)
+        {
+            return await StartReturnAsync(message.ChatId, text, cancellation_token);
+        }
+
+        if (command.Intent == AssistantIntent.ListLoans)
+        {
+            return await ListLoansAsync(text, cancellation_token);
         }
 
         if (command.Intent == AssistantIntent.DeleteItem)
@@ -306,6 +369,42 @@ public sealed class AssistantOrchestrator
                         cancellation_token));
         }
 
+        if (AssistantLoanReturnHandler.IsReturnCallback(callback_data))
+        {
+            if (_loan_return_handler is null)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Success([
+                    new AssistantReply(AssistantText.Warning(AssistantErrors.InvalidToken.Message))
+                ]);
+            }
+
+            // El botón de la lista empieza una operación nueva: no puede pisar otra.
+            if (callback_data == AssistantLoanReturnHandler.start_return_callback
+                && HasAnyPendingOperation(chat_id))
+            {
+                return OperationInProgressReply();
+            }
+
+            return ConvertExpectedErrors(
+                await _loan_return_handler.HandleCallbackAsync(
+                    chat_id,
+                    callback_data,
+                    cancellation_token));
+        }
+
+        if (AssistantLoanHandler.IsLoanCallback(callback_data))
+        {
+            return _loan_handler is null
+                ? Result<IReadOnlyList<AssistantReply>>.Success([
+                    new AssistantReply(AssistantText.Warning(AssistantErrors.InvalidToken.Message))
+                ])
+                : ConvertExpectedErrors(
+                    await _loan_handler.HandleCallbackAsync(
+                        chat_id,
+                        callback_data,
+                        cancellation_token));
+        }
+
         return ConvertExpectedErrors(
             await _photo_handler.HandleCallbackAsync(
                 chat_id,
@@ -329,10 +428,69 @@ public sealed class AssistantOrchestrator
             await _expiry_handler.AnswerAsync(days, cancellation_token));
     }
 
+    private async Task<Result<IReadOnlyList<AssistantReply>>> StartLoanAsync(
+        long chat_id,
+        string text,
+        CancellationToken cancellation_token)
+    {
+        if (_loan_handler is null)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Success([
+                new AssistantReply(AssistantQueryHandler.help_text)
+            ]);
+        }
+
+        if (HasAnyPendingOperation(chat_id))
+        {
+            return OperationInProgressReply();
+        }
+
+        return ConvertExpectedErrors(
+            await _loan_handler.StartAsync(chat_id, text, cancellation_token));
+    }
+
+    private async Task<Result<IReadOnlyList<AssistantReply>>> StartReturnAsync(
+        long chat_id,
+        string text,
+        CancellationToken cancellation_token)
+    {
+        if (_loan_return_handler is null)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Success([
+                new AssistantReply(AssistantQueryHandler.help_text)
+            ]);
+        }
+
+        if (HasAnyPendingOperation(chat_id))
+        {
+            return OperationInProgressReply();
+        }
+
+        return ConvertExpectedErrors(
+            await _loan_return_handler.StartAsync(chat_id, text, cancellation_token));
+    }
+
+    private async Task<Result<IReadOnlyList<AssistantReply>>> ListLoansAsync(
+        string text,
+        CancellationToken cancellation_token)
+    {
+        if (_loan_return_handler is null)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Success([
+                new AssistantReply(AssistantQueryHandler.help_text)
+            ]);
+        }
+
+        return ConvertExpectedErrors(
+            await _loan_return_handler.ListAsync(text, cancellation_token));
+    }
+
     private bool HasAnyPendingOperation(long chat_id) =>
         _photo_handler.HasPendingOperation(chat_id)
         || _text_handler.HasPendingOperation(chat_id)
-        || (_action_handler?.HasPendingOperation(chat_id) ?? false);
+        || (_action_handler?.HasPendingOperation(chat_id) ?? false)
+        || (_loan_handler?.HasPendingOperation(chat_id) ?? false)
+        || (_loan_return_handler?.HasPendingOperation(chat_id) ?? false);
 
     private static Result<IReadOnlyList<AssistantReply>> OperationInProgressReply() =>
         Result<IReadOnlyList<AssistantReply>>.Success([

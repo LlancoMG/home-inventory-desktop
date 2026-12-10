@@ -15,6 +15,9 @@ public enum AssistantIntent
     AddItem,
     DeleteItem,
     MoveItem,
+    LendItem,
+    ReturnLoan,
+    ListLoans,
     SuggestMeals,
     ExpiringSoon,
     Help,
@@ -42,6 +45,21 @@ public static class AssistantIntentParser
         var trimmed = (text ?? string.Empty).Trim();
         if (trimmed.Length == 0 || !trimmed.StartsWith('/'))
         {
+            if (AssistantLoanPlanner.IsLoanRequest(trimmed))
+            {
+                return new AssistantCommand(AssistantIntent.LendItem, trimmed, false);
+            }
+
+            if (AssistantLoanPlanner.IsReturnRequest(trimmed))
+            {
+                return new AssistantCommand(AssistantIntent.ReturnLoan, trimmed, false);
+            }
+
+            if (AssistantLoanPlanner.IsLoanListRequest(trimmed))
+            {
+                return new AssistantCommand(AssistantIntent.ListLoans, trimmed, false);
+            }
+
             if (AssistantItemActionPlanner.IsDeleteRequest(trimmed))
             {
                 return new AssistantCommand(AssistantIntent.DeleteItem, trimmed, false);
@@ -90,6 +108,9 @@ public static class AssistantIntentParser
             "/nuevo" or "/agregar" or "/guardar" => AssistantIntent.AddItem,
             "/eliminar" or "/borrar" or "/quitar" => AssistantIntent.DeleteItem,
             "/mover" or "/trasladar" => AssistantIntent.MoveItem,
+            "/prestar" or "/prestamo" => AssistantIntent.LendItem,
+            "/prestamos" or "/prestados" => AssistantIntent.ListLoans,
+            "/devolver" or "/devuelto" or "/devolucion" => AssistantIntent.ReturnLoan,
             "/comidas" or "/sugerencias" or "/cocinar" => AssistantIntent.SuggestMeals,
             "/vencimientos" or "/vence" or "/vencidos" => AssistantIntent.ExpiringSoon,
             "/cancelar" => AssistantIntent.Cancel,
