@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Domain.Attachments;
+using HomeInventory.Domain.Audit;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Households;
 using HomeInventory.Domain.Items;
@@ -46,6 +47,9 @@ public interface IAppDbContext
     DbSet<UserAccount> UserAccounts { get; }
 
     DbSet<UserPreference> UserPreferences { get; }
+
+    /// <summary>Registros de auditoría; los escribe el propio guardado, los casos de uso solo los leen.</summary>
+    DbSet<AuditEntry> AuditEntries { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellation_token = default);
 }

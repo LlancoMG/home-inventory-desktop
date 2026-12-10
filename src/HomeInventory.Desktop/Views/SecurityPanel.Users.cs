@@ -22,6 +22,7 @@ public partial class SecurityPanel
 {
     public async Task RefreshMembersAsync()
     {
+        AuditSection.Visibility = _session is not null && _open_audit is not null ? Visibility.Visible : Visibility.Collapsed;
         if (_session is null)
         {
             UsersSection.Visibility = Visibility.Collapsed;
@@ -48,6 +49,12 @@ public partial class SecurityPanel
         var rows = members.Value!.Select(member => MemberRow.From(member, _session.UserId)).ToList();
         MembersList.ItemsSource = rows;
         MembersList.SelectedItem = rows.FirstOrDefault(row => row.Member.Id == selected_id) ?? rows.FirstOrDefault();
+    }
+
+    private void OnOpenAuditClick(object sender, RoutedEventArgs e)
+    {
+        ClearMessages();
+        _open_audit?.Invoke();
     }
 
     private async void OnChangeRoleClick(object sender, RoutedEventArgs e) => await ChangeSelectedRoleAsync();

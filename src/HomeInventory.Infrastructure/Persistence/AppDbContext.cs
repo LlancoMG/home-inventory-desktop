@@ -2,6 +2,7 @@
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Users;
 using HomeInventory.Domain.Attachments;
+using HomeInventory.Domain.Audit;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Households;
@@ -64,6 +65,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public override int SaveChanges() => SaveChanges(true);
 
@@ -71,6 +73,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
     {
         EnforceRole(LoadCurrentRole());
         StampAuthorship();
+        AppendAuditEntries();
         return base.SaveChanges(accept_all_changes_on_success);
     }
 
@@ -83,6 +86,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
     {
         EnforceRole(await LoadCurrentRoleAsync(cancellation_token));
         StampAuthorship();
+        AppendAuditEntries();
         return await base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
     }
 
@@ -139,8 +143,20 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         }
     }
 
+    // Se agrega en el mismo guardado que los cambios: si el guardado falla,
+    // tampoco queda el registro. Si se reintenta, se vuelve a calcular.
+    private void AppendAuditEntries()
+    {
+        var audit_entries = AuditTrail.Collect(ChangeTracker, CurrentUserId, DateTimeOffset.UtcNow);
+        if (audit_entries.Count > 0)
+        {
+            AuditEntries.AddRange(audit_entries);
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder model_builder)
     {
+        ConfigureAuditEntry(model_builder.Entity<AuditEntry>());
         ConfigureHousehold(model_builder.Entity<Household>());
         ConfigureSpace(model_builder.Entity<Space>());
         ConfigureSpaceWall(model_builder.Entity<SpaceWall>());
@@ -388,6 +404,26 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(settings => settings.LoanDueSoonDays).IsRequired();
         builder.HasQueryFilter(settings =>
             settings.HouseholdId == HouseholdId && settings.DeletedAtUtc == null);
+    }
+
+    private void ConfigureAuditEntry(EntityTypeBuilder<AuditEntry> builder)
+    {
+        builder.ToTable("audit_entries");
+        builder.HasKey(entry => entry.Id);
+        builder.Property(entry => entry.HouseholdId).IsRequired();
+        // Se guarda en ticks UTC para poder filtrar y ordenar por fecha en SQLite.
+        builder.Property(entry => entry.OccurredAtUtc)
+            .HasConversion(new ValueConverter<DateTimeOffset, long>(
+                value => value.UtcTicks,
+                ticks => new DateTimeOffset(ticks, TimeSpan.Zero)))
+            .IsRequired();
+        builder.Property(entry => entry.EntityType).HasMaxLength(AuditEntry.max_entity_type_length).IsRequired();
+        builder.Property(entry => entry.EntityName).HasMaxLength(AuditEntry.max_entity_name_length).IsRequired();
+        builder.Property(entry => entry.Action).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(entry => entry.Changes).IsRequired();
+        builder.HasIndex(entry => new { entry.HouseholdId, entry.OccurredAtUtc });
+        builder.HasIndex(entry => new { entry.EntityType, entry.EntityId });
+        builder.HasQueryFilter(entry => entry.HouseholdId == HouseholdId);
     }
 
     private static void ConfigureEntity<TEntity>(EntityTypeBuilder<TEntity> builder, string table_name)

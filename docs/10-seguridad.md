@@ -69,6 +69,12 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 - Las operaciones de administración (`ChangeUserRole`, `UpdateHousehold`) piden Administrador en el caso de uso, y el panel «Seguridad y respaldo» solo se abre con esa cuenta. El hogar no puede quedar sin administradores.
 - Las cuentas creadas antes de los roles quedaron como Administrador para no perder permisos; la primera cuenta de un hogar nuevo también. Las siguientes se crean como Editor y un administrador puede cambiarlas.
 
+**Implementado en `T-11.04` (2026-12-10): auditoría.**
+
+- Cada guardado deja un registro en `audit_entries` con la cuenta, la entidad, la acción y los campos cambiados (antes y después, recortados a 200 caracteres). Se escribe en la misma transacción que el cambio: si el guardado falla o el rol lo rechaza, no queda registro.
+- Nunca se guarda una contraseña ni su hash: el cambio de contraseña se anota como «(cambiada)». Los inicios de sesión y los avisos no generan registros.
+- Solo un administrador puede ver la auditoría (caso de uso y panel). Los registros viajan dentro de la base cifrada y de los respaldos.
+
 ## 5. Asistente por Telegram (F14, implementado)
 
 El asistente amplía la superficie de ataque: recibe mensajes de una red externa y envía fotos a un proveedor de IA. Se aplican estas reglas desde la primera versión.

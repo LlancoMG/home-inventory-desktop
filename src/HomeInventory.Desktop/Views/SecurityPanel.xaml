@@ -147,6 +147,24 @@
         </StackPanel>
       </Border>
 
+      <Border x:Name="AuditSection"
+              Style="{StaticResource DetailSection}"
+              Margin="0,0,0,14"
+              Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock Text="AUDITORÍA" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+          <TextBlock Text="Cada cambio guardado queda registrado con quién lo hizo, qué cambió y cuándo. Las contraseñas nunca se registran."
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
+          <Button x:Name="OpenAuditButton"
+                  Content="Ver auditoría"
+                  Style="{StaticResource BaseButton}"
+                  HorizontalAlignment="Left"
+                  Click="OnOpenAuditClick" />
+        </StackPanel>
+      </Border>
+
       <TextBlock x:Name="MessageText"
                  Style="{StaticResource SuccessText}"
                  TextWrapping="Wrap"

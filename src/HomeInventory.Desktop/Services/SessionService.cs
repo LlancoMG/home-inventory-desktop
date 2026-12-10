@@ -1,4 +1,5 @@
-﻿using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Audit;
+using HomeInventory.Application.Common;
 using HomeInventory.Application.Households;
 using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Data;
@@ -132,6 +133,16 @@ public sealed class SessionService : ICurrentUser
         }
 
         return result;
+    }
+
+    /// <summary>Registros de auditoría del hogar (solo administradores).</summary>
+    public async Task<Result<IReadOnlyList<AuditEntryDto>>> ListAuditEntriesAsync(
+        ListAuditEntriesQuery query,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user?.UserId);
+        return await new ListAuditEntriesHandler(db_context, this)
+            .HandleAsync(query, cancellation_token);
     }
 
     public void Logout()

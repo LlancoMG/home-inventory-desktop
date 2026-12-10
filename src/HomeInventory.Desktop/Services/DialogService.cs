@@ -257,9 +257,27 @@ public sealed class DialogService : IDialogService
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, ShowAudit);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
+    }
+
+    private void ShowAudit()
+    {
+        if (!_session.IsAdministrator)
+        {
+            ShowError(RolePolicy.AdministratorRequired.Message);
+            return;
+        }
+
+        var window = AuditWindow.Create(_session);
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        window.ShowDialog();
     }
 
     private static string? PickBackupFolder(string initial_directory)
