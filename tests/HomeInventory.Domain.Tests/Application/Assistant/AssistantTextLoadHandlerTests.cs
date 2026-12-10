@@ -81,6 +81,31 @@ public sealed class AssistantTextLoadHandlerTests
     }
 
     [Fact]
+    public async Task Rename_FromPreview_SavesWithNewName()
+    {
+        var inventory = new StubInventory();
+        var (handler, _) = CreateHandler(inventory);
+
+        var start = await handler.StartFromTextAsync(100, "Guardá leche en la heladera");
+        var rename_button = start.Value![0].Buttons.First(button => button.Label == AssistantText.rename_label);
+        Assert.StartsWith(AssistantTextLoadHandler.rename_prefix, rename_button.CallbackData);
+        Assert.True(AssistantTextLoadHandler.IsTextCallback(rename_button.CallbackData));
+
+        var prompt = await handler.HandleCallbackAsync(100, rename_button.CallbackData);
+        Assert.Contains("Ahora se llama <b>leche</b>", prompt.Value![0].Text);
+
+        var renamed = await handler.HandlePendingTextAsync(100, "Leche descremada");
+        Assert.Contains("Cambié «leche» por «Leche descremada»", renamed.Value![0].Text);
+        var preview = renamed.Value[1];
+        Assert.Contains("<b>Leche descremada</b>", preview.Text);
+
+        await handler.HandleCallbackAsync(
+            100,
+            preview.Buttons.First(button => button.Label == AssistantText.save_label).CallbackData);
+        Assert.Equal("Leche descremada", Assert.Single(inventory.CreatedItems).Name);
+    }
+
+    [Fact]
     public async Task HandlePendingText_AppliesEveryOptionalField()
     {
         var inventory = new StubInventory();
@@ -466,6 +491,17 @@ public sealed class AssistantTextLoadHandlerTests
         public List<AssistantExpiringLot> ExpiringLots { get; } = [];
 
         public int? RequestedExpiryDays { get; private set; }
+
+        public List<(Guid ItemId, byte[] Bytes)> AttachedPhotos { get; } = [];
+
+        public Task<Result> AttachItemPhotoAsync(
+            Guid item_id,
+            AssistantPhotoContent photo,
+            CancellationToken cancellation_token = default)
+        {
+            AttachedPhotos.Add((item_id, photo.JpegBytes.ToArray()));
+            return Task.FromResult(Result.Success());
+        }
 
         public Task<Result<AssistantExpiryReport>> ListExpiringAsync(
             int? days,

@@ -154,6 +154,17 @@ public sealed class AssistantMealHandlerTests
 
         public int? RequestedExpiryDays { get; private set; }
 
+        public List<(Guid ItemId, byte[] Bytes)> AttachedPhotos { get; } = [];
+
+        public Task<Result> AttachItemPhotoAsync(
+            Guid item_id,
+            AssistantPhotoContent photo,
+            CancellationToken cancellation_token = default)
+        {
+            AttachedPhotos.Add((item_id, photo.JpegBytes.ToArray()));
+            return Task.FromResult(Result.Success());
+        }
+
         public Task<Result<AssistantExpiryReport>> ListExpiringAsync(
             int? days,
             CancellationToken cancellation_token = default)

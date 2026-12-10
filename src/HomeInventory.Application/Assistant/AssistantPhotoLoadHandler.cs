@@ -25,6 +25,11 @@ public sealed class AssistantPhotoLoadHandler
     public const string destination_change_prefix = "dc:";
     public const string confirm_prefix = "ok:";
     public const string cancel_prefix = "no:";
+    public const string rename_prefix = "rn:";
+    public const string rename_item_prefix = "ri:";
+    public const string rename_back_prefix = "rb:";
+    public const string cropped_photo_note = "foto recortada";
+    public const string whole_photo_note = "foto completa (no se detectó el recuadro)";
 
     public const string load_prompt_text =
         "📸 <b>Mandame la foto</b>\n" +
@@ -99,6 +104,7 @@ public sealed class AssistantPhotoLoadHandler
         AssistantPhotoContent? raw_photo = null;
         AssistantPhotoContent? sanitized_photo = null;
         Result<AssistantPhotoAnalysis> analysis_result;
+        var keep_photo = false;
 
         try
         {
@@ -121,17 +127,41 @@ public sealed class AssistantPhotoLoadHandler
             analysis_result = await _model.AnalyzePhotoAsync(
                 sanitized_photo,
                 cancellation_token);
+            if (analysis_result.IsFailure)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(analysis_result.Error!);
+            }
+
+            var started = await BeginPhotoLoadAsync(
+                conversation,
+                analysis_result.Value!,
+                sanitized_photo,
+                cancellation_token);
+            // Solo se conserva si quedó guardada en la carga pendiente.
+            keep_photo = ReferenceEquals(conversation.Pending?.Photo, sanitized_photo);
+            return started;
         }
         finally
         {
             ClearBytes(raw_photo?.JpegBytes);
-            ClearBytes(sanitized_photo?.JpegBytes);
+            if (!keep_photo)
+            {
+                ClearBytes(sanitized_photo?.JpegBytes);
+            }
         }
+    }
 
-        if (analysis_result.IsFailure)
-        {
-            return Result<IReadOnlyList<AssistantReply>>.Failure(analysis_result.Error!);
-        }
+    /// <summary>
+    /// Valida los candidatos y abre la carga pendiente. La foto saneada solo se
+    /// conserva (para recortar cada artículo al guardar) si la carga quedó abierta.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<AssistantReply>>> BeginPhotoLoadAsync(
+        AssistantConversation conversation,
+        AssistantPhotoAnalysis analysis,
+        AssistantPhotoContent sanitized_photo,
+        CancellationToken cancellation_token)
+    {
+        var analysis_result = Result<AssistantPhotoAnalysis>.Success(analysis);
 
         var categories_result = await _inventory.ListCategoriesAsync(cancellation_token);
         if (categories_result.IsFailure)
@@ -163,7 +193,10 @@ public sealed class AssistantPhotoLoadHandler
             return Result<IReadOnlyList<AssistantReply>>.Failure(enriched_result.Error!);
         }
 
-        var begin_result = conversation.BeginLoad(enriched_result.Value!, _clock.UtcNow);
+        var begin_result = conversation.BeginLoad(
+            enriched_result.Value!,
+            _clock.UtcNow,
+            photo: sanitized_photo);
         if (begin_result.IsFailure)
         {
             return Result<IReadOnlyList<AssistantReply>>.Failure(begin_result.Error!);
@@ -208,6 +241,11 @@ public sealed class AssistantPhotoLoadHandler
         {
             return Result<IReadOnlyList<AssistantReply>>.Failure(
                 AssistantErrors.NothingPending);
+        }
+
+        if (pending.RenamingIndex is not null)
+        {
+            return ApplyRename(conversation, pending, text);
         }
 
         if (pending.Step != AssistantPendingStep.ChooseDestination)
@@ -350,6 +388,29 @@ public sealed class AssistantPhotoLoadHandler
                 reopen_result.Value!,
                 prefix_message: null,
                 cancellation_token);
+        }
+
+        if (TryParseTokenCallback(callback_data, rename_prefix, out var rename_token))
+        {
+            return StartRename(conversation, rename_token, now);
+        }
+
+        if (TryParseIndexedCallback(callback_data, rename_item_prefix, out var rename_item_token, out var rename_index))
+        {
+            var begin_result = conversation.BeginRename(rename_item_token, rename_index, now);
+            return begin_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(begin_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(
+                    BuildRenamePrompt(begin_result.Value!, rename_index));
+        }
+
+        if (TryParseTokenCallback(callback_data, rename_back_prefix, out var back_token))
+        {
+            var stop_result = conversation.StopRename(back_token, now);
+            return stop_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(stop_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(
+                    BuildConfirmationPreview(stop_result.Value!));
         }
 
         if (TryParseTokenCallback(callback_data, confirm_prefix, out var confirm_token))
@@ -635,8 +696,87 @@ public sealed class AssistantPhotoLoadHandler
         AssistantConfirmedLoad confirmed,
         CancellationToken cancellation_token)
     {
+        try
+        {
+            return await ExecuteConfirmedLoadCoreAsync(conversation, confirmed, cancellation_token);
+        }
+        finally
+        {
+            // La foto original no se guarda: solo los recortes adjuntos a cada artículo.
+            ClearBytes(confirmed.Photo?.JpegBytes);
+        }
+    }
+
+    /// <summary>
+    /// Recorta la foto al recuadro del artículo y la adjunta. Sin recuadro, se
+    /// usa la foto entera solo si es el único artículo de la carga. Un error
+    /// con la foto no deshace el alta.
+    /// </summary>
+    private async Task<string?> AttachPhotoAsync(
+        Guid item_id,
+        AssistantDraftItem item,
+        AssistantConfirmedLoad confirmed,
+        CancellationToken cancellation_token)
+    {
+        if (confirmed.Photo is not { } photo || item_id == Guid.Empty)
+        {
+            return null;
+        }
+
+        AssistantPhotoContent? item_photo = null;
+        try
+        {
+            if (item.PhotoBox is { } box)
+            {
+                var crop_result = _sanitizer.Crop(photo, box);
+                if (crop_result.IsFailure)
+                {
+                    return null;
+                }
+
+                item_photo = crop_result.Value!;
+            }
+            else if (confirmed.Items.Count == 1)
+            {
+                item_photo = photo;
+            }
+            else
+            {
+                return null;
+            }
+
+            var attach_result = await _inventory.AttachItemPhotoAsync(
+                item_id,
+                item_photo,
+                cancellation_token);
+            if (attach_result.IsFailure)
+            {
+                return null;
+            }
+
+            return ReferenceEquals(item_photo, photo) ? whole_photo_note : cropped_photo_note;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (item_photo is not null && !ReferenceEquals(item_photo, photo))
+            {
+                ClearBytes(item_photo.JpegBytes);
+            }
+        }
+    }
+
+    private async Task<Result<IReadOnlyList<AssistantReply>>> ExecuteConfirmedLoadCoreAsync(
+        AssistantConversation conversation,
+        AssistantConfirmedLoad confirmed,
+        CancellationToken cancellation_token)
+    {
         var saved = new List<(AssistantDraftItem Item, bool AddedToExisting)>();
         var failed = new List<(AssistantDraftItem Item, string Reason)>();
+        var with_photo = new List<(AssistantDraftItem Item, string Note)>();
 
         foreach (var item in confirmed.Items)
         {
@@ -673,6 +813,17 @@ public sealed class AssistantPhotoLoadHandler
                 operation_result = create_result.IsSuccess
                     ? Result.Success()
                     : Result.Failure(create_result.Error!);
+                var photo_note = create_result.IsSuccess
+                    ? await AttachPhotoAsync(
+                        create_result.Value,
+                        item,
+                        confirmed,
+                        cancellation_token)
+                    : null;
+                if (photo_note is not null)
+                {
+                    with_photo.Add((item, photo_note));
+                }
             }
 
             if (operation_result.IsSuccess)
@@ -693,7 +844,7 @@ public sealed class AssistantPhotoLoadHandler
                 $"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}",
                 string.Empty
             };
-            AddSavedLines(success_lines, saved);
+            AddSavedLines(success_lines, saved, with_photo);
 
             return Result<IReadOnlyList<AssistantReply>>.Success(
                 AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', success_lines))));
@@ -710,7 +861,7 @@ public sealed class AssistantPhotoLoadHandler
         {
             report_lines.Add(AssistantText.Done($"Guardé {AssistantText.Count(saved.Count, "artículo", "artículos")}"));
             report_lines.Add($"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}");
-            AddSavedLines(report_lines, saved);
+            AddSavedLines(report_lines, saved, with_photo);
             report_lines.Add(string.Empty);
         }
 
@@ -782,6 +933,109 @@ public sealed class AssistantPhotoLoadHandler
         {
             Buttons = buttons
         });
+    }
+
+    /// <summary>
+    /// Con un solo artículo para crear pide el nombre directamente; con varios,
+    /// muestra un botón por artículo para elegir cuál renombrar.
+    /// </summary>
+    private static Result<IReadOnlyList<AssistantReply>> StartRename(
+        AssistantConversation conversation,
+        string token,
+        DateTimeOffset now)
+    {
+        conversation.PruneExpired(now);
+        var pending = conversation.Pending;
+        if (pending is null)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.NothingPending);
+        }
+
+        if (!string.Equals(token, pending.Token, StringComparison.Ordinal))
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.InvalidToken);
+        }
+
+        var renamable = RenamableIndexes(pending);
+        if (renamable.Count == 1)
+        {
+            var begin_result = conversation.BeginRename(token, renamable[0], now);
+            return begin_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(begin_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(
+                    BuildRenamePrompt(begin_result.Value!, renamable[0]));
+        }
+
+        if (renamable.Count == 0)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.NothingPending);
+        }
+
+        var buttons = renamable
+            .Select(index => AssistantText.Option(
+                $"{AssistantText.icon_rename} {Shorten(pending.Items[index].Name, 40)}",
+                $"{rename_item_prefix}{pending.Token}:{index}"))
+            .Append(AssistantText.Action(AssistantText.back_label, rename_back_prefix + pending.Token))
+            .ToArray();
+        return Result<IReadOnlyList<AssistantReply>>.Success([
+            new AssistantReply(
+                AssistantText.Question("¿A qué artículo le cambio el nombre?"))
+            {
+                Buttons = buttons
+            }
+        ]);
+    }
+
+    private static IReadOnlyList<AssistantReply> BuildRenamePrompt(
+        AssistantPendingOperation pending,
+        int item_index) =>
+    [
+        new AssistantReply(
+            AssistantText.Title(AssistantText.icon_rename, "Cambiar nombre") + "\n" +
+            $"Ahora se llama {AssistantText.Bold(pending.Items[item_index].Name)}.\n" +
+            AssistantText.Question("¿Cómo querés que se llame?") + "\n" +
+            AssistantText.Hint("Escribí el nombre nuevo en un mensaje."))
+        {
+            Buttons = [AssistantText.Action(AssistantText.back_label, rename_back_prefix + pending.Token)]
+        }
+    ];
+
+    private static IReadOnlyList<int> RenamableIndexes(AssistantPendingOperation pending) =>
+        Enumerable.Range(0, pending.Items.Count)
+            .Where(index => AssistantConversation.IsRenamable(pending.Items[index]))
+            .ToArray();
+
+    private Result<IReadOnlyList<AssistantReply>> ApplyRename(
+        AssistantConversation conversation,
+        AssistantPendingOperation pending,
+        string text)
+    {
+        var old_name = pending.Items[pending.RenamingIndex!.Value].Name;
+        var rename_result = conversation.RenameItem(pending.Token, text, _clock.UtcNow);
+        if (rename_result.IsFailure)
+        {
+            if (rename_result.Error!.Code != AssistantErrors.InvalidItemName.Code)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(rename_result.Error);
+            }
+
+            return Result<IReadOnlyList<AssistantReply>>.Success([
+                new AssistantReply(AssistantText.Warning(rename_result.Error.Message) + "\n" +
+                    AssistantText.Hint("Escribí el nombre nuevo en un mensaje."))
+                {
+                    Buttons = [AssistantText.Action(AssistantText.back_label, rename_back_prefix + pending.Token)]
+                }
+            ]);
+        }
+
+        var updated = rename_result.Value!;
+        var new_name = updated.Items[pending.RenamingIndex.Value].Name;
+        var replies = new List<AssistantReply>
+        {
+            new(AssistantText.Done($"Cambié «{old_name}» por «{new_name}»"))
+        };
+        replies.AddRange(BuildConfirmationPreview(updated));
+        return Result<IReadOnlyList<AssistantReply>>.Success(replies);
     }
 
     private static IReadOnlyList<AssistantReply> BuildAmbiguousDestinationsReply(
@@ -876,12 +1130,17 @@ public sealed class AssistantPhotoLoadHandler
             ? "¿Guardo este artículo?"
             : $"¿Guardo estos {active_items.Length} artículos?"));
 
-        var buttons = new AssistantButton[]
+        var buttons = new List<AssistantButton>
         {
             AssistantText.Action(AssistantText.save_label, confirm_prefix + pending.Token),
-            AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token),
-            AssistantText.Option(AssistantText.change_destination_label, destination_change_prefix + pending.Token)
+            AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token)
         };
+        if (RenamableIndexes(pending).Count > 0)
+        {
+            buttons.Add(AssistantText.Option(AssistantText.rename_label, rename_prefix + pending.Token));
+        }
+
+        buttons.Add(AssistantText.Option(AssistantText.change_destination_label, destination_change_prefix + pending.Token));
 
         return AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', lines))
         {
@@ -917,16 +1176,21 @@ public sealed class AssistantPhotoLoadHandler
 
     private static void AddSavedLines(
         List<string> lines,
-        IEnumerable<(AssistantDraftItem Item, bool AddedToExisting)> saved)
+        IEnumerable<(AssistantDraftItem Item, bool AddedToExisting)> saved,
+        IReadOnlyList<(AssistantDraftItem Item, string Note)> with_photo)
     {
         foreach (var (item, added) in saved)
         {
             var mode = added
                 ? $"{AssistantText.icon_add} sumado al existente"
                 : $"{AssistantText.icon_new} nuevo";
+            var photo = with_photo.FirstOrDefault(entry => ReferenceEquals(entry.Item, item));
+            var photo_note = photo.Note is null
+                ? string.Empty
+                : $" · {AssistantText.icon_photo} {photo.Note}";
             lines.Add(
                 $"• {AssistantText.Bold(item.Name)} — " +
-                $"{AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit))} · {mode}");
+                $"{AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit))} · {mode}{photo_note}");
         }
     }
 

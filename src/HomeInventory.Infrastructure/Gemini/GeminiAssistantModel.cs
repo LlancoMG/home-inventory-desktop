@@ -100,9 +100,15 @@ public sealed class GeminiAssistantModel : IAssistantModel
                       "required": ["name", "value"]
                     }
                   },
-                  "confidence": { "type": "NUMBER" }
+                  "confidence": { "type": "NUMBER" },
+                  "box_2d": {
+                    "type": "ARRAY",
+                    "items": { "type": "INTEGER" },
+                    "minItems": 4,
+                    "maxItems": 4
+                  }
                 },
-                "required": ["name", "confidence"]
+                "required": ["name", "confidence", "box_2d"]
               }
             }
           },
@@ -164,6 +170,11 @@ public sealed class GeminiAssistantModel : IAssistantModel
         visibles o evidentes; cantidad estimada; unidad; fecha de vencimiento en
         formato YYYY-MM-DD solo si es legible; código de barras solo si es legible;
         atributos visibles (color, tamaño, sabor); confianza entre 0 y 1.
+        Para cada artículo devolvé siempre «box_2d»: el recuadro ajustado que lo
+        encierra en la imagen, como [ymin, xmin, ymax, xmax] con enteros
+        normalizados de 0 a 1000 (0,0 es la esquina superior izquierda). Cada
+        artículo distinto lleva su propio recuadro; si hay varias unidades
+        iguales juntas, un solo recuadro que las abarque.
         Ignorá personas, muebles y objetos que no sean inventariables.
         """;
 
@@ -655,7 +666,8 @@ public sealed class GeminiAssistantModel : IAssistantModel
                 ReadDate(item),
                 ReadBarcode(item),
                 ReadAttributes(item),
-                ReadConfidence(item)));
+                ReadConfidence(item),
+                ReadBox(item)));
         }
 
         return new AssistantPhotoAnalysis(detected);
@@ -783,6 +795,49 @@ public sealed class GeminiAssistantModel : IAssistantModel
         }
 
         return quantity;
+    }
+
+    private static AssistantBoundingBox? ReadBox(JsonElement item)
+    {
+        // «box_2d» es el formato con el que Gemini fue entrenado; «box» se
+        // acepta por compatibilidad con respuestas anteriores.
+        if ((!item.TryGetProperty("box_2d", out var value) &&
+             !item.TryGetProperty("box", out value)) ||
+            value.ValueKind != JsonValueKind.Array ||
+            value.GetArrayLength() != 4)
+        {
+            return null;
+        }
+
+        var numbers = new double[4];
+        var index = 0;
+        foreach (var coordinate in value.EnumerateArray())
+        {
+            if (coordinate.ValueKind != JsonValueKind.Number ||
+                !coordinate.TryGetDouble(out var number) ||
+                !double.IsFinite(number))
+            {
+                return null;
+            }
+
+            numbers[index++] = number;
+        }
+
+        // Algunos modelos devuelven fracciones de 0 a 1 aunque se pida 0..1000.
+        var factor = numbers.All(number => number is >= 0d and <= 1d) &&
+            numbers.Any(number => number > 0d)
+            ? AssistantBoundingBox.scale
+            : 1d;
+        var coordinates = numbers
+            .Select(number => (int)Math.Round(
+                Math.Clamp(number * factor, 0d, AssistantBoundingBox.scale)))
+            .ToArray();
+
+        return AssistantBoundingBox.TryCreate(
+            coordinates[0],
+            coordinates[1],
+            coordinates[2],
+            coordinates[3]);
     }
 
     private static decimal ReadConfidence(JsonElement item)
