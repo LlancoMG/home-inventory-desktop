@@ -13,7 +13,7 @@ Lograr una app **rápida, intuitiva y sin errores** mediante pruebas automática
 | Unitarias | Dominio (reglas RN-xx), validadores, ViewModels | xUnit, Shouldly, NSubstitute | La mayor parte |
 | Integración | Casos de uso con SQLite real, migraciones y FTS5 | xUnit | Muchas |
 | Interfaz | Pruebas de humo de la ventana WPF y flujos críticos | FlaUI (MIT) | Pocas |
-| Asistente (F14) | Intenciones, estados, validación de Gemini, lista blanca, límites, auditoría y ciclo de vida del host | xUnit con `HttpMessageHandler` falso y dobles del gateway | Media |
+| Asistente (F14) | Intenciones, estados, validación de Gemini, lista blanca, límites, auditoría y ciclo de vida del host; de punta a punta (`AssistantEndToEndTests`), consulta, alta por foto/texto/voz, mover, eliminar, préstamos, roles, presupuestos y privacidad | xUnit con `HttpMessageHandler` falsos de Telegram y Gemini, gateway y modelo reales y base SQLite real | Media |
 | Rendimiento | Búsqueda, plano, arranque | BenchmarkDotNet, generador de datos | Por fase |
 
 Se evitan `FluentAssertions` 8 o superior (licencia comercial) y las bibliotecas de pago. Se usa Shouldly; `AwesomeAssertions` es alternativa gratuita.
@@ -64,6 +64,8 @@ El límite absoluto aceptado es de **menos de 1 minuto** en cualquier operación
 | Arranque del bot sin bloquear la interfaz | menos de 2 s | 60 s |
 
 Si una meta no se cumple, se registra como tarea de optimización; si se supera el límite, bloquea la entrega.
+
+Desde `T-14.07` (2026-12-10), `AssistantEndToEndTests` verifica en cada ejecución tres metas del asistente sobre la cadena completa sin red: consulta sin IA en menos de 1 s, foto hasta la vista previa en menos de 20 s (una foto sintética de 3000 × 2000 px) y arranque del bot en menos de 2 s. La consulta con Gemini (8 s) y la memoria por foto dependen del servicio real y del equipo: se miden en la calibración manual del documento 07, sección 11.12, donde también están el presupuesto de llamadas a Gemini y los umbrales calibrables.
 
 ## 7. Buenas prácticas de rendimiento
 

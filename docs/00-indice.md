@@ -46,7 +46,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | Arquitectura | Clean Architecture simplificada, casos de uso propios (sin MediatR) |
 | Vistas | Plano principal único 2D y vista/editor 3D; la selección y la búsqueda no abren subplanos |
 | Notificaciones | Solo dentro de la app; vencimiento a 14 días por defecto |
-| Asistente (F14) | Bot de Telegram opcional dentro de la app, long polling, Gemini para texto y visión, confirmación obligatoria y fotos descartadas |
+| Asistente (F14) | Bot de Telegram opcional dentro de la app, long polling, Gemini para texto y visión, confirmación obligatoria; de las fotos solo se guarda, cifrado, el recorte de cada artículo nuevo |
 | Calidad | 80 % de cobertura mínima, análisis estático, CI en GitHub Actions |
 | Costo | Cero: solo herramientas y paquetes gratuitos |
 

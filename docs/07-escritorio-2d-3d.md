@@ -376,7 +376,7 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 
 Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`); carga bajo demanda por nivel; caché de miniaturas. La escena 3D con más de 300 cajas se cubre con `Scene3DPerformanceTests` y, al seleccionar, refresca solo los materiales que cambian para sostener el arrastre fluido. Objetivos medibles en el documento 11.
 
-## 11. Asistente por Telegram (F14, en curso)
+## 11. Asistente por Telegram (F14)
 
 ### 11.1 Alcance y límites
 
@@ -547,6 +547,24 @@ Implementado en `T-14.06` (2026-12-07): `DpapiAssistantSecretStore` cifra el tok
 
 Se prueban con dobles de `HttpMessageHandler` y reloj falso, sin llamar a Telegram ni a Gemini en CI: intenciones, validación del JSON, deduplicación, estados pendientes, lista blanca, límites, troceado de botones, búsqueda normalizada, acciones de eliminar/mover, notas de voz, imágenes sintéticas y borrado de temporales. Presupuestos y cobertura en el documento 11.
 
+**Pruebas integrales (`T-14.07`, 2026-12-10).** `AssistantEndToEndTests` arma la cadena completa sin red: `AssistantHostService` real, `TelegramGateway` y `GeminiAssistantModel` reales sobre `HttpMessageHandler` falsos y la base SQLite real. El Telegram falso imita el long polling (`getUpdates` espera hasta que la prueba encola un update), `getFile`, la descarga con `application/octet-stream`, `sendMessage` con botones y `answerCallbackQuery`; el Gemini falso reconoce la operación por la instrucción de sistema y responde con el formato de `generateContent`. Cubre:
+
+| Flujo | Qué verifica |
+|---|---|
+| Consulta directa | Respuesta con la ruta, en HTML, en menos de 1 s y sin llamar a Gemini; solo se contacta `api.telegram.org` |
+| Consulta con sinónimos | Gemini recibe solo la frase (sin datos del inventario), la clave viaja en la cabecera y no en la URL, y se encuentra el artículo con el sinónimo |
+| Alta por texto | «Agregá 2 leches en la heladera»: nada se escribe hasta «Guardar»; queda 2 unidades en la heladera |
+| Alta por foto | Descarga, saneado (≤ 1600 px antes de salir hacia Google), análisis, destino, confirmación, recorte guardado como foto principal; cancelar no escribe |
+| Nota de voz | Transcripción con tipo `audio/*`, «🎙️ Entendí» y el mismo flujo de alta por texto |
+| Mover y eliminar | Confirmación por botones; el artículo cambia de lugar o sale del inventario |
+| Préstamos (T-14.13) | Prestar, `/prestamos` y devolver: el préstamo se abre y se cierra en la base y el stock vuelve |
+| Roles | Un chat vinculado a una cuenta de solo lectura consulta, pero su «Guardar» no escribe nada |
+| Presupuestos | 11.ª foto del día rechazada antes de `getFile` y de Gemini; 21.º mensaje del minuto limitado; con `429` permanente se hacen 3 intentos, el usuario ve el motivo y la búsqueda local sigue andando |
+| Privacidad | Ni la auditoría ni `telegram.lastsync.json` contienen texto del mensaje, token ni clave |
+| Ciclo de vida | El host arranca en menos de 2 s, llama primero a `deleteWebhook` y se detiene limpio |
+
+Al hacerlas apareció un caso sin aviso: si una consulta no tenía coincidencias locales y Gemini fallaba por cuota, red, tiempo, clave o modelo, el bot respondía solo «No encontré …». Ahora agrega «⏳ No pude consultar a Gemini, así que solo busqué el texto tal cual» con el motivo, como pide ADR-023. Una respuesta inválida del modelo no agrega ese aviso.
+
 Se acepta cuando:
 
 - Un usuario autorizado consulta ubicación y stock y recibe la ruta y la cantidad correctas.
@@ -557,9 +575,62 @@ Se acepta cuando:
 - Eliminar y mover muestran el artículo, la ubicación y el destino, y solo escriben al confirmar; eliminar deja el artículo fuera del inventario como borrado lógico y mover traslada todos los lotes activos.
 - Una nota de voz se transcribe y sigue el mismo flujo que el texto, sin superar 1 minuto ni 10 audios por día.
 - Las sugerencias de comidas usan solo los alimentos del hogar y no escriben en la base.
-- La foto y el audio no quedan en disco ni en la base después del flujo.
+- El audio y la foto completa no quedan en disco ni en la base después del flujo; solo se guarda, cifrado, el recorte de cada artículo nuevo (`T-14.12`).
 - El bot se detiene al cerrar la app y se reanuda al abrirla; la interfaz nunca se bloquea.
 - No hay secretos en el repositorio, los registros ni las pruebas.
+
+### 11.12 Presupuestos de uso y calibración (`T-14.07`)
+
+**Presupuesto de uso por usuario y por día.** Todo mensaje cuenta para los límites, incluidos los botones, las fotos y las notas de voz.
+
+| Recurso | Límite | Dónde se define |
+|---|---|---|
+| Mensajes | 20 por minuto y 200 por día | `AssistantRateLimiter` |
+| Fotos | 10 por día | `AssistantRateLimiter.photos_per_day` |
+| Notas de voz | 10 por día, de hasta 1 minuto | `AssistantRateLimiter.audios_per_day`, `AssistantVoiceHandler` |
+| Llamadas simultáneas a Gemini | 2 | `GeminiAssistantModelOptions.MaximumConcurrentCalls` |
+| Tiempo por llamada a Gemini | 30 s, con 2 reintentos ante `429`/`5xx` | `GeminiAssistantModelOptions` |
+| Tokens de salida | 2.048 (intención y audio), 4.096 (comidas), 8.192 (foto) | `GeminiAssistantModel` |
+
+Cuántas llamadas a Gemini consume cada operación:
+
+| Operación | Llamadas | Nota |
+|---|---|---|
+| Consulta con coincidencia local, comandos, alta por texto, mover, eliminar, préstamos, vencimientos | 0 | Ruta determinista |
+| Consulta sin coincidencia local | 1 | Interpretación con sinónimos |
+| Foto | 1 | Análisis de visión |
+| Nota de voz | 1 o 2 | Transcripción, más una interpretación si resulta ser una consulta sin coincidencia |
+| Sugerencias de comidas | 1 | Hasta 80 alimentos, solo nombre, cantidad, unidad y vencimiento |
+
+Con los límites vigentes, un usuario no puede pasar de unas 210 llamadas lógicas por día (200 mensajes con una llamada como máximo, más la transcripción de hasta 10 notas de voz); ante `429` o `5xx` cada llamada puede convertirse en hasta 3 pedidos HTTP. El uso normal de un hogar es de unas decenas. La cuota gratuita de Gemini la fija Google y cambia; se revisa en Google AI Studio para el modelo elegido en Ajustes. Si se agota, el bot avisa el motivo y sigue respondiendo con la búsqueda local y los comandos.
+
+**Parámetros calibrables.** Son los umbrales que deciden qué hace el bot con la salida del modelo y del usuario. Están fijados en código y cubiertos por pruebas; cambiarlos requiere ajustar las pruebas correspondientes.
+
+| Parámetro | Valor | Efecto | Dónde |
+|---|---|---|---|
+| Confianza mínima de un artículo de la foto | 0,7 | Por debajo el artículo se muestra como «(estimado)» en la vista previa | `AssistantCandidateValidator.confidence_threshold` |
+| Cantidad válida | 0,1 a 9.999 | Fuera de rango se rechaza o se pide de nuevo | `AssistantCandidateValidator` |
+| Recuadro mínimo de un artículo | 20 (escala 0–1000) | Un recuadro más chico se ignora y no se recorta | `AssistantBoundingBox.minimum_side` |
+| Margen del recorte | 6 % | Aire alrededor del artículo en la foto guardada | `SkiaAssistantPhotoSanitizer` |
+| Foto enviada a Gemini | 1.600 px, JPEG 85, sin EXIF | Tamaño y privacidad de lo que sale hacia Google | `SkiaAssistantPhotoSanitizer` |
+| Coincidencias mostradas | 5 | Botones por consulta, eliminación o movimiento | `AssistantQueryHandler`, `AssistantItemActionHandler` |
+| Vida de una operación pendiente | 10 minutos | Después hay que empezar de nuevo | Stores del asistente |
+| Ventana de vencimientos por defecto | 7 días (máximo 90) | `/vencimientos` sin número | `AssistantExpiryPlanner` |
+| Plazo de préstamo por defecto | 7 días | Fecha propuesta al prestar | `AssistantLoanHandler.default_return_days` |
+| Temperatura de Gemini | 0 (intención y audio), 0,1 (foto), 0,7 (comidas) | Estable donde se extraen datos; algo de variedad en las recetas | `GeminiAssistantModel` |
+
+Los prompts de sistema (intención, foto, transcripción y comidas) están en `GeminiAssistantModel` y piden salida JSON con esquema cerrado; la comprobación con el modelo real de T-14.10 confirmó que la foto y el audio llegan con su tipo MIME correcto.
+
+**Calibración con el modelo real (la hace el usuario).** Las pruebas automáticas no llaman a Telegram ni a Gemini y no pueden medir la calidad del modelo. Para calibrar se usa la app con las credenciales propias, desde Ajustes, y se anota el resultado:
+
+1. «Probar conexión» en Ajustes responde «Conexión con Telegram y Gemini correcta».
+2. Consultas: tres artículos con nombre exacto, tres con sinónimo («perforadora» para «Taladro») y una frase que no corresponde a nada. Las dos primeras encuentran el artículo; la última responde «No encontré» sin inventar.
+3. Fotos: una de un solo producto con etiqueta legible, una de una compra con 4 a 6 productos y una borrosa o con poca luz. Se revisa que los nombres sean breves y en español, que las cantidades sean razonables, que no aparezcan objetos inexistentes y que los recortes guardados encuadren cada artículo. Si muchos artículos bien reconocidos salen como «(estimado)», se puede bajar el umbral de confianza; si los dudosos no se distinguen de los seguros, subirlo. Los artículos inventados se corrigen en el prompt, no con el umbral.
+4. Notas de voz: una frase de alta («agregá dos paquetes de fideos en la alacena») y una consulta; «Entendí» debe reproducir la frase.
+5. Comidas: `/comidas` con al menos 10 alimentos, uno a punto de vencer; las sugerencias usan lo de la despensa y marcan con ⏰ lo que vence.
+6. Tiempos y memoria: la consulta con Gemini tarda menos de 8 s, la foto menos de 20 s hasta la vista previa y, mientras se analiza, el Administrador de tareas no muestra más de 50 MB extra para la app (documento 11, sección 6).
+
+Si algún punto falla, se ajusta el prompt o el umbral en código junto con su prueba y se registra en este apartado con la fecha.
 
 ## 12. Documentos relacionados
 
