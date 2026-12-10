@@ -110,45 +110,6 @@ public static class Scene3DVisualBuilder
         return new Scene3DVisual(box, visual, model, [], [model]);
     }
 
-    /// <summary>
-    /// Visual de un marcador de artículo: un cubo pequeño con un brillo dorado
-    /// para que se distinga sobre cualquier color de contenedor.
-    /// </summary>
-    public static ModelVisual3D CreateMarkerVisual(Scene3DItemMarker marker)
-    {
-        var material = CreateMarkerMaterial();
-        var box = new Scene3DBox(
-            marker.SpaceId,
-            string.Empty,
-            marker.CenterX,
-            marker.CenterY,
-            marker.CenterZ,
-            marker.Size,
-            marker.Size,
-            marker.Size,
-            0,
-            "#FFD54F");
-        var model = new GeometryModel3D(CreateBoxMesh(box), material)
-        {
-            BackMaterial = material
-        };
-        return new ModelVisual3D { Content = model };
-    }
-
-    public static Material CreateMarkerMaterial()
-    {
-        var diffuse_brush = new SolidColorBrush(Color.FromRgb(0xFF, 0xD5, 0x4F));
-        diffuse_brush.Freeze();
-        var glow_brush = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xE0, 0x80));
-        glow_brush.Freeze();
-
-        var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(diffuse_brush));
-        material.Children.Add(new EmissiveMaterial(glow_brush));
-        material.Freeze();
-        return material;
-    }
-
     public static Material CreateMaterial(
         string color,
         bool is_selected,

@@ -40,6 +40,18 @@ public sealed class DialogService : IDialogService
         return window.ShowDialog() == true;
     }
 
+    public string? PromptText(string title, string message, string initial_value)
+    {
+        var owner = System.Windows.Application.Current?.MainWindow;
+        var window = new TextPromptWindow(title, message, initial_value);
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        return window.ShowDialog() == true ? window.Value : null;
+    }
+
     public void ShowError(string message)
     {
         var owner = System.Windows.Application.Current?.MainWindow;

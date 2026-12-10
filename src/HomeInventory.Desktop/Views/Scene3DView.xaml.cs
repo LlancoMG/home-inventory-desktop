@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -24,12 +25,15 @@ namespace HomeInventory.Desktop.Views;
 public partial class Scene3DView : UserControl
 {
     private const double click_drag_threshold_pixels = 8;
+    private const double resize_handle_size_pixels = 9;
+    private const double minimum_resize_handle_centimeters = 0.8;
+    private const double maximum_resize_handle_centimeters = 12;
+    private const double resize_probe_centimeters = 10;
 
     private readonly List<Scene3DVisual> _visuals = [];
     private readonly List<WallVisual> _wall_visuals = [];
     private readonly List<Scene3DWallBox> _opening_markers = [];
     private readonly List<RoomFaceVisual> _room_faces = [];
-    private readonly List<ModelVisual3D> _marker_visuals = [];
     private readonly Dictionary<Visual3D, Scene3DBox> _boxes_by_visual = [];
     private readonly Dictionary<Visual3D, Scene3DBox> _move_handles_by_visual = [];
     private readonly Scene3DCameraMotion _camera_motion = new();
@@ -54,6 +58,13 @@ public partial class Scene3DView : UserControl
     private bool _pending_highlight_flight;
     private bool _suppress_camera_apply;
     private bool _is_applying_camera;
+    private readonly Dictionary<Guid, Scene3DBox> _boxes_by_id = [];
+    private readonly Dictionary<GeometryModel3D, Scene3DResizeGrip> _resize_handles_by_model = [];
+    private readonly Dictionary<Scene3DAxis, (double X, double Y)> _resize_screen_axes = [];
+    private ModelVisual3D? _resize_handle_visual;
+    private Scene3DResizeGrip? _active_resize_handle;
+    private Scene3DAxis? _resize_axis;
+    private Point _right_button_down_position;
 
     public Scene3DView()
     {
@@ -67,6 +78,11 @@ public partial class Scene3DView : UserControl
         Viewport.PanGesture2 = new MouseGesture(MouseAction.None);
         Viewport.CameraChanged += OnViewportCameraChanged;
         Viewport.MouseMove += OnViewportMouseMove;
+        Viewport.PreviewMouseRightButtonDown += OnViewportPreviewMouseRightButtonDown;
+        Viewport.AddHandler(
+            MouseRightButtonUpEvent,
+            new MouseButtonEventHandler(OnViewportMouseRightButtonUp),
+            handledEventsToo: true);
 
         // El clic final llega también cuando el arrastre marcó el evento como
         // gestionado para editar una caja.
@@ -94,6 +110,12 @@ public partial class Scene3DView : UserControl
 
     /// <summary>Guarda la transformación aplicada al espacio desde el editor 3D.</summary>
     public event Func<Scene3DSpaceTransform, Task<bool>>? SpaceTransformCommitted;
+
+    /// <summary>
+    /// Se dispara al elegir una opción del menú contextual de un mueble: agregar
+    /// artículo, crear sub espacio, editar, duplicar o eliminar.
+    /// </summary>
+    public event Action<Scene3DSpaceAction, Guid>? SpaceActionRequested;
 
     /// <summary>
     /// Carga o reemplaza la escena con el diseño completo del nivel. El
@@ -183,13 +205,20 @@ public partial class Scene3DView : UserControl
         _visuals.Clear();
         _room_faces.Clear();
         _boxes_by_visual.Clear();
+        _boxes_by_id.Clear();
         _applied_selected_id = null;
         _applied_highlighted_id = null;
         RemoveVerticalMoveHandle();
+        RemoveResizeHandles();
 
         if (_view_model is null)
         {
             return;
+        }
+
+        foreach (var box in _view_model.Boxes)
+        {
+            _boxes_by_id[box.Id] = box;
         }
 
         foreach (var item in Scene3DVisualBuilder.Build(_view_model.Boxes))
@@ -216,7 +245,6 @@ public partial class Scene3DView : UserControl
 
         UpdateMaterials();
         BuildWalls();
-        BuildMarkers();
         ApplyCamera();
         BuildVerticalMoveHandle();
         MoveTranslucentVisualsToEnd();
@@ -224,7 +252,7 @@ public partial class Scene3DView : UserControl
 
     /// <summary>
     /// Pasa los contenedores translúcidos al final del árbol visual, de adentro
-    /// hacia afuera, para que los muebles, marcadores y paredes que contienen
+    /// hacia afuera, para que los muebles y paredes que contienen
     /// se dibujen antes y no parpadeen detrás del vidrio.
     /// </summary>
     private void MoveTranslucentVisualsToEnd()
@@ -272,6 +300,10 @@ public partial class Scene3DView : UserControl
             var visual = new WallVisual(wall);
             _wall_visuals.Add(visual);
             group.Children.Add(visual.Visual.Model);
+            if (visual.Cutaway is not null)
+            {
+                group.Children.Add(visual.Cutaway);
+            }
         }
 
         _wall_visual = new ModelVisual3D { Content = group };
@@ -280,9 +312,10 @@ public partial class Scene3DView : UserControl
     }
 
     /// <summary>
-    /// Aplica el corte estilo Sims: la cámara oculta las paredes que mira desde
-    /// afuera y deja visibles las del fondo, de modo que el interior y los
-    /// muebles quedan a la vista. El piso nunca se toca.
+    /// Aplica el corte de paredes: se recortan a un zócalo las que la cámara
+    /// mira desde afuera y las que quedan entre la cámara y el punto enfocado;
+    /// las del fondo quedan enteras para marcar dónde termina cada habitación.
+    /// Puertas, dinteles y aberturas siguen a su pared. El piso nunca se toca.
     /// </summary>
     private void UpdateWallVisibility()
     {
@@ -292,13 +325,16 @@ public partial class Scene3DView : UserControl
         }
 
         var camera = Viewport.Camera as ProjectionCamera;
+        var focus = camera is null ? default : GetCameraFocus(camera);
         foreach (var wall in _wall_visuals)
         {
             var hide = camera is not null
                 && Scene3DWallCulling.ShouldHide(
                     wall.Wall,
                     camera.Position.X,
-                    camera.Position.Z);
+                    camera.Position.Z,
+                    focus.X,
+                    focus.Z);
             if (wall.IsHidden == hide)
             {
                 continue;
@@ -308,8 +344,23 @@ public partial class Scene3DView : UserControl
             Material? material = hide ? null : wall.VisibleMaterial;
             wall.Visual.Model.Material = material;
             wall.Visual.Model.BackMaterial = material;
+            if (wall.Cutaway is not null)
+            {
+                Material? cutaway_material = hide ? wall.VisibleMaterial : null;
+                wall.Cutaway.Material = cutaway_material;
+                wall.Cutaway.BackMaterial = cutaway_material;
+            }
         }
     }
+
+    private static (double X, double Z) GetCameraFocus(ProjectionCamera camera) =>
+        Scene3DWallCulling.FindFocus(
+            camera.Position.X,
+            camera.Position.Y,
+            camera.Position.Z,
+            camera.LookDirection.X,
+            camera.LookDirection.Y,
+            camera.LookDirection.Z);
 
     private void OnViewportCameraChanged(object? sender, RoutedEventArgs e)
     {
@@ -323,37 +374,26 @@ public partial class Scene3DView : UserControl
 
         UpdateWallVisibility();
         UpdateRoomVisibility();
+
+        // Las asas siguen a la cara que mira la cámara y mantienen su tamaño
+        // en pantalla al acercar o alejar.
+        if (_resize_handle_visual is not null && _drag_mode != Scene3DDragMode.Resize)
+        {
+            BuildResizeHandles();
+        }
     }
 
     /// <summary>
-    /// Reconstruye los marcadores de artículos. Se hace aparte de las cajas
-    /// para que el interruptor «Artículos» pueda ocultarlos sin recargar la
-    /// escena ni perder la selección.
+    /// Reconstruye los manipuladores del mueble seleccionado: la flecha para
+    /// subir o bajar y las asas de redimensión de la cara visible.
     /// </summary>
-    private void BuildMarkers()
+    private void BuildVerticalMoveHandle()
     {
-        foreach (var visual in _marker_visuals)
-        {
-            Viewport.Children.Remove(visual);
-        }
-
-        _marker_visuals.Clear();
-        if (_view_model is null || !_view_model.ShowItemMarkers)
-        {
-            return;
-        }
-
-        foreach (var marker in _view_model.Markers)
-        {
-            var visual = Scene3DVisualBuilder.CreateMarkerVisual(marker);
-            _marker_visuals.Add(visual);
-            Viewport.Children.Add(visual);
-        }
-
-        MoveTranslucentVisualsToEnd();
+        BuildMoveArrow();
+        BuildResizeHandles();
     }
 
-    private void BuildVerticalMoveHandle()
+    private void BuildMoveArrow()
     {
         RemoveVerticalMoveHandle();
         var box = _preview_box ?? _view_model?.SelectedBox;
@@ -480,6 +520,90 @@ public partial class Scene3DView : UserControl
         _move_handles_by_visual.Clear();
     }
 
+    /// <summary>
+    /// Dibuja cuatro cubos pequeños en los vértices de la cara del mueble que
+    /// mira la cámara. Su tamaño se calcula para verse siempre de unos pocos
+    /// píxeles y no tapar el mueble.
+    /// </summary>
+    private void BuildResizeHandles()
+    {
+        RemoveResizeHandles();
+        var box = _preview_box ?? _view_model?.SelectedBox;
+        if (box is null
+            || box.IsFloor
+            || box.IsRoom
+            || _view_model?.IsEditorVisible != true
+            || Viewport.Camera is not PerspectiveCamera camera)
+        {
+            return;
+        }
+
+        var handles = _drag_mode == Scene3DDragMode.Resize && _active_resize_handle is { } active
+            ? [WithPosition(active, box)]
+            : Scene3DResizeCalculator.PlanHandles(
+                box,
+                camera.Position.X,
+                camera.Position.Y,
+                camera.Position.Z);
+        var material = Scene3DVisualBuilder.CreateMaterial("#FFFFFF", is_selected: true);
+        var group = new Model3DGroup();
+        foreach (var handle in handles)
+        {
+            var size = HandleSizeAt(camera, new Point3D(handle.PositionX, handle.PositionY, handle.PositionZ));
+            var cube = new Scene3DBox(
+                Guid.Empty,
+                string.Empty,
+                handle.PositionX,
+                handle.PositionY,
+                handle.PositionZ,
+                size,
+                size,
+                size,
+                box.RotationYDegrees,
+                "#FFFFFF");
+            var model = new GeometryModel3D(Scene3DVisualBuilder.CreateBoxMesh(cube), material)
+            {
+                BackMaterial = material,
+                Transform = new RotateTransform3D(
+                    new AxisAngleRotation3D(new Vector3D(0, 1, 0), box.RotationYDegrees),
+                    new Point3D(cube.CenterX, cube.CenterY, cube.CenterZ))
+            };
+            _resize_handles_by_model[model] = handle;
+            group.Children.Add(model);
+        }
+
+        _resize_handle_visual = new ModelVisual3D { Content = group };
+        Viewport.Children.Add(_resize_handle_visual);
+    }
+
+    private static Scene3DResizeGrip WithPosition(Scene3DResizeGrip handle, Scene3DBox box)
+    {
+        var (x, y, z) = Scene3DResizeCalculator.CornerPosition(box, handle.SignX, handle.SignY, handle.SignZ);
+        return handle with { PositionX = x, PositionY = y, PositionZ = z };
+    }
+
+    private double HandleSizeAt(PerspectiveCamera camera, Point3D point)
+    {
+        var height = Viewport.ActualHeight > 0 ? Viewport.ActualHeight : 600;
+        var distance = (camera.Position - point).Length;
+        var centimeters_per_pixel = 2 * distance * Math.Tan(camera.FieldOfView * Math.PI / 360) / height;
+        return Math.Clamp(
+            centimeters_per_pixel * resize_handle_size_pixels,
+            minimum_resize_handle_centimeters,
+            maximum_resize_handle_centimeters);
+    }
+
+    private void RemoveResizeHandles()
+    {
+        if (_resize_handle_visual is not null)
+        {
+            Viewport.Children.Remove(_resize_handle_visual);
+            _resize_handle_visual = null;
+        }
+
+        _resize_handles_by_model.Clear();
+    }
+
     private void OnViewLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnViewLoaded;
@@ -574,6 +698,11 @@ public partial class Scene3DView : UserControl
 
         UpdateWallVisibility();
         UpdateRoomVisibility();
+
+        if (_resize_handle_visual is not null && _drag_mode != Scene3DDragMode.Resize)
+        {
+            BuildResizeHandles();
+        }
     }
 
     private void FlyToBox(Scene3DBox box)
@@ -653,9 +782,16 @@ public partial class Scene3DView : UserControl
             return;
         }
 
-        var visual = Viewport3DHelper.FindNearestVisual(Viewport.Viewport, _mouse_down_position);
+        var hits = FindHits(_mouse_down_position);
         var previous_id = _view_model.SelectedId;
-        if (visual is not null && _move_handles_by_visual.TryGetValue(visual, out var move_handle_box))
+        if (hits.ResizeGrip is { } grip && _view_model.SelectedBox is { } resize_box && grip.SpaceId == resize_box.Id)
+        {
+            BeginResizeDrag(grip, CurrentBox(resize_box.Id) ?? resize_box);
+            e.Handled = true;
+            return;
+        }
+
+        if (hits.MoveHandleBox is { } move_handle_box)
         {
             _view_model.Select(move_handle_box.Id);
             if (previous_id != move_handle_box.Id)
@@ -668,22 +804,75 @@ public partial class Scene3DView : UserControl
             return;
         }
 
-        var box = visual is not null && _boxes_by_visual.TryGetValue(visual, out var hit_box)
-            ? hit_box
-            : null;
-        _view_model.Select(box?.Id);
-        if (previous_id != box?.Id)
+        // Primer clic: el mueble principal; con él seleccionado, el siguiente
+        // clic baja al sub mueble que está bajo el mouse.
+        var selected_id = Scene3DSelectionResolver.Resolve(hits.Boxes, _boxes_by_id, previous_id);
+        _view_model.Select(selected_id);
+        if (previous_id != _view_model.SelectedId)
         {
-            SpaceSelected?.Invoke(box?.Id);
+            SpaceSelected?.Invoke(_view_model.SelectedId);
         }
 
-        if (box is not null && !box.IsRoom && _view_model.CanMoveSelected)
+        if (_view_model.SelectedId is Guid id
+            && CurrentBox(id) is { IsRoom: false } box
+            && _view_model.CanMoveSelected)
         {
             _drag_vertical = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
             BeginTransformDrag(Scene3DDragMode.Move, box);
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>Caja vigente de un espacio, con los cambios del editor ya aplicados.</summary>
+    private Scene3DBox? CurrentBox(Guid space_id) =>
+        _visuals.FirstOrDefault(item => item.Box.Id == space_id)?.Box;
+
+    /// <summary>
+    /// Todo lo que atraviesa el rayo del mouse, del más cercano al más lejano:
+    /// asas de redimensión, flecha vertical y cajas de espacios. Las caras
+    /// ocultas (sin material) no se cuentan.
+    /// </summary>
+    private Scene3DHits FindHits(Point position)
+    {
+        var results = new List<(double Distance, Visual3D Visual, Model3D? Model)>();
+        VisualTreeHelper.HitTest(
+            Viewport.Viewport,
+            null,
+            result =>
+            {
+                if (result is RayMeshGeometry3DHitTestResult mesh_hit)
+                {
+                    results.Add((mesh_hit.DistanceToRayOrigin, mesh_hit.VisualHit, mesh_hit.ModelHit));
+                }
+
+                return HitTestResultBehavior.Continue;
+            },
+            new PointHitTestParameters(position));
+
+        Scene3DResizeGrip? grip = null;
+        Scene3DBox? move_handle_box = null;
+        var boxes = new List<Scene3DBox>();
+        foreach (var (_, visual, model) in results.OrderBy(result => result.Distance))
+        {
+            if (model is GeometryModel3D geometry
+                && _resize_handles_by_model.TryGetValue(geometry, out var hit_grip))
+            {
+                grip ??= hit_grip;
+            }
+            else if (_move_handles_by_visual.TryGetValue(visual, out var handle_box))
+            {
+                move_handle_box ??= handle_box;
+            }
+            else if (_boxes_by_visual.TryGetValue(visual, out var box))
+            {
+                boxes.Add(box);
+            }
+        }
+
+        // Las asas y la flecha están sobre el mueble: tienen prioridad aunque
+        // el rayo toque antes una cara del contenedor.
+        return new Scene3DHits(grip, move_handle_box, boxes);
     }
 
     private void OnViewportMouseMove(object sender, MouseEventArgs e)
@@ -707,7 +896,16 @@ public partial class Scene3DView : UserControl
         Viewport.CaptureMouse();
         var box = _drag_start_box;
         Scene3DBox transformed_box;
-        if (_drag_mode == Scene3DDragMode.MoveVertically
+        if (_drag_mode == Scene3DDragMode.Resize)
+        {
+            if (ResizeFromPointer(position) is not { } resized)
+            {
+                return;
+            }
+
+            transformed_box = resized;
+        }
+        else if (_drag_mode == Scene3DDragMode.MoveVertically
             || (_drag_mode == Scene3DDragMode.Move && _drag_vertical))
         {
             var camera = Viewport.Camera as PerspectiveCamera;
@@ -746,6 +944,73 @@ public partial class Scene3DView : UserControl
         ReplaceSpaceVisual(transformed_box);
         BuildVerticalMoveHandle();
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Empieza a redimensionar desde un vértice. Se guarda cuántos píxeles
+    /// avanza en pantalla un centímetro de cada eje del mueble para luego
+    /// bloquear el arrastre en el eje que mejor sigue al mouse.
+    /// </summary>
+    private void BeginResizeDrag(Scene3DResizeGrip grip, Scene3DBox box)
+    {
+        _drag_mode = Scene3DDragMode.Resize;
+        _drag_start_box = box;
+        _preview_box = box;
+        _is_transform_dragging = false;
+        _active_resize_handle = grip;
+        _resize_axis = null;
+        _resize_screen_axes.Clear();
+
+        var corner = new Point3D(grip.PositionX, grip.PositionY, grip.PositionZ);
+        var corner_on_screen = Viewport3DHelper.Point3DtoPoint2D(Viewport.Viewport, corner);
+        foreach (var axis in Enum.GetValues<Scene3DAxis>())
+        {
+            var (direction_x, direction_y, direction_z) = Scene3DResizeCalculator.AxisDirection(box, axis);
+            var probe = corner + new Vector3D(
+                direction_x * resize_probe_centimeters,
+                direction_y * resize_probe_centimeters,
+                direction_z * resize_probe_centimeters);
+            var probe_on_screen = Viewport3DHelper.Point3DtoPoint2D(Viewport.Viewport, probe);
+            if (!double.IsFinite(probe_on_screen.X) || !double.IsFinite(corner_on_screen.X))
+            {
+                continue;
+            }
+
+            _resize_screen_axes[axis] = (
+                (probe_on_screen.X - corner_on_screen.X) / resize_probe_centimeters,
+                (probe_on_screen.Y - corner_on_screen.Y) / resize_probe_centimeters);
+        }
+
+        Viewport.Cursor = Cursors.SizeAll;
+    }
+
+    /// <summary>
+    /// Calcula la caja mientras se arrastra un vértice. El primer movimiento
+    /// fija el eje (ancho, alto o profundidad) y después solo cambia esa medida,
+    /// salvo que esté activo «mantener proporciones».
+    /// </summary>
+    private Scene3DBox? ResizeFromPointer(Point position)
+    {
+        if (_drag_start_box is not { } box || _active_resize_handle is not { } grip)
+        {
+            return null;
+        }
+
+        var drag_x = position.X - _mouse_down_position.X;
+        var drag_y = position.Y - _mouse_down_position.Y;
+        _resize_axis ??= Scene3DResizeCalculator.ChooseAxis(drag_x, drag_y, _resize_screen_axes);
+        if (_resize_axis is not Scene3DAxis axis || !_resize_screen_axes.TryGetValue(axis, out var screen_axis))
+        {
+            return null;
+        }
+
+        var distance = Scene3DResizeCalculator.DragDistance(drag_x, drag_y, screen_axis);
+        return Scene3DResizeCalculator.Resize(
+            box,
+            grip,
+            axis,
+            distance,
+            _view_model?.MaintainProportions == true);
     }
 
     private void BeginTransformDrag(
@@ -1022,18 +1287,78 @@ public partial class Scene3DView : UserControl
             return;
         }
 
-        var box = FindBox(position);
-        var previous_id = _view_model?.SelectedId;
-        _view_model?.Select(box?.Id);
-        if (previous_id != box?.Id)
-        {
-            SpaceSelected?.Invoke(box?.Id);
-        }
-
-        if (box is not null && e.ClickCount > 1)
+        // La selección ya se resolvió al presionar el botón; aquí solo se
+        // atiende el doble clic, que centra la cámara en lo seleccionado.
+        if (e.ClickCount > 1 && _view_model?.SelectedBox is { } box)
         {
             FlyToBox(box);
         }
+    }
+
+    private void OnViewportPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _right_button_down_position = e.GetPosition(Viewport);
+        Focus();
+    }
+
+    /// <summary>
+    /// Clic derecho sobre un mueble o sub mueble: lo selecciona (si el mouse
+    /// está sobre la selección actual, la conserva) y abre el menú con agregar
+    /// artículo, crear sub espacio, editar, duplicar y eliminar.
+    /// </summary>
+    private void OnViewportMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var position = e.GetPosition(Viewport);
+        if (_view_model is null
+            || _drag_mode != Scene3DDragMode.None
+            || Math.Abs(position.X - _right_button_down_position.X) > click_drag_threshold_pixels
+            || Math.Abs(position.Y - _right_button_down_position.Y) > click_drag_threshold_pixels)
+        {
+            return;
+        }
+
+        var previous_id = _view_model.SelectedId;
+        var target_id = Scene3DSelectionResolver.ResolveContextTarget(
+            FindHits(position).Boxes,
+            _boxes_by_id,
+            previous_id);
+        if (target_id is not Guid space_id)
+        {
+            return;
+        }
+
+        _view_model.Select(space_id);
+        if (previous_id != _view_model.SelectedId)
+        {
+            SpaceSelected?.Invoke(_view_model.SelectedId);
+        }
+
+        var menu = BuildSpaceContextMenu(space_id);
+        menu.PlacementTarget = Viewport;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private ContextMenu BuildSpaceContextMenu(Guid space_id)
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(CreateMenuItem("Agregar artículo", Scene3DSpaceAction.AddItem, space_id));
+        menu.Items.Add(CreateMenuItem("Crear sub espacio", Scene3DSpaceAction.AddSubspace, space_id));
+        menu.Items.Add(CreateMenuItem("Editar", Scene3DSpaceAction.Edit, space_id));
+        menu.Items.Add(CreateMenuItem("Duplicar…", Scene3DSpaceAction.Duplicate, space_id));
+        menu.Items.Add(new Separator());
+        var delete_item = CreateMenuItem("Eliminar", Scene3DSpaceAction.Delete, space_id);
+        delete_item.SetResourceReference(Control.ForegroundProperty, "DangerBrush");
+        menu.Items.Add(delete_item);
+        return menu;
+    }
+
+    private MenuItem CreateMenuItem(string header, Scene3DSpaceAction action, Guid space_id)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => SpaceActionRequested?.Invoke(action, space_id);
+        return item;
     }
 
     private void EndTransformDrag()
@@ -1047,6 +1372,9 @@ public partial class Scene3DView : UserControl
         _drag_start_box = null;
         _is_transform_dragging = false;
         _drag_vertical = false;
+        _active_resize_handle = null;
+        _resize_axis = null;
+        Viewport.Cursor = null;
     }
 
     private static Scene3DSpaceTransform ToSpaceTransform(Scene3DBox box) =>
@@ -1059,14 +1387,6 @@ public partial class Scene3DView : UserControl
             (decimal)box.Height,
             (decimal)box.Depth,
             (decimal)box.RotationYDegrees);
-
-    private Scene3DBox? FindBox(Point position)
-    {
-        var visual = Viewport3DHelper.FindNearestVisual(Viewport.Viewport, position);
-        return visual is not null && _boxes_by_visual.TryGetValue(visual, out var box)
-            ? box
-            : null;
-    }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1096,12 +1416,6 @@ public partial class Scene3DView : UserControl
         if (e.PropertyName == nameof(Scene3DViewModel.CanMoveSelected))
         {
             BuildVerticalMoveHandle();
-            return;
-        }
-
-        if (e.PropertyName == nameof(Scene3DViewModel.ShowItemMarkers))
-        {
-            BuildMarkers();
             return;
         }
 
@@ -1248,6 +1562,7 @@ public partial class Scene3DView : UserControl
         }
 
         var camera = Viewport.Camera as ProjectionCamera;
+        var focus = camera is null ? default : GetCameraFocus(camera);
         foreach (var face in _room_faces)
         {
             if (!face.IsRoom)
@@ -1266,7 +1581,9 @@ public partial class Scene3DView : UserControl
                     && Scene3DWallCulling.ShouldHideFace(
                         face.Face,
                         camera.Position.X,
-                        camera.Position.Z));
+                        camera.Position.Z,
+                        focus.X,
+                        focus.Z));
             if (face.IsHidden == hide)
             {
                 continue;
@@ -1313,8 +1630,9 @@ public partial class Scene3DView : UserControl
     }
 
     /// <summary>
-    /// Tramo de pared con su material original. Al ocultarlo se quitan los
-    /// materiales (WPF deja de dibujarlo) y al mostrarlo se restauran.
+    /// Tramo de pared con su material original. Al recortarlo se quitan los
+    /// materiales (WPF deja de dibujarlo) y se muestra su zócalo bajo, si lo
+    /// tiene; al mostrarlo se restauran.
     /// </summary>
     private sealed class WallVisual
     {
@@ -1323,6 +1641,14 @@ public partial class Scene3DView : UserControl
             Wall = wall;
             Visual = Scene3DVisualBuilder.BuildVisual(wall.Box);
             VisibleMaterial = Visual.Model.Material;
+            if (wall.StartsAtFloor && !wall.IsDoor)
+            {
+                // El zócalo empieza sin material: solo se ve cuando el tramo se recorta.
+                var cutaway_box = Scene3DWallCulling.CreateCutawayBox(wall);
+                Cutaway = Scene3DVisualBuilder.BuildVisual(cutaway_box).Model;
+                Cutaway.Material = null;
+                Cutaway.BackMaterial = null;
+            }
         }
 
         public Scene3DWallBox Wall { get; }
@@ -1331,13 +1657,21 @@ public partial class Scene3DView : UserControl
 
         public Material? VisibleMaterial { get; }
 
+        public GeometryModel3D? Cutaway { get; }
+
         public bool IsHidden { get; set; }
     }
+
+    private sealed record Scene3DHits(
+        Scene3DResizeGrip? ResizeGrip,
+        Scene3DBox? MoveHandleBox,
+        IReadOnlyList<Scene3DBox> Boxes);
 
     private enum Scene3DDragMode
     {
         None,
         Move,
-        MoveVertically
+        MoveVertically,
+        Resize
     }
 }

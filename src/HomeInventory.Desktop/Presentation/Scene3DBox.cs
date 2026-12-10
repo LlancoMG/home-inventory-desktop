@@ -29,4 +29,7 @@ public sealed record Scene3DBox(
     public SpaceShapeKind ShapeKind { get; init; } = SpaceShapeKind.Rectangle;
 
     public string ShapePoints { get; init; } = string.Empty;
+
+    /// <summary>Contenedor del espacio, o <c>null</c> si cuelga del espacio visto.</summary>
+    public Guid? ParentId { get; init; }
 }

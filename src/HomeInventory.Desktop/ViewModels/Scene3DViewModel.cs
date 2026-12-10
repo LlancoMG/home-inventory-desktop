@@ -6,11 +6,10 @@ namespace HomeInventory.Desktop.ViewModels;
 
 /// <summary>
 /// Vista 3D de un nivel de espacios: piso del espacio actual, cajas opacas de
-/// hijos y descendientes, marcadores de artículos, encuadre
-/// de cámara, selección y resaltado del resultado de búsqueda. La lógica de
-/// geometría vive en <see cref="Scene3DSceneBuilder"/>,
-/// <see cref="Scene3DItemMarkerPlanner"/> y <see cref="Scene3DCameraPlanner"/>
-/// para poder probarla sin ventana.
+/// hijos y descendientes, encuadre de cámara, selección y resaltado del
+/// resultado de búsqueda. La lógica de geometría vive en
+/// <see cref="Scene3DSceneBuilder"/> y <see cref="Scene3DCameraPlanner"/> para
+/// poder probarla sin ventana.
 /// </summary>
 public sealed class Scene3DViewModel : ObservableObject
 {
@@ -20,7 +19,6 @@ public sealed class Scene3DViewModel : ObservableObject
     private Guid? _selected_id;
     private Scene3DBox? _editor_box;
     private Scene3DBox? _committed_editor_box;
-    private bool _show_item_markers = true;
     private bool _maintain_proportions = true;
     private bool _is_position_locked;
 
@@ -42,7 +40,6 @@ public sealed class Scene3DViewModel : ObservableObject
                 ? candidate
                 : null;
         _item_counts = BuildItemCounts(item_counts, viewed_space_id);
-        Markers = Scene3DItemMarkerPlanner.Build(Boxes, _item_counts);
     }
 
     public IReadOnlyList<Scene3DBox> Boxes { get; }
@@ -58,16 +55,6 @@ public sealed class Scene3DViewModel : ObservableObject
     /// las que quedan delante de la cámara.
     /// </summary>
     public IReadOnlyList<Scene3DWallBox> WallDetails { get; }
-
-    public IReadOnlyList<Scene3DItemMarker> Markers { get; }
-
-    public bool HasItemMarkers => Markers.Count > 0;
-
-    public bool ShowItemMarkers
-    {
-        get => _show_item_markers;
-        set => SetProperty(ref _show_item_markers, value);
-    }
 
     public Scene3DCameraView Camera
     {
@@ -356,7 +343,7 @@ public sealed class Scene3DViewModel : ObservableObject
 
         if (counts.TryGetValue(viewed_space_id, out var viewed_count))
         {
-            // El piso se dibuja con Guid.Empty; sus marcadores representan los
+            // El piso se dibuja con Guid.Empty; su conteo representa los
             // artículos guardados directamente en el espacio visto.
             counts[Guid.Empty] = viewed_count;
         }

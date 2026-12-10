@@ -77,6 +77,9 @@ public interface IInventoryService
 
     Task<Result<Guid>> CreateSpaceAsync(CreateSpaceCommand command, CancellationToken cancellation_token = default);
 
+    /// <summary>Duplica un espacio y sus subespacios, sin artículos, junto al original.</summary>
+    Task<Result<Guid>> DuplicateSpaceAsync(DuplicateSpaceCommand command, CancellationToken cancellation_token = default);
+
     Task<Result<long>> UpdateSpaceAsync(UpdateSpaceCommand command, CancellationToken cancellation_token = default);
 
     Task<Result> MoveSpaceAsync(MoveSpaceCommand command, CancellationToken cancellation_token = default);

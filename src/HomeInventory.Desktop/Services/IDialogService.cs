@@ -64,6 +64,12 @@ public interface IDialogService
 {
     bool Confirm(string title, string message);
 
+    /// <summary>
+    /// Pide un texto al usuario. Devuelve <c>null</c> si cancela; el texto se
+    /// devuelve sin espacios sobrantes y nunca vacío.
+    /// </summary>
+    string? PromptText(string title, string message, string initial_value);
+
     void ShowError(string message);
 
     void ShowInfo(string message);

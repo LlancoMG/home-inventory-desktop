@@ -13,9 +13,8 @@ namespace HomeInventory.Desktop.Presentation;
 /// vista 3D.
 /// Las cajas se solapan ligeramente entre sí y con el piso para que ninguna
 /// cara quede coplanar: las superficies coplanares producen parpadeo al girar
-/// la cámara. Una pared que coincide con el borde de su habitación y tiene una
-/// puerta se dibuja solo como hoja de puerta; así no aparece un tramo gris
-/// detrás ni al ocultarse las paredes.
+/// la cámara. Cada pared dibuja sus tramos y dinteles alrededor de las puertas
+/// y aberturas; la hoja de la puerta y el hueco se ocultan junto con su pared.
 /// </summary>
 public static class Scene3DWallPlanner
 {
@@ -97,51 +96,43 @@ public static class Scene3DWallPlanner
                 depth,
                 rotation);
 
-            // Una abertura en el borde sustituye la cara de la habitación con
-            // sus tramos y dintel, dejando el hueco visible. Las puertas siguen
-            // usando solo la hoja para no dibujar una pared detrás de ella.
-            var is_boundary_wall =
-                (outward_x * outward_x) + (outward_z * outward_z) > 1e-6;
-            var has_door = wall.Doors.Any(
-                door => door.Width > 0 && door.Height > 0.01m);
-            var has_opening = wall.Doors.Any(door => door.IsOpening);
-            var draw_wall_body = !is_boundary_wall || !has_door || has_opening;
-
-            if (draw_wall_body)
+            // Todas las paredes dibujan sus tramos y dinteles alrededor de los
+            // huecos. Antes una pared de borde con puerta se dibujaba solo como
+            // hoja porque la puerta no se ocultaba con la cámara; ahora la hoja
+            // sigue a su pared y el tramo completo se ve igual que en un plano.
+            var first_piece_index = boxes.Count;
+            // El fondo de la pared queda embebido en el piso para que su
+            // cara inferior no sea coplanar con la cara superior del piso.
+            var solid_bottom = -surface_overlap_centimeters;
+            var solid_height = height - solid_bottom;
+            var solid_center_y = (height + solid_bottom) / 2;
+            foreach (var (segment_start, segment_end) in SpaceOpeningGeometry.GetSolidSegments(wall))
             {
-                // El fondo de la pared queda embebido en el piso para que su
-                // cara inferior no sea coplanar con la cara superior del piso.
-                var solid_bottom = -surface_overlap_centimeters;
-                var solid_height = height - solid_bottom;
-                var solid_center_y = (height + solid_bottom) / 2;
-                foreach (var (segment_start, segment_end) in SpaceOpeningGeometry.GetSolidSegments(wall))
+                var segment_length = (double)(segment_end - segment_start);
+                if (segment_length <= 0.01)
                 {
-                    var segment_length = (double)(segment_end - segment_start);
-                    if (segment_length <= 0.01)
-                    {
-                        continue;
-                    }
-
-                    boxes.Add(CreateWallSegment(
-                        (double)wall.StartX,
-                        (double)wall.StartZ,
-                        direction_x,
-                        direction_z,
-                        (double)segment_start,
-                        segment_length,
-                        thickness,
-                        solid_height,
-                        solid_center_y,
-                        rotation,
-                        wall_rotation,
-                        floor_center_x,
-                        floor_center_z,
-                        group_color ?? wall_color,
-                        viewed.Id,
-                        outward_x,
-                        outward_z,
-                        is_door: false));
+                    continue;
                 }
+
+                boxes.Add(CreateWallSegment(
+                    (double)wall.StartX,
+                    (double)wall.StartZ,
+                    direction_x,
+                    direction_z,
+                    (double)segment_start,
+                    segment_length,
+                    thickness,
+                    solid_height,
+                    solid_center_y,
+                    rotation,
+                    wall_rotation,
+                    floor_center_x,
+                    floor_center_z,
+                    group_color ?? wall_color,
+                    viewed.Id,
+                    outward_x,
+                    outward_z,
+                    is_door: false));
             }
 
             foreach (var door in wall.Doors)
@@ -176,35 +167,32 @@ public static class Scene3DWallPlanner
                         is_opening: true));
                 }
 
-                if (draw_wall_body)
+                var lintel_height = height - door_height;
+                if (lintel_height > 0.01)
                 {
-                    var lintel_height = height - door_height;
-                    if (lintel_height > 0.01)
-                    {
-                        // El dintel baja hasta dentro de la hoja para que su
-                        // cara inferior no coincida con la cara superior.
-                        var lintel_bottom = door_height - surface_overlap_centimeters;
-                        var lintel_solid_height = height - lintel_bottom;
-                        boxes.Add(CreateWallSegment(
-                            (double)wall.StartX,
-                            (double)wall.StartZ,
-                            direction_x,
-                            direction_z,
-                            (double)door.OffsetCentimeters,
-                            (double)door.Width,
-                            thickness,
-                            lintel_solid_height,
-                            (height + lintel_bottom) / 2,
-                            rotation,
-                            wall_rotation,
-                            floor_center_x,
-                            floor_center_z,
-                            group_color ?? wall_color,
-                            viewed.Id,
-                            outward_x,
-                            outward_z,
-                            is_door: false));
-                    }
+                    // El dintel baja hasta dentro de la hoja para que su
+                    // cara inferior no coincida con la cara superior.
+                    var lintel_bottom = door_height - surface_overlap_centimeters;
+                    var lintel_solid_height = height - lintel_bottom;
+                    boxes.Add(CreateWallSegment(
+                        (double)wall.StartX,
+                        (double)wall.StartZ,
+                        direction_x,
+                        direction_z,
+                        (double)door.OffsetCentimeters,
+                        (double)door.Width,
+                        thickness,
+                        lintel_solid_height,
+                        (height + lintel_bottom) / 2,
+                        rotation,
+                        wall_rotation,
+                        floor_center_x,
+                        floor_center_z,
+                        group_color ?? wall_color,
+                        viewed.Id,
+                        outward_x,
+                        outward_z,
+                        is_door: false));
                 }
 
                 if (door.IsOpening)
@@ -236,6 +224,31 @@ public static class Scene3DWallPlanner
                     outward_x,
                     outward_z,
                     is_door: true));
+            }
+
+            // Todos los tramos, dinteles, puertas y aberturas de la pared
+            // comparten sus extremos para que el corte los trate como una sola.
+            var (span_start_x, span_start_z) = RotateAroundFloor(
+                (double)wall.StartX,
+                (double)wall.StartZ,
+                floor_center_x,
+                floor_center_z,
+                rotation);
+            var (span_end_x, span_end_z) = RotateAroundFloor(
+                (double)wall.EndX,
+                (double)wall.EndZ,
+                floor_center_x,
+                floor_center_z,
+                rotation);
+            for (var index = first_piece_index; index < boxes.Count; index++)
+            {
+                boxes[index] = boxes[index] with
+                {
+                    SpanStartX = span_start_x,
+                    SpanStartZ = span_start_z,
+                    SpanEndX = span_end_x,
+                    SpanEndZ = span_end_z
+                };
             }
         }
 
@@ -306,7 +319,11 @@ public static class Scene3DWallPlanner
                         CenterX = wall.Box.CenterX + offset_x,
                         CenterY = wall.Box.CenterY + offset_y,
                         CenterZ = wall.Box.CenterZ + offset_z
-                    }
+                    },
+                    SpanStartX = wall.SpanStartX + offset_x,
+                    SpanStartZ = wall.SpanStartZ + offset_z,
+                    SpanEndX = wall.SpanEndX + offset_x,
+                    SpanEndZ = wall.SpanEndZ + offset_z
                 });
             }
         }

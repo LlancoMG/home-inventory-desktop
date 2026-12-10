@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         _view_model.PropertyChanged += OnViewModelPropertyChanged;
         SceneView.SpaceSelected += OnScene3DSpaceSelected;
         SceneView.SpaceTransformCommitted += OnScene3DSpaceTransformCommitted;
+        SceneView.SpaceActionRequested += OnScene3DSpaceActionRequested;
         Loaded += OnLoaded;
     }
 
@@ -191,16 +192,91 @@ public partial class MainWindow : Window
     private Task<bool> OnScene3DSpaceTransformCommitted(Scene3DSpaceTransform transform) =>
         _view_model.UpdateScene3DSpaceAsync(transform);
 
+    private async void OnScene3DSpaceActionRequested(Scene3DSpaceAction action, Guid space_id)
+    {
+        switch (action)
+        {
+            case Scene3DSpaceAction.AddItem:
+                await _view_model.AddItemToSpaceAsync(space_id);
+                break;
+            case Scene3DSpaceAction.AddSubspace:
+                await _view_model.AddSubspaceToSpaceAsync(space_id);
+                break;
+            case Scene3DSpaceAction.Edit:
+                await _view_model.EditSpaceByIdAsync(space_id);
+                break;
+            case Scene3DSpaceAction.Duplicate:
+                await _view_model.DuplicateSpaceAsync(space_id);
+                break;
+            case Scene3DSpaceAction.Delete:
+                await _view_model.DeleteSpaceByIdAsync(space_id);
+                break;
+        }
+    }
+
     private async void OnScene3DEditorMouseUp(object sender, MouseButtonEventArgs e) =>
         await CommitScene3DEditorTransformAsync();
 
     private async void OnScene3DEditorKeyUp(object sender, KeyEventArgs e) =>
         await CommitScene3DEditorTransformAsync();
 
-    private async void OnScene3DEditorLostKeyboardFocus(
+    /// <summary>
+    /// Enter aplica el valor escrito al instante y lo guarda; Escape descarta
+    /// lo escrito y vuelve a mostrar el valor actual.
+    /// </summary>
+    private async void OnScene3DEditorTextKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox text_box)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            text_box.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+            text_box.SelectAll();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is not (Key.Enter or Key.Return))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await ApplyScene3DEditorTextAsync(text_box);
+        text_box.SelectAll();
+    }
+
+    /// <summary>
+    /// Al salir del campo se pasa el texto al modelo antes de guardar. Antes
+    /// el guardado se pedía cuando el enlace todavía no se había actualizado:
+    /// no se guardaba nada y el valor escrito volvía al anterior al recargar.
+    /// </summary>
+    private async void OnScene3DEditorTextLostKeyboardFocus(
         object sender,
-        KeyboardFocusChangedEventArgs e) =>
+        KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox text_box)
+        {
+            await ApplyScene3DEditorTextAsync(text_box);
+        }
+    }
+
+    private async Task ApplyScene3DEditorTextAsync(TextBox text_box)
+    {
+        var binding = text_box.GetBindingExpression(TextBox.TextProperty);
+        if (NumericInputFilter.TryParse(text_box.Text, out _))
+        {
+            binding?.UpdateSource();
+        }
+
+        // El modelo puede ajustar el valor (mínimos, proporciones o giro); el
+        // campo muestra siempre el valor que realmente quedó.
+        binding?.UpdateTarget();
         await CommitScene3DEditorTransformAsync();
+    }
 
     private async Task CommitScene3DEditorTransformAsync()
     {
@@ -705,6 +781,14 @@ public partial class MainWindow : Window
         if (GetPlanSpaceFromContext(sender) is { } plan_space)
         {
             await _view_model.AddItemToPlanSpaceAsync(plan_space);
+        }
+    }
+
+    private async void OnPlanDuplicateSpaceClick(object sender, RoutedEventArgs e)
+    {
+        if (GetPlanSpaceFromContext(sender) is { } plan_space)
+        {
+            await _view_model.DuplicatePlanSpaceAsync(plan_space);
         }
     }
 

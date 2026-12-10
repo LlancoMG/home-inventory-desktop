@@ -917,6 +917,8 @@
                                           Click="OnPlanAddSubspaceClick" />
                                 <MenuItem Header="Agregar artículo"
                                           Click="OnPlanAddItemClick" />
+                                <MenuItem Header="Duplicar espacio…"
+                                          Click="OnPlanDuplicateSpaceClick" />
                                 <Separator />
                                 <MenuItem Header="Eliminar espacio"
                                           Click="OnPlanDeleteSpaceClick"
@@ -1948,8 +1950,10 @@
                       <TextBox Grid.Column="1"
                                Margin="8,0,0,0"
                                AutomationProperties.Name="Ancho en milímetros"
-                               Text="{Binding EditorWidthMillimeters, StringFormat=F0, UpdateSourceTrigger=LostFocus}"
-                               LostKeyboardFocus="OnScene3DEditorLostKeyboardFocus" />
+                               Text="{Binding EditorWidthMillimeters, StringFormat=F0, UpdateSourceTrigger=Explicit}"
+                               views:NumericTextBox.IsIntegerOnly="True"
+                               KeyDown="OnScene3DEditorTextKeyDown"
+                               LostKeyboardFocus="OnScene3DEditorTextLostKeyboardFocus" />
                     </Grid>
 
                     <TextBlock Text="PROFUNDIDAD (mm)" Style="{StaticResource SectionTitle}" />
@@ -1970,8 +1974,10 @@
                       <TextBox Grid.Column="1"
                                Margin="8,0,0,0"
                                AutomationProperties.Name="Profundidad en milímetros"
-                               Text="{Binding EditorDepthMillimeters, StringFormat=F0, UpdateSourceTrigger=LostFocus}"
-                               LostKeyboardFocus="OnScene3DEditorLostKeyboardFocus" />
+                               Text="{Binding EditorDepthMillimeters, StringFormat=F0, UpdateSourceTrigger=Explicit}"
+                               views:NumericTextBox.IsIntegerOnly="True"
+                               KeyDown="OnScene3DEditorTextKeyDown"
+                               LostKeyboardFocus="OnScene3DEditorTextLostKeyboardFocus" />
                     </Grid>
 
                     <TextBlock Text="ALTURA (mm)" Style="{StaticResource SectionTitle}" />
@@ -1992,8 +1998,10 @@
                       <TextBox Grid.Column="1"
                                Margin="8,0,0,0"
                                AutomationProperties.Name="Altura en milímetros"
-                               Text="{Binding EditorHeightMillimeters, StringFormat=F0, UpdateSourceTrigger=LostFocus}"
-                               LostKeyboardFocus="OnScene3DEditorLostKeyboardFocus" />
+                               Text="{Binding EditorHeightMillimeters, StringFormat=F0, UpdateSourceTrigger=Explicit}"
+                               views:NumericTextBox.IsIntegerOnly="True"
+                               KeyDown="OnScene3DEditorTextKeyDown"
+                               LostKeyboardFocus="OnScene3DEditorTextLostKeyboardFocus" />
                     </Grid>
                   </StackPanel>
                 </Border>
@@ -2029,8 +2037,10 @@
                                IsEnabled="{Binding CanMoveSelected}"
                                AutomationProperties.Name="Distancia al suelo en milímetros"
                                ToolTip="Permite atravesar paredes, pero no bajar del suelo"
-                               Text="{Binding EditorDistanceFromFloorMillimeters, StringFormat=F0, UpdateSourceTrigger=LostFocus}"
-                               LostKeyboardFocus="OnScene3DEditorLostKeyboardFocus" />
+                               Text="{Binding EditorDistanceFromFloorMillimeters, StringFormat=F0, UpdateSourceTrigger=Explicit}"
+                               views:NumericTextBox.IsIntegerOnly="True"
+                               KeyDown="OnScene3DEditorTextKeyDown"
+                               LostKeyboardFocus="OnScene3DEditorTextLostKeyboardFocus" />
                     </Grid>
 
                     <TextBlock Text="GIRO Y (°)" Style="{StaticResource SectionTitle}" />
@@ -2051,8 +2061,10 @@
                       <TextBox Grid.Column="1"
                                Margin="8,0,0,0"
                                AutomationProperties.Name="Giro Y en grados"
-                               Text="{Binding EditorRotationYDegrees, StringFormat=F0, UpdateSourceTrigger=LostFocus}"
-                               LostKeyboardFocus="OnScene3DEditorLostKeyboardFocus" />
+                               Text="{Binding EditorRotationYDegrees, StringFormat=F0, UpdateSourceTrigger=Explicit}"
+                               views:NumericTextBox.IsIntegerOnly="True"
+                               KeyDown="OnScene3DEditorTextKeyDown"
+                               LostKeyboardFocus="OnScene3DEditorTextLostKeyboardFocus" />
                     </Grid>
                   </StackPanel>
                 </Border>

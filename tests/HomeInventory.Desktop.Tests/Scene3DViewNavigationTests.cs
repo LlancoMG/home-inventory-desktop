@@ -159,9 +159,9 @@ public sealed class Scene3DViewNavigationTests
                         .OfType<ModelVisual3D>()
                         .Select(visual => visual.Content)
                         .OfType<Model3DGroup>(),
-                    group => group.Children.OfType<GeometryModel3D>().Count() == 4);
+                    group => group.Children.OfType<GeometryModel3D>().Count() == 6);
 
-                Assert.Equal(4, wall_group.Children.Count);
+                Assert.Equal(6, wall_group.Children.Count);
             }
             catch (Exception exception)
             {
@@ -548,10 +548,13 @@ public sealed class Scene3DViewNavigationTests
                         .OfType<ModelVisual3D>()
                         .Select(visual => visual.Content)
                         .OfType<Model3DGroup>(),
-                    group => group.Children.OfType<GeometryModel3D>().Count() == 4);
+                    group => group.Children.OfType<GeometryModel3D>().Count() == 8);
 
                 var hidden_at_start = HiddenModels(wall_group);
                 Assert.Equal(2, hidden_at_start.Count);
+                Assert.Equal(
+                    2,
+                    wall_group.Children.OfType<GeometryModel3D>().Count(model => IsCutaway(model) && model.Material is not null));
 
                 var camera = Assert.IsType<PerspectiveCamera>(viewport.Camera);
                 camera.Position = new Point3D(-2000, 500, -2000);
@@ -583,7 +586,12 @@ public sealed class Scene3DViewNavigationTests
         group.Children
             .OfType<GeometryModel3D>()
             .Where(model => model.Material is null)
+            .Where(model => !IsCutaway(model))
             .ToHashSet();
+
+    /// <summary>Zócalo de una pared recortada: es el único modelo bajo del grupo.</summary>
+    private static bool IsCutaway(GeometryModel3D model) =>
+        model.Bounds.SizeY <= Scene3DWallCulling.cutaway_height_centimeters + 1;
 
     private static SpaceLayoutItemDto CreateRoomWithWalls()
     {

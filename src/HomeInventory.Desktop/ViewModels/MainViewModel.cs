@@ -2609,22 +2609,16 @@ public sealed class MainViewModel : ObservableObject
         return false;
     }
 
-    public async Task EditPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    public Task EditPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
     {
-        // Se edita el espacio elegido sin cambiar el nivel del plano: la vista
-        // principal sigue mostrando la casa completa.
-        var result = await _inventory_service.GetSpaceContentsAsync(plan_space.Id, cancellation_token);
-        if (result.IsFailure)
-        {
-            StatusMessage = result.Error!.Message;
-            return;
-        }
-
-        await EditSpaceAsync(result.Value!.Space, SelectedSpace?.Id ?? plan_space.Id);
+        ArgumentNullException.ThrowIfNull(plan_space);
+        return EditSpaceByIdAsync(plan_space.Id, cancellation_token);
     }
 
     public Task AddSubspaceToPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
     {
+        ArgumentNullException.ThrowIfNull(plan_space);
+
         // El subespacio se crea dentro del espacio elegido, pero el plano sigue
         // mostrando el nivel actual: crear no debe cambiar el enfoque.
         var viewed_space_id = SelectedSpace?.Id;
@@ -2636,22 +2630,127 @@ public sealed class MainViewModel : ObservableObject
 
     public Task AddItemToPlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
     {
-        // El artículo se agrega al espacio elegido sin abrir su interior.
-        return AddItemAsync(plan_space.Id);
+        ArgumentNullException.ThrowIfNull(plan_space);
+        return AddItemToSpaceAsync(plan_space.Id);
     }
 
-    public async Task DeletePlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    public Task DeletePlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
     {
-        // Se elimina el espacio elegido sin entrar a su plano; al terminar se
-        // recarga el plano principal.
-        var result = await _inventory_service.GetSpaceContentsAsync(plan_space.Id, cancellation_token);
+        ArgumentNullException.ThrowIfNull(plan_space);
+        return DeleteSpaceByIdAsync(plan_space.Id, cancellation_token);
+    }
+
+    public Task<Guid?> DuplicatePlanSpaceAsync(PlanSpaceViewModel plan_space, CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(plan_space);
+        return DuplicateSpaceAsync(plan_space.Id, cancellation_token);
+    }
+
+    /// <summary>
+    /// Edita un espacio cualquiera (también un sub mueble de la escena 3D) sin
+    /// cambiar el nivel que muestra el plano.
+    /// </summary>
+    public async Task EditSpaceByIdAsync(Guid space_id, CancellationToken cancellation_token = default)
+    {
+        if (await LoadSpaceForActionAsync(space_id, cancellation_token) is { } space)
+        {
+            await EditSpaceAsync(space, SelectedSpace?.Id ?? space_id);
+        }
+    }
+
+    /// <summary>Crea un subespacio dentro del espacio indicado sin cambiar el enfoque.</summary>
+    public async Task AddSubspaceToSpaceAsync(Guid space_id, CancellationToken cancellation_token = default)
+    {
+        if (await LoadSpaceForActionAsync(space_id, cancellation_token) is { } space)
+        {
+            await AddSpaceAsync(
+                new SpaceParent(space.Id, space.Name, space.Type),
+                SelectedSpace?.Id,
+                cancellation_token);
+        }
+    }
+
+    /// <summary>Agrega un artículo al espacio indicado sin abrir su interior.</summary>
+    public Task AddItemToSpaceAsync(Guid space_id) => AddItemAsync(space_id);
+
+    /// <summary>Elimina el espacio indicado y recarga el plano principal.</summary>
+    public async Task DeleteSpaceByIdAsync(Guid space_id, CancellationToken cancellation_token = default)
+    {
+        if (await LoadSpaceForActionAsync(space_id, cancellation_token) is { } space)
+        {
+            await DeleteSpaceAsync(space);
+        }
+    }
+
+    /// <summary>
+    /// Duplica un espacio con sus subespacios, sin artículos, después de pedir
+    /// el nombre de la copia. La copia queda junto al original, donde haya
+    /// lugar, y queda seleccionada. Devuelve su id o <c>null</c> si se canceló.
+    /// </summary>
+    public async Task<Guid?> DuplicateSpaceAsync(Guid space_id, CancellationToken cancellation_token = default)
+    {
+        if (await LoadSpaceForActionAsync(space_id, cancellation_token) is not { } space)
+        {
+            return null;
+        }
+
+        if (space.ParentId is null)
+        {
+            StatusMessage = "El hogar no se puede duplicar.";
+            return null;
+        }
+
+        var name = _dialog_service.PromptText(
+            "Duplicar espacio",
+            $"Nombre de la copia de «{space.Name}». Se copian los subespacios, pero no los artículos.",
+            $"{space.Name} (copia)");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        Result<Guid> result;
+        try
+        {
+            result = await _inventory_service.DuplicateSpaceAsync(
+                new DuplicateSpaceCommand(space.Id, name.Trim()),
+                cancellation_token);
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
+            return null;
+        }
+
+        if (result.IsFailure)
+        {
+            _dialog_service.ShowError(result.Error!.Message);
+            StatusMessage = result.Error.Message;
+            return null;
+        }
+
+        var viewed_space_id = SelectedSpace?.Id;
+        await RefreshTreeAsync(cancellation_token);
+        if (viewed_space_id is Guid current_space_id)
+        {
+            await SelectSpaceByIdInternalAsync(current_space_id, preserve_item: true, cancellation_token);
+        }
+
+        await SelectSharedSpaceAsync(result.Value, cancellation_token);
+        StatusMessage = $"Espacio «{name.Trim()}» creado como copia de «{space.Name}».";
+        return result.Value;
+    }
+
+    private async Task<SpaceDto?> LoadSpaceForActionAsync(Guid space_id, CancellationToken cancellation_token)
+    {
+        var result = await _inventory_service.GetSpaceContentsAsync(space_id, cancellation_token);
         if (result.IsFailure)
         {
             StatusMessage = result.Error!.Message;
-            return;
+            return null;
         }
 
-        await DeleteSpaceAsync(result.Value!.Space);
+        return result.Value!.Space;
     }
 
     /// <summary>

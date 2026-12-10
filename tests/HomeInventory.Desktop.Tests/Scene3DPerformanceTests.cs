@@ -72,10 +72,9 @@ public sealed class Scene3DPerformanceTests
         watch.Stop();
 
         _output.WriteLine(
-            $"ViewModel con {view_model.Boxes.Count} cajas y {view_model.Markers.Count} marcadores: "
+            $"ViewModel con {view_model.Boxes.Count} cajas: "
             + $"{watch.ElapsedMilliseconds} ms.");
         Assert.True(view_model.Boxes.Count >= minimum_box_count);
-        Assert.True(view_model.Markers.Count >= minimum_box_count);
         Assert.True(
             watch.ElapsedMilliseconds < view_model_budget_milliseconds,
             $"El ViewModel de {view_model.Boxes.Count} cajas tardó {watch.ElapsedMilliseconds} ms "
