@@ -9,4 +9,6 @@ TestResults/
 *.db-wal
 logs/
 data/
+# El código fuente de `Desktop/Data` sí se versiona; `data/` es para datos locales.
+!src/HomeInventory.Desktop/Data/
 backups/
