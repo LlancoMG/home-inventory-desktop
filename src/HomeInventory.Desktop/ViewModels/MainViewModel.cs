@@ -677,6 +677,8 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsOpeningOrDoorToolActive));
             OnPropertyChanged(nameof(IsWallToolActive));
             OnPropertyChanged(nameof(PlanToolHint));
+            OnPropertyChanged(nameof(PlanToolWarning));
+            OnPropertyChanged(nameof(HasPlanToolWarning));
             UpdateDoorToolMode(value);
             UpdateWallToolMode(value);
             UpdateWallOpeningToolMode(value);
@@ -713,6 +715,18 @@ public sealed class MainViewModel : ObservableObject
             PlanToolKind.Wall => "Haz clic en el inicio y luego en el final; el dibujo continúa desde el último extremo. Los extremos y paredes cercanas se unen solos; Esc o Seleccionar cancela.",
             _ => "Selecciona y arrastra. Selecciona una pared para mover sus extremos; Supr la elimina. Edita el espacio para cambiar el color del grupo. WASD desplaza, Q/E gira la vista y F encuadra.",
         };
+
+    /// <summary>
+    /// Aviso del borrador de espacio («demasiado pequeño»…). La instrucción
+    /// que se carga al elegir una forma no cuenta: la explica la descripción emergente.
+    /// </summary>
+    public string PlanToolWarning =>
+        string.IsNullOrEmpty(_space_draft_hint)
+        || (ActivePlanTool.TryGetShapeKind(out var shape_kind) && _space_draft_hint == GetShapeToolHint(shape_kind))
+            ? string.Empty
+            : _space_draft_hint;
+
+    public bool HasPlanToolWarning => !string.IsNullOrEmpty(PlanToolWarning);
 
     public bool HasSelectedPlanWall => _selected_plan_wall_index >= 0;
 
@@ -942,6 +956,8 @@ public sealed class MainViewModel : ObservableObject
             if (SetProperty(ref _space_draft_hint, value))
             {
                 OnPropertyChanged(nameof(PlanToolHint));
+                OnPropertyChanged(nameof(PlanToolWarning));
+                OnPropertyChanged(nameof(HasPlanToolWarning));
             }
         }
     }
@@ -3964,16 +3980,18 @@ public sealed class MainViewModel : ObservableObject
 
         if (is_shape && !_has_space_draft)
         {
-            SpaceDraftHint = shape_kind switch
-            {
-                SpaceShapeKind.Polygon =>
-                    "Haz clic para agregar vértices del polígono; doble clic o clic en el primero para cerrar.",
-                SpaceShapeKind.Ellipse =>
-                    "Arrastra o haz clic en la esquina opuesta para dibujar el óvalo; Esc cancela.",
-                _ => "Arrastra o haz clic en la esquina opuesta para dibujar el rectángulo; Esc cancela."
-            };
+            SpaceDraftHint = GetShapeToolHint(shape_kind);
         }
     }
+
+    private static string GetShapeToolHint(SpaceShapeKind shape_kind) => shape_kind switch
+    {
+        SpaceShapeKind.Polygon =>
+            "Haz clic para agregar vértices del polígono; doble clic o clic en el primero para cerrar.",
+        SpaceShapeKind.Ellipse =>
+            "Arrastra o haz clic en la esquina opuesta para dibujar el óvalo; Esc cancela.",
+        _ => "Arrastra o haz clic en la esquina opuesta para dibujar el rectángulo; Esc cancela."
+    };
 
     /// <summary>
     /// Marca en rojo el interior del espacio visto cuando tiene paredes

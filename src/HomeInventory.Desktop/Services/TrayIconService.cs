@@ -46,13 +46,16 @@ public sealed class TrayIconService : IDisposable
     /// Icono de la app en el tamaño pequeño del sistema. Si el recurso no
     /// estuviera disponible se usa el icono genérico para no impedir el inicio.
     /// </summary>
-    public static Icon LoadAppIcon()
+    public static Icon LoadAppIcon() => LoadAppIcon(SystemInformation.SmallIconSize);
+
+    /// <summary>Icono de la app al tamaño pedido (se toma el cuadro más cercano del .ico).</summary>
+    public static Icon LoadAppIcon(Size size)
     {
         using var stream = typeof(TrayIconService).Assembly
             .GetManifestResourceStream(app_icon_resource_name);
         return stream is null
             ? SystemIcons.Application
-            : new Icon(stream, SystemInformation.SmallIconSize);
+            : new Icon(stream, size);
     }
 
     public void ShowBalloon(string title, string message)

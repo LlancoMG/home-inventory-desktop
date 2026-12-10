@@ -44,6 +44,7 @@ public partial class App : System.Windows.Application
             startup_window.Close();
             startup_window = null;
             var login_window = new LoginWindow(session);
+            login_window.ContentRendered += (_, _) => AppWindowIcon.Apply(login_window);
             if (login_window.ShowDialog() != true)
             {
                 Shutdown(0);
@@ -90,6 +91,7 @@ public partial class App : System.Windows.Application
             _main_window = window;
             MainWindow = window;
             window.HiddenToTray += OnHiddenToTray;
+            window.ContentRendered += (_, _) => AppWindowIcon.Apply(window);
             window.Show();
 
             _alert_evaluation = AlertEvaluationService.Create(

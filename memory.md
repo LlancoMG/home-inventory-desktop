@@ -59,7 +59,7 @@ Resultado tras T-10.02 (2026-12-10, Debug): 1.597 pruebas (Domain 957, Desktop 6
 | 2026-12-08 | T-14.08/09: alta por texto, comidas, búsqueda sin tildes, eliminar/mover con confirmación y notas de voz. Suite de 1.551. |
 | 2026-12-09 | T-14.10: MIME por extensión (Telegram manda `application/octet-stream`); mensajes HTML (`AssistantText`). |
 | 2026-12-09 | ADR-024: se retiran app móvil, `HomeInventory.Api`, consulta de códigos y Tailscale; alertas en `AlertEvaluationService`. Migración `RemoveRefreshTokens` (solo `refresh_tokens`, con respaldo). |
-| 2026-12-09 | T-12.06: sistema visual en `Themes/`, carga, login de dos columnas, icono y parpadeo 3D corregido. Ajustes: icono de barra de tareas, iconos de línea, relleno duplicado en campos, detalle en tarjetas. |
+| 2026-12-09 | T-12.06: sistema visual en `Themes/`, login, icono (también en el primer arranque), parpadeo 3D, iconos de línea, detalle en tarjetas, paleta sin ayuda fija y tabla con columnas ajustables. |
 | 2026-12-09 | T-14.11: «2 leches» = 2 unidades sin preguntar cantidad; consulta de vencimientos sin Gemini; recetas con `diasParaVencer` y marca ⏰; resumen diario informativo por chat (vencimientos y stock, `LastSummaryDate`). Suite de 1.540. |
 | 2026-12-09 | T-14.12: Gemini da el recuadro (`box_2d`) de cada artículo; al confirmar se guarda cifrado el recorte como foto del artículo nuevo (ADR-023 actualizado). «✏️ Cambiar nombre» en la vista previa de foto, texto y voz. Suite de 1.554. |
 | 2026-12-10 | T-10.02: corte 3D de puertas/aberturas con su pared, marcadores 3D retirados, asas por eje, selección en dos clics, campos numéricos, menú contextual y `DuplicateSpaceHandler`. Suite de 1.597. |
