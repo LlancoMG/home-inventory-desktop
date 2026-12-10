@@ -1131,6 +1131,19 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Doble clic en un encabezado o su divisor: ajusta la columna al contenido.</summary>
+    private void OnContentTablePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2
+            && GridViewColumnFit.TryFitFromDoubleClick(ContentTable, e.OriginalSource as DependencyObject))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnContentTableColumnDragCompleted(object sender, DragCompletedEventArgs e) =>
+        GridViewColumnFit.EnforceMinimumWidth(e.OriginalSource as DependencyObject);
+
     private void OnContentTableDragOver(object sender, DragEventArgs e)
     {
         e.Effects = PlanItemDragData.TryGet(e.Data, out _)

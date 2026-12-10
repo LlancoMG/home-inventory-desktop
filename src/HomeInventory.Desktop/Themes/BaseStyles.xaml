@@ -1120,27 +1120,138 @@
     </Setter>
   </Style>
 
+  <!--
+    Encabezado de columna. PART_HeaderGripper es el divisor que WPF usa para
+    redimensionar arrastrando; sin él las columnas quedan fijas. El doble clic
+    en el encabezado o el divisor ajusta la columna (GridViewColumnFit).
+    El relleno horizontal (6) coincide con el margen de las celdas.
+  -->
   <Style TargetType="GridViewColumnHeader">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Padding" Value="6,7" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="ToolTip" Value="Arrastra el borde para cambiar el ancho; doble clic para ajustarlo al contenido" />
+    <Setter Property="ToolTipService.InitialShowDelay" Value="900" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="GridViewColumnHeader">
-          <Border Background="{TemplateBinding Background}"
-                  BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="0,0,0,1"
-                  Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              TextElement.Foreground="{TemplateBinding Foreground}" />
-          </Border>
+          <Grid>
+            <Border x:Name="HeaderBorder"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="Center"
+                                RecognizesAccessKey="True"
+                                TextElement.Foreground="{TemplateBinding Foreground}" />
+            </Border>
+            <Thumb x:Name="PART_HeaderGripper"
+                   Width="9"
+                   Margin="0,0,-5,0"
+                   HorizontalAlignment="Right"
+                   Cursor="SizeWE"
+                   Panel.ZIndex="1">
+              <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                  <Border Background="Transparent">
+                    <Rectangle x:Name="GripperLine"
+                               Width="1"
+                               Margin="0,7"
+                               HorizontalAlignment="Center"
+                               Fill="{DynamicResource BorderStrongBrush}" />
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="GripperLine" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                      <Setter TargetName="GripperLine" Property="Width" Value="2" />
+                      <Setter TargetName="GripperLine" Property="Margin" Value="0,3" />
+                    </Trigger>
+                    <Trigger Property="IsDragging" Value="True">
+                      <Setter TargetName="GripperLine" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                      <Setter TargetName="GripperLine" Property="Width" Value="2" />
+                      <Setter TargetName="GripperLine" Property="Margin" Value="0" />
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            </Trigger>
+            <!-- Relleno que GridView agrega a la derecha de la última columna: sin divisor ni texto de ayuda. -->
+            <Trigger Property="Role" Value="Padding">
+              <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" />
+              <Setter Property="ToolTip" Value="{x:Null}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- Filas de tabla (ListView con GridView): franjas alternas y separador suave. -->
+  <Style x:Key="TableRowStyle" TargetType="ListViewItem">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Padding" Value="0,6" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListViewItem">
+          <Grid>
+            <Border x:Name="Stripe" Background="{DynamicResource CardBrush}" Opacity="0" />
+            <Border x:Name="ItemBorder"
+                    Background="Transparent"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="{TemplateBinding Padding}">
+              <GridViewRowPresenter Content="{TemplateBinding Content}"
+                                    Columns="{TemplateBinding GridView.ColumnCollection}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Border>
+            <Border x:Name="SelectionMark"
+                    Width="3"
+                    HorizontalAlignment="Left"
+                    Background="{DynamicResource AccentBrush}"
+                    Visibility="Collapsed" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+              <Setter TargetName="Stripe" Property="Opacity" Value="0.5" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource HoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SelectedBrush}" />
+              <Setter TargetName="SelectionMark" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Texto de celda: una línea; si no entra, termina en «…» (doble clic en el encabezado lo ajusta). -->
+  <Style x:Key="TableCellText" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style x:Key="TableCellMutedText" TargetType="TextBlock" BasedOn="{StaticResource TableCellText}">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
   </Style>
 
   <!-- Pestañas -->
