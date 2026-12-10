@@ -1,6 +1,8 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Spaces;
+using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Views;
 using Microsoft.Win32;
 
@@ -13,19 +15,22 @@ public sealed class DialogService : IDialogService
     private readonly IThemeService _theme_service;
     private readonly AssistantSettingsService? _assistant_settings;
     private readonly AssistantHostService? _assistant_host;
+    private readonly SecurityService? _security;
 
     public DialogService(
         SessionService session,
         IInventoryService inventory_service,
         IThemeService theme_service,
         AssistantSettingsService? assistant_settings = null,
-        AssistantHostService? assistant_host = null)
+        AssistantHostService? assistant_host = null,
+        SecurityService? security = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _inventory_service = inventory_service ?? throw new ArgumentNullException(nameof(inventory_service));
         _theme_service = theme_service ?? throw new ArgumentNullException(nameof(theme_service));
         _assistant_settings = assistant_settings;
         _assistant_host = assistant_host;
+        _security = security;
     }
 
     public bool Confirm(string title, string message)
@@ -232,6 +237,71 @@ public sealed class DialogService : IDialogService
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.account, "Cuenta", FindGeometry("IconAccountGeometry"), panel, 360));
         return panel.PasswordChanged;
+    }
+
+    public async Task ShowSecurityPanelAsync()
+    {
+        if (PanelHost is not { } host || _security is null)
+        {
+            return;
+        }
+
+        if (!_session.IsAdministrator)
+        {
+            ShowError(RolePolicy.AdministratorRequired.Message);
+            return;
+        }
+
+        if (TryToggleClosed(host, PanelKeys.security))
+        {
+            return;
+        }
+
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, ShowAudit);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
+    }
+
+    private void ShowAudit()
+    {
+        if (!_session.IsAdministrator)
+        {
+            ShowError(RolePolicy.AdministratorRequired.Message);
+            return;
+        }
+
+        var window = AuditWindow.Create(_session);
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+
+        window.ShowDialog();
+    }
+
+    private static string? PickBackupFolder(string initial_directory)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Carpeta para los respaldos",
+            InitialDirectory = Directory.Exists(initial_directory) ? initial_directory : string.Empty
+        };
+
+        return dialog.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? dialog.FolderName : null;
+    }
+
+    private static string? PickRecoveryKeyPath()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar clave de recuperación",
+            FileName = "clave-recuperacion-inventario.txt",
+            Filter = "Texto (*.txt)|*.txt",
+            AddExtension = true
+        };
+
+        return dialog.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? dialog.FileName : null;
     }
 
     /// <summary>La ventana principal muestra los paneles; sin ella se usan ventanas.</summary>

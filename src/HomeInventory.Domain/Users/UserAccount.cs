@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Common;
+﻿using HomeInventory.Domain.Common;
 
 namespace HomeInventory.Domain.Users;
 
@@ -47,13 +47,21 @@ public sealed class UserAccount : Entity
 
     public DateTimeOffset? PasswordChangedAtUtc { get; private set; }
 
+    public UserRole Role { get; private set; } = UserRole.Editor;
+
     public static DomainResult<UserAccount> Create(
         Guid household_id,
         string username,
         string? display_name,
         string password_hash,
-        DateTimeOffset occurred_at_utc)
+        DateTimeOffset occurred_at_utc,
+        UserRole role = UserRole.Editor)
     {
+        if (!Enum.IsDefined(role))
+        {
+            return DomainResult<UserAccount>.Failure("User.RoleInvalid", "El rol no es válido.");
+        }
+
         if (household_id == Guid.Empty)
         {
             return DomainResult<UserAccount>.Failure("User.HouseholdRequired", "El hogar es obligatorio.");
@@ -95,7 +103,22 @@ public sealed class UserAccount : Entity
             NormalizeUsername(trimmed_username),
             final_display_name,
             password_hash,
-            occurred_at_utc));
+            occurred_at_utc)
+        {
+            Role = role
+        });
+    }
+
+    public DomainResult<UserAccount> ChangeRole(UserRole role, DateTimeOffset occurred_at_utc)
+    {
+        if (!Enum.IsDefined(role))
+        {
+            return DomainResult<UserAccount>.Failure("User.RoleInvalid", "El rol no es válido.");
+        }
+
+        Role = role;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<UserAccount>.Success(this);
     }
 
     public bool IsLockedOut(DateTimeOffset occurred_at_utc) =>

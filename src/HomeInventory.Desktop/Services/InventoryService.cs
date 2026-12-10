@@ -43,6 +43,8 @@ public sealed class InventoryService : IInventoryService
 
     public Guid HouseholdId => _database.HouseholdId;
 
+    public HomeInventory.Domain.Users.UserRole CurrentRole => _current_user.Role;
+
     public string DatabasePath => _database.DatabasePath;
 
     public async Task<Result<IReadOnlyList<SpaceTreeItemDto>>> GetSpaceTreeAsync(

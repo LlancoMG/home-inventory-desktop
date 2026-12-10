@@ -1,5 +1,4 @@
-using System.Runtime.Versioning;
-using System.Security.Cryptography;
+﻿using System.Runtime.Versioning;
 using HomeInventory.Application.Common;
 using HomeInventory.Infrastructure.Security;
 
@@ -7,10 +6,6 @@ namespace HomeInventory.Infrastructure.Storage;
 
 public sealed class EncryptedPhotoStorageService : IPhotoStorageService
 {
-    private const int NonceSizeBytes = 12;
-    private const int TagSizeBytes = 16;
-    private const int KeySizeBytes = 32;
-
     private readonly string _baseDirectory;
     private readonly Func<byte[]> _keyProvider;
 
@@ -29,9 +24,9 @@ public sealed class EncryptedPhotoStorageService : IPhotoStorageService
         ArgumentException.ThrowIfNullOrWhiteSpace(baseDirectory);
         ArgumentNullException.ThrowIfNull(encryptionKey);
 
-        if (encryptionKey.Length != KeySizeBytes)
+        if (encryptionKey.Length != PhotoCipher.key_size_bytes)
         {
-            throw new ArgumentException($"La clave de cifrado debe tener exactamente {KeySizeBytes} bytes.", nameof(encryptionKey));
+            throw new ArgumentException($"La clave de cifrado debe tener exactamente {PhotoCipher.key_size_bytes} bytes.", nameof(encryptionKey));
         }
 
         _baseDirectory = baseDirectory;
@@ -49,58 +44,38 @@ public sealed class EncryptedPhotoStorageService : IPhotoStorageService
 
         var processed = PhotoProcessor.Process(imageStream);
 
-        var photosDirectory = Path.Combine(_baseDirectory, "photos");
-        Directory.CreateDirectory(photosDirectory);
+        Directory.CreateDirectory(Path.Combine(_baseDirectory, "photos"));
 
         var fileId = Guid.CreateVersion7().ToString("N");
-        var relativeStoragePath = Path.Combine("photos", $"{fileId}.enc").Replace('\\', '/');
-        var relativeThumbnailPath = Path.Combine("photos", $"{fileId}_thumb.enc").Replace('\\', '/');
-
-        var fullStoragePath = Path.Combine(_baseDirectory, relativeStoragePath);
-        var fullThumbnailPath = Path.Combine(_baseDirectory, relativeThumbnailPath);
+        var relativeStoragePath = $"photos/{fileId}.enc";
+        var relativeThumbnailPath = $"photos/{fileId}_thumb.enc";
 
         var key = _keyProvider();
-        try
-        {
-            var encryptedFull = Encrypt(processed.FullBytes, key);
-            var encryptedThumb = Encrypt(processed.ThumbnailBytes, key);
+        var encryptedFull = PhotoCipher.Encrypt(processed.FullBytes, key);
+        var encryptedThumb = PhotoCipher.Encrypt(processed.ThumbnailBytes, key);
 
-            await File.WriteAllBytesAsync(fullStoragePath, encryptedFull, cancellationToken);
-            await File.WriteAllBytesAsync(fullThumbnailPath, encryptedThumb, cancellationToken);
+        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeStoragePath)!, encryptedFull, cancellationToken);
+        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeThumbnailPath)!, encryptedThumb, cancellationToken);
 
-            return new StoredPhotoResult(
-                relativeStoragePath,
-                relativeThumbnailPath,
-                processed.FullBytes.Length,
-                processed.ContentType);
-        }
-        finally
-        {
-            // Limpiar clave si no es la copia cacheada
-        }
+        return new StoredPhotoResult(
+            relativeStoragePath,
+            relativeThumbnailPath,
+            processed.FullBytes.Length,
+            processed.ContentType);
     }
 
     public async Task<byte[]?> ReadPhotoAsync(
         string storagePath,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(storagePath))
-        {
-            return null;
-        }
-
-        var fullPath = Path.IsPathRooted(storagePath)
-            ? storagePath
-            : Path.Combine(_baseDirectory, storagePath);
-
-        if (!File.Exists(fullPath))
+        var fullPath = ResolveInsideBase(storagePath);
+        if (fullPath is null || !File.Exists(fullPath))
         {
             return null;
         }
 
         var encryptedBytes = await File.ReadAllBytesAsync(fullPath, cancellationToken);
-        var key = _keyProvider();
-        return Decrypt(encryptedBytes, key);
+        return PhotoCipher.Decrypt(encryptedBytes, _keyProvider());
     }
 
     public async Task<byte[]?> ReadThumbnailAsync(
@@ -120,70 +95,45 @@ public sealed class EncryptedPhotoStorageService : IPhotoStorageService
         return Task.CompletedTask;
     }
 
-    private void DeleteFileIfExists(string? relativeOrFullPath)
+    /// <summary>
+    /// Las rutas vienen de la base: se aceptan solo si quedan dentro de la
+    /// carpeta de datos, para que un registro alterado no lea ni borre
+    /// archivos ajenos (por ejemplo con «..»).
+    /// </summary>
+    private string? ResolveInsideBase(string? relativeOrFullPath)
     {
         if (string.IsNullOrWhiteSpace(relativeOrFullPath))
+        {
+            return null;
+        }
+
+        var baseFullPath = Path.GetFullPath(_baseDirectory);
+        var candidate = Path.GetFullPath(Path.IsPathRooted(relativeOrFullPath)
+            ? relativeOrFullPath
+            : Path.Combine(baseFullPath, relativeOrFullPath));
+        var basePrefix = Path.EndsInDirectorySeparator(baseFullPath)
+            ? baseFullPath
+            : baseFullPath + Path.DirectorySeparatorChar;
+
+        return candidate.StartsWith(basePrefix, StringComparison.OrdinalIgnoreCase) ? candidate : null;
+    }
+
+    private void DeleteFileIfExists(string? relativeOrFullPath)
+    {
+        var fullPath = ResolveInsideBase(relativeOrFullPath);
+        if (fullPath is null || !File.Exists(fullPath))
         {
             return;
         }
 
-        var fullPath = Path.IsPathRooted(relativeOrFullPath)
-            ? relativeOrFullPath
-            : Path.Combine(_baseDirectory, relativeOrFullPath);
-
-        if (File.Exists(fullPath))
+        try
         {
-            try
-            {
-                File.Delete(fullPath);
-            }
-            catch (IOException)
-            {
-                // Silenciar errores de concurrencia al borrar archivo
-            }
+            File.Delete(fullPath);
         }
-    }
-
-    private static byte[] Encrypt(byte[] plaintext, byte[] key)
-    {
-        var nonce = RandomNumberGenerator.GetBytes(NonceSizeBytes);
-        var tag = new byte[TagSizeBytes];
-        var ciphertext = new byte[plaintext.Length];
-
-        using (var aesGcm = new AesGcm(key, TagSizeBytes))
+        catch (IOException)
         {
-            aesGcm.Encrypt(nonce, plaintext, ciphertext, tag);
+            // Otro proceso puede tener el archivo abierto (antivirus, vista
+            // previa): el registro ya se borró y el archivo queda huérfano.
         }
-
-        var result = new byte[NonceSizeBytes + TagSizeBytes + ciphertext.Length];
-        Buffer.BlockCopy(nonce, 0, result, 0, NonceSizeBytes);
-        Buffer.BlockCopy(tag, 0, result, NonceSizeBytes, TagSizeBytes);
-        Buffer.BlockCopy(ciphertext, 0, result, NonceSizeBytes + TagSizeBytes, ciphertext.Length);
-        return result;
-    }
-
-    private static byte[] Decrypt(byte[] encryptedPayload, byte[] key)
-    {
-        if (encryptedPayload.Length < NonceSizeBytes + TagSizeBytes)
-        {
-            throw new CryptographicException("El archivo cifrado está corrupto o truncado.");
-        }
-
-        var nonce = new byte[NonceSizeBytes];
-        var tag = new byte[TagSizeBytes];
-        var ciphertextSize = encryptedPayload.Length - NonceSizeBytes - TagSizeBytes;
-        var ciphertext = new byte[ciphertextSize];
-        var plaintext = new byte[ciphertextSize];
-
-        Buffer.BlockCopy(encryptedPayload, 0, nonce, 0, NonceSizeBytes);
-        Buffer.BlockCopy(encryptedPayload, NonceSizeBytes, tag, 0, TagSizeBytes);
-        Buffer.BlockCopy(encryptedPayload, NonceSizeBytes + TagSizeBytes, ciphertext, 0, ciphertextSize);
-
-        using (var aesGcm = new AesGcm(key, TagSizeBytes))
-        {
-            aesGcm.Decrypt(nonce, ciphertext, tag, plaintext);
-        }
-
-        return plaintext;
     }
 }

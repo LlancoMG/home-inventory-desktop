@@ -302,7 +302,7 @@ Ajustes del 2026-12-10 (corrección sobre `T-10.02`):
 | Préstamos | «Lo que presté», nuevo préstamo, devolución |
 | Notificaciones | Bandeja con leer, posponer y descartar |
 | Categorías | Crear y definir campos |
-| Ajustes | Tema, idioma y unidad por defecto; asistente de Telegram (credenciales, modelo, prueba, activación y lista blanca); días de aviso, ruta de datos y respaldo (pendientes) |
+| Ajustes | Tema, idioma y unidad por defecto; asistente de Telegram (credenciales, modelo, prueba, activación y lista blanca); días de aviso y ruta de datos (pendientes). Los respaldos están en «Seguridad y respaldo» (sección 8.3) |
 | Historial | Movimientos de un artículo |
 
 En `T-4.03` se implementaron `LoginWindow`, `RegisterWindow` y `ChangePasswordWindow`, junto con `SessionService`. El inicio de sesión es obligatorio al arrancar y el botón «Cuenta» de la barra superior abre el cambio de contraseña.
@@ -350,6 +350,18 @@ Préstamos, notificaciones, configuración y cuenta se abren como paneles que ba
 | Cuenta | `AccountPanel` (360 px): avatar con iniciales, nombre, usuario y hogar, y cambio de contraseña en el mismo panel |
 | Subir de nivel | Flecha hacia arriba (`IconArrowUpGeometry`, `IconButton` de 22 px) en el encabezado de la tabla de contenido, sin cambiar su alto. Sube al espacio padre de lo que muestra la tabla, tanto en 2D como en 3D. La descripción emergente nombra el destino («Subir a «Cocina»») y la flecha se desactiva en el nivel más alto |
 | Clic en sub muebles | En el plano 2D, el primer clic sobre un sub mueble anidado elige su contenedor y muestra su información al instante. Cada clic siguiente baja un nivel, igual que en 3D (`ResolvePlanClickTarget`) |
+
+### 8.3 Seguridad y respaldo (F11)
+
+El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema y Configuración, abre el panel `SecurityPanel` (480 px, a todo lo alto) con `SecurityService`. Las operaciones que cambian archivos abiertos (cambio de clave, restauración) se aplican al reiniciar: `AppRestart` lanza la instancia nueva con `--after-exit <pid>` y esta espera a que termine la anterior antes de abrir la base.
+
+| Fecha | Tarea | Cambio |
+|---|---|---|
+| 2026-12-10 | T-11.01 | Sección «Clave de cifrado»: «Exportar clave de recuperación…» (archivo `.txt` elegido por el usuario, con aviso) y «Cambiar clave…» con confirmación; queda pendiente hasta reiniciar («Cancelar cambio pendiente»). Al iniciar se informa el resultado: clave cambiada (pide exportar la nueva clave) o vuelta atrás con el detalle. |
+| 2026-12-10 | T-11.02 | Sección «Respaldos»: carpeta (por defecto `backups` en la carpeta de datos; «Cambiar…» abre el selector de carpetas), casilla «Respaldo automático diario», último respaldo y último error, «Respaldar ahora», «Verificar» y «Restaurar…» (`DangerButton`) sobre la lista de respaldos (fecha, tamaño y fotos). Restaurar confirma, verifica, pide la clave de recuperación si el respaldo se hizo con otra clave y se aplica al reiniciar («Cancelar restauración pendiente»). `BackupScheduler` revisa cada hora si toca el respaldo diario, también con la app en la bandeja. |
+| 2026-12-10 | T-11.03 | El escudo solo se ve con una cuenta Administrador (`CanManageSecurity`); si otra cuenta llega al panel, se le avisa que hace falta un administrador. Sección «Cuentas y roles»: lista de cuentas con usuario y rol («(tú)» en la propia), selector de rol y «Cambiar rol»; no deja al hogar sin administradores. Con una cuenta de solo lectura la barra superior muestra la píldora «Solo lectura» (`ChipBorder`) y cualquier intento de modificar muestra el aviso del rol en lugar de un error inesperado. |
+| 2026-12-10 | T-11.04 | Sección «Auditoría» en el panel con «Ver auditoría», que abre `AuditWindow` (`AuditViewModel`): filtros por fecha desde/hasta, tipo de entidad, usuario y texto (Enter o «Buscar»; «Limpiar» los quita), lista de cambios en tarjetas (acción en `ChipBorder`, entidad, fecha, usuario y resumen) y detalle con cada campo antes/después. Solo para administradores. |
+| 2026-12-10 | T-11.03 (revisión) | Formulario «Nueva cuenta» en «Cuentas y roles» (pedido del usuario tras la revisión visual): usuario, nombre visible, contraseña dos veces y rol (Solo lectura por defecto) con «Crear cuenta» (`PrimaryButton`). La sesión del administrador no cambia; la cuenta nueva queda seleccionada en la lista y esa persona entra luego con su usuario desde el inicio de sesión. |
 
 ## 9. Experiencia de uso
 

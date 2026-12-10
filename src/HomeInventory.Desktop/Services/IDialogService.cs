@@ -100,6 +100,9 @@ public interface IDialogService
 
     Task<bool> ShowAccountPanelAsync() => Task.FromResult(ShowChangePassword());
 
+    /// <summary>Panel «Seguridad y respaldo». Sin contenedor de paneles no hace nada.</summary>
+    Task ShowSecurityPanelAsync() => Task.CompletedTask;
+
     /// <summary>
     /// Abre la vista 3D del espacio indicado a partir de su diseño completo
     /// (posiciones absolutas). Si hay un resultado de búsqueda, se resalta y la

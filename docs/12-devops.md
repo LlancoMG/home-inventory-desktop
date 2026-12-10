@@ -38,7 +38,7 @@ El repositorio `home-inventory-mobile` quedó fuera del proyecto con ADR-024: se
 **`ci.yml`** (en cada push y PR), sobre `windows-latest`:
 
 - Restaura, compila con `-warnaserror` en `Release` y ejecuta las pruebas con cobertura.
-- Revisa paquetes vulnerables con `dotnet list package --vulnerable --include-transitive`.
+- Revisa paquetes vulnerables con `dotnet list package --vulnerable --include-transitive --format json` y **falla** si encuentra alguno, directo o transitivo (`T-11.05`). Lee el JSON para no depender del idioma de la salida.
 - Sube `TestResults` como artefacto `cobertura`.
 - El umbral automático de cobertura y el chequeo global de `dotnet format` quedan pendientes hasta normalizar la codificación histórica (ver `docs/11`); las tareas nuevas verifican sus archivos con `dotnet format --include`.
 
@@ -52,7 +52,7 @@ Los minutos de Actions del plan gratuito alcanzan para uso personal (verificar e
 
 ## 6. Dependencias y secretos
 
-- **Dependabot** (gratuito) para actualizaciones de NuGet y de Actions, pendiente de configurar en T-11.05.
+- **Dependabot** (gratuito, `.github/dependabot.yml`, `T-11.05`): revisa cada lunes NuGet y GitHub Actions y abre hasta 5 PR por ecosistema (`chore(deps)` y `ci(deps)`). Los PR pasan por la CI y la revisión habitual; no se fusionan solos.
 - Secretos solo en *GitHub Secrets* y `user-secrets` local; nunca en el repositorio. La clave de recuperación de la base se guardan fuera del repo y con copia segura.
 - El asistente (F14) no usa secretos de CI: sus pruebas emplean `HttpMessageHandler` falsos. El token de Telegram y la clave de Gemini se configuran en la app y se guardan con DPAPI; nunca se versionan ni se pasan a GitHub Actions.
 

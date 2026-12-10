@@ -244,6 +244,7 @@ public sealed class MainViewModel : ObservableObject
         OpenScene3DCommand = Register(new AsyncRelayCommand(ShowScene3DAsync, on_error: HandleCommandError));
         ShowPlan2DCommand = Register(new RelayCommand(ShowPlan2D));
         ChangePasswordCommand = Register(new RelayCommand(ChangePassword));
+        OpenSecurityCommand = Register(new RelayCommand(OpenSecurity));
         ZoomInCommand = Register(new RelayCommand(() => PlanZoom *= 1.15));
         ZoomOutCommand = Register(new RelayCommand(() => PlanZoom /= 1.15));
         RotatePlanLeftCommand = Register(new RelayCommand(
@@ -366,6 +367,14 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ShowPlan2DCommand { get; }
 
     public RelayCommand ChangePasswordCommand { get; }
+
+    public RelayCommand OpenSecurityCommand { get; }
+
+    /// <summary>La cuenta solo consulta: la barra lo indica y las escrituras se rechazan.</summary>
+    public bool IsReadOnlyAccount => _inventory_service.CurrentRole == UserRole.ReadOnly;
+
+    /// <summary>Solo los administradores ven «Seguridad y respaldo».</summary>
+    public bool CanManageSecurity => RolePolicy.CanManageHousehold(_inventory_service.CurrentRole);
 
     public RelayCommand ZoomInCommand { get; }
 
@@ -1452,6 +1461,13 @@ public sealed class MainViewModel : ObservableObject
 
     private void HandleCommandError(Exception exception)
     {
+        if (exception is ForbiddenOperationException)
+        {
+            StatusMessage = exception.Message;
+            _dialog_service.ShowError(exception.Message);
+            return;
+        }
+
         StatusMessage = exception.Message;
         _dialog_service.ShowError($"Ocurrió un error inesperado: {exception.Message}");
     }
@@ -1679,6 +1695,20 @@ public sealed class MainViewModel : ObservableObject
             {
                 StatusMessage = "Contraseña actualizada.";
             }
+        }
+        catch (Exception exception)
+        {
+            HandleCommandError(exception);
+        }
+    }
+
+    private async void OpenSecurity()
+    {
+        try
+        {
+            await _dialog_service.ShowSecurityPanelAsync();
+            OnPropertyChanged(nameof(IsReadOnlyAccount));
+            OnPropertyChanged(nameof(CanManageSecurity));
         }
         catch (Exception exception)
         {

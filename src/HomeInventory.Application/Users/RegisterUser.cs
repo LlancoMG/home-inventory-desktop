@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Households;
 using HomeInventory.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +28,12 @@ public sealed class RegisterUserHandler
         RegisterUserCommand command,
         CancellationToken cancellation_token = default)
     {
+        // Elegir el rol de la cuenta nueva es crearla para otra persona: solo un administrador.
+        if (command.Role is not null && !RolePolicy.CanManageHousehold(_current_user.Role))
+        {
+            return Result<UserAccountDto>.Failure(RolePolicy.AdministratorRequired);
+        }
+
         var password_result = PasswordPolicy.Validate(command.Password);
         if (password_result.IsFailure)
         {
@@ -68,7 +74,9 @@ public sealed class RegisterUserHandler
             command.Username!,
             command.DisplayName,
             _password_hasher.Hash(command.Password),
-            _clock.UtcNow);
+            _clock.UtcNow,
+            // La primera cuenta del hogar lo administra; las siguientes editan.
+            command.Role ?? (account_count == 0 ? UserRole.Administrator : UserRole.Editor));
 
         if (!create_result.IsSuccess)
         {

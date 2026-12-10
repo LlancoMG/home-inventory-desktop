@@ -15,7 +15,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 `Domain` ← `Application` ← `Infrastructure`; `Desktop` consume Application y aloja la evaluación de alertas (`AlertEvaluationService`, al iniciar y cada hora) y el asistente. La PC no abre puertos. La tabla `refresh_tokens` se eliminó con la migración `RemoveRefreshTokens`.
 
 - Sin MediatR, AutoMapper ni paquetes comerciales. EF Core detrás de `IAppDbContext`, mapeo manual.
-- Datos con `HouseholdId`, borrado lógico y `Version`; hora mediante `IClock` y UTC.
+- Datos con `HouseholdId`, borrado lógico y `Version`; hora mediante `IClock` y UTC. Roles en la persistencia (`RolePolicy`) y auditoría en el mismo guardado (`AuditTrail`).
 - SQLCipher/EF Core, FTS5, fotos AES-GCM, DPAPI para claves y PBKDF2 para contraseñas.
 - Migraciones aditivas. La migración `AddWallPerimeterInitialization` usa `WallPerimeterInitialized` para no regenerar perímetros de habitaciones que el usuario dejó vacíos deliberadamente.
 - Asistente opcional (F14) dentro del proceso WPF: Telegram por long polling y Gemini por HTTPS, sin puertos nuevos. Application define intenciones y puertos; Infrastructure implementa el gateway de Telegram (`getUpdates`, botones, fotos y audios, `getFile` y deduplicación en `telegram.lastsync.json`), el cliente de Gemini con esquemas JSON cerrados, validación local, dos llamadas simultáneas y reintentos, y DPAPI; Desktop aloja el ciclo de vida. Toda escritura se confirma en el chat; las fotos se reencodifican sin EXIF; de cada foto solo se guarda, cifrado, el recorte de cada artículo nuevo (T-14.12) y los audios se descartan.
@@ -46,22 +46,18 @@ Resultado tras T-14.13 (2026-12-10, Debug): 1.723 pruebas (Domain 1.011, Desktop
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
 - F10: T-10.01 y T-10.02 terminadas; sigue T-10.05 (historial). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14: T-14.01 a T-14.06 y T-14.08 a T-14.13 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
-- F11, F12 y F15 siguen planificadas: seguridad/respaldo, rendimiento/publicación y mejoras futuras. F5, F6 y F13 se retiraron (ADR-024).
+- F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
 ## 6. Historial de cambios
 
 | Fecha | Actualización |
 |---|---|
-| 2026-10-14–12-01 | Dominio, casos de uso, API (retirada después), interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas y movimiento 3D. |
-| 2026-12-04 | Plano principal único y búsqueda resaltada en 2D/3D. T-9.06: rendimiento 3D (341 cajas). |
-| 2026-12-06–08 | Plan F14 (ADR-022/023), T-14.01 a T-14.06 y T-14.08/09: Telegram, Gemini (`gemini-3.5-flash-lite`), consultas, alta por foto y texto, seguridad, comidas, eliminar/mover y voz. URL absolutas en el gateway. |
-| 2026-12-09 | T-14.10/11: MIME por extensión, mensajes HTML (`AssistantText`), cantidad en la frase, vencimientos sin Gemini, recetas por vencimiento y resumen diario. |
-| 2026-12-09 | ADR-024: se retiran app móvil, `HomeInventory.Api`, consulta de códigos y Tailscale; alertas en `AlertEvaluationService`. Migración `RemoveRefreshTokens` (solo `refresh_tokens`, con respaldo). |
-| 2026-12-09 | T-12.06: sistema visual en `Themes/`, login, icono, parpadeo 3D, detalle en tarjetas, paleta y tabla ajustable. |
-| 2026-12-09 | T-14.12: recorte por artículo (`box_2d`) guardado cifrado como foto (ADR-023) y «✏️ Cambiar nombre» en la vista previa. |
+| 2026-10-14–12-04 | Dominio, casos de uso, interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas, movimiento 3D, plano único y T-9.06. |
+| 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
 | 2026-12-10 | T-10.02: corte 3D de puertas/aberturas con su pared, marcadores 3D retirados, asas por eje, selección en dos clics, campos numéricos, menú contextual y `DuplicateSpaceHandler`. Suite de 1.597. |
 | 2026-12-10 | T-3.11: `DeleteLot` (CU-36), `DeleteItemCommand.DeleteActiveLots`, «−1» y papelera por lote. Suite de 1.612 (964 Domain, 648 Desktop). |
 | 2026-12-10 | Plano 2D: sub espacios en dos clics, margen de paneo y zoom al centro, imanes de paredes (`PlanWallSnapCalculator`, `Alt` libre) y búsqueda en dorado; asas 3D chicas y ayuda que se oculta. |
 | 2026-12-10 | T-12.07: paneles desplegables, préstamos rediseñados (filtros con contadores, plazos, devolución en la tarjeta), flecha para subir de nivel y sub muebles al primer clic. |
 | 2026-12-10 | T-9.12: 6 pruebas integrales del editor; la vista 3D vuelve a leer el diseño al abrirse (antes mostraba la posición previa a un cambio en 2D). Suite de 1.674. |
 | 2026-12-10 | T-14.13: préstamos desde el chat: prestar (`/prestar`), consultar (`/prestamos`) y devolver (`/devolver`, `AssistantLoanReturnHandler`) con botones; la búsqueda dice a quién se prestó. Suite de 1.723. |
+| 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |

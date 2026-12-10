@@ -40,9 +40,41 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 | Respaldos automáticos cifrados | Base y fotos hacia disco externo o nube, con restauración probada |
 | Roles | Administrador, Editor y Solo lectura, aplicados en cada caso de uso |
 | Auditoría completa | Quién cambió qué y cuándo, con visor |
-| Análisis de dependencias | `dotnet list package --vulnerable` en CI; Dependabot pendiente en T-11.05 |
-| Autenticación en dos pasos (TOTP) | Opcional; passkeys como idea futura |
+| Análisis de dependencias | Implementado en `T-11.05` (2026-12-10): la CI falla si `dotnet list package --vulnerable --include-transitive` encuentra algún paquete vulnerable, y Dependabot propone cada semana actualizaciones de NuGet y de Actions |
+| Cabeceras de seguridad HTTP | No aplica desde ADR-024: la app no expone API HTTP ni abre puertos (decisión del usuario, 2026-12-10) |
+| Autenticación en dos pasos (TOTP) | Retirada por decisión del usuario (T-11.06, 2026-12-10); passkeys quedan como idea futura |
 | Revocación de sesiones y dispositivos | Cerrar sesión remota |
+
+**Implementado en `T-11.01` (2026-12-10): revisión del cifrado de fotos y rotación de clave.**
+
+- Revisión: cada archivo usa AES-256-GCM con nonce aleatorio de 12 bytes y etiqueta de 16 (`nonce ‖ etiqueta ‖ texto cifrado`), lo que autentica el contenido. Se corrigió: escritura con temporal y reemplazo (un corte no deja fotos truncadas), rutas que vienen de la base aceptadas solo dentro de la carpeta de datos (un registro alterado con `..` o una ruta absoluta ya no lee ni borra archivos ajenos) y el formato quedó en un solo lugar (`PhotoCipher`). Queda como límite conocido que el archivo no se liga a su ruta (sin datos asociados en GCM): cambiarlo exigiría un formato nuevo y no protege contra nada que no permita ya el acceso al disco con la sesión del usuario.
+- Rotación (`MasterKeyRotation`): el usuario la pide desde «Seguridad y respaldo» y se aplica al iniciar, antes de abrir la base. Pasos: copia de la clave actual (todavía protegida con DPAPI), clave nueva y copia de la base en `key-rotation/`; fotos re-cifradas una por una; `PRAGMA rekey` de SQLCipher; recién al final se guarda la clave nueva con DPAPI (temporal y reemplazo) y se borra `key-rotation/`. Si el proceso se corta, el próximo inicio lo retoma: cada foto se prueba primero con la clave nueva y la base también. Si un paso falla, las fotos vuelven a la clave anterior, la base se revierte (o se restaura la copia) y se conserva la clave vieja. Las fotos dañadas no bloquean la rotación: se cuentan y se dejan como están.
+- Después de rotar, la clave de recuperación anterior deja de servir: la app avisa y el panel permite exportar la nueva a un archivo de texto elegido por el usuario.
+
+**Implementado en `T-11.02` (2026-12-10): respaldos automáticos cifrados y restauración probada.**
+
+- Contenido: un `.zip` (`inventario-respaldo-AAAAMMDD-HHMMSS.zip`) con la base copiada con la API de respaldo de SQLite (el destino se abre con la misma clave, así que sigue cifrado con SQLCipher), las fotos ya cifradas con AES-GCM, `household.id` y `manifest.json` con el SHA-256 de cada archivo y la huella de la clave (HMAC-SHA256 truncado, no permite recuperar la clave). El zip no agrega cifrado propio: sin la clave de esta PC o la clave de recuperación no se lee nada.
+- Verificación: cada respaldo se comprueba al crearlo como si se fuera a restaurar (hashes, apertura con la clave e `integrity_check`). Si falla, no cuenta como último respaldo y el error queda visible en el panel.
+- Automático: una vez por día si está activo (por defecto sí), revisado cada hora; se guardan los 7 más recientes de la carpeta elegida. Conviene un disco externo o una carpeta sincronizada; la carpeta por defecto (`backups` dentro de la carpeta de datos) no protege si se pierde el disco. Tras cambiar la clave se fuerza un respaldo nuevo, porque los anteriores solo abren con la clave vieja.
+- Restauración: se pide desde el panel, se verifica y se aplica al iniciar, antes de abrir la base. El pedido se guarda con DPAPI porque puede llevar la clave de recuperación de un respaldo de otra PC, que se importa al restaurar. Antes de reemplazar nada se guarda una copia de los datos actuales en `restore-safety` (si la base actual está dañada, se copian los archivos tal cual). Las rutas del zip se aceptan solo dentro de la carpeta de extracción.
+
+**Implementado en `T-11.03` (2026-12-10): roles.**
+
+| Rol | Puede |
+|---|---|
+| Administrador | Todo: inventario, cuentas y roles, datos del hogar, respaldos, clave de cifrado y auditoría |
+| Editor | Consultar y modificar el inventario, préstamos, avisos y sus preferencias |
+| Solo lectura | Consultar; guardar sus preferencias, el estado de sus avisos y su contraseña |
+
+- El control está en la persistencia y no solo en la interfaz: `AppDbContext` lee de la base el rol de la cuenta de la sesión en cada guardado y rechaza cualquier cambio que el rol no permita. Así lo cumplen todos los casos de uso, incluido el asistente de Telegram cuando el chat está vinculado a una cuenta de solo lectura. Un cambio de rol rige desde el próximo guardado.
+- Las operaciones de administración (`ChangeUserRole`, `UpdateHousehold`) piden Administrador en el caso de uso, y el panel «Seguridad y respaldo» solo se abre con esa cuenta. El hogar no puede quedar sin administradores.
+- Las cuentas creadas antes de los roles quedaron como Administrador para no perder permisos; la primera cuenta de un hogar nuevo también. Las siguientes se crean como Editor y un administrador puede cambiarlas. Un administrador también puede crear desde el panel la cuenta de otra persona con su rol (por ejemplo Solo lectura); `RegisterUserHandler` rechaza elegir el rol si quien lo pide no es administrador.
+
+**Implementado en `T-11.04` (2026-12-10): auditoría.**
+
+- Cada guardado deja un registro en `audit_entries` con la cuenta, la entidad, la acción y los campos cambiados (antes y después, recortados a 200 caracteres). Se escribe en la misma transacción que el cambio: si el guardado falla o el rol lo rechaza, no queda registro.
+- Nunca se guarda una contraseña ni su hash: el cambio de contraseña se anota como «(cambiada)». Los inicios de sesión y los avisos no generan registros.
+- Solo un administrador puede ver la auditoría (caso de uso y panel). Los registros viajan dentro de la base cifrada y de los respaldos.
 
 ## 5. Asistente por Telegram (F14, implementado)
 

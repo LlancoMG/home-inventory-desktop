@@ -29,8 +29,31 @@ jobs:
       - name: Ejecutar pruebas con cobertura
         run: dotnet test HomeInventory.sln --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
 
+      # Falla si algún paquete, directo o transitivo, tiene una vulnerabilidad
+      # conocida. Se lee el JSON para no depender del idioma de la salida.
       - name: Revisar paquetes vulnerables
-        run: dotnet list HomeInventory.sln package --vulnerable --include-transitive
+        shell: pwsh
+        run: |
+          $output = dotnet list HomeInventory.sln package --vulnerable --include-transitive --format json
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::No se pudo revisar los paquetes vulnerables."
+            exit 1
+          }
+          $report = ($output | Out-String) | ConvertFrom-Json
+          $vulnerable = @(foreach ($project in $report.projects) {
+            foreach ($framework in @($project.frameworks)) {
+              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($package -and $package.vulnerabilities) {
+                  "$(Split-Path $project.path -Leaf): $($package.id) $($package.resolvedVersion)"
+                }
+              }
+            }
+          })
+          if ($vulnerable.Count -gt 0) {
+            $vulnerable | ForEach-Object { Write-Host "::error::Paquete vulnerable: $_" }
+            exit 1
+          }
+          Write-Host 'Sin paquetes vulnerables.'
 
       - name: Subir cobertura
         if: always()

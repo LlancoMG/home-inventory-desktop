@@ -428,6 +428,20 @@
                     Visibility="{Binding IsDarkTheme, Converter={StaticResource InverseBoolToVisibility}}" />
             </Grid>
           </Button>
+          <Border Style="{StaticResource ChipBorder}"
+                  VerticalAlignment="Center"
+                  Margin="0,0,6,0"
+                  ToolTip="Tu cuenta puede consultar el inventario pero no modificarlo."
+                  Visibility="{Binding IsReadOnlyAccount, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="Solo lectura" FontSize="11" />
+          </Border>
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding OpenSecurityCommand}"
+                  Visibility="{Binding CanManageSecurity, Converter={StaticResource BoolToVisibility}}"
+                  ToolTip="Seguridad y respaldo"
+                  AutomationProperties.Name="Seguridad y respaldo">
+            <Path Data="{StaticResource IconShieldGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
           <Button Style="{StaticResource IconButton}"
                   Command="{Binding OpenPreferencesCommand}"
                   ToolTip="Configuración"

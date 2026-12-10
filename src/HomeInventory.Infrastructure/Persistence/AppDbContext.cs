@@ -1,6 +1,8 @@
 ﻿using System.Text.Json;
 using HomeInventory.Application.Common;
+using HomeInventory.Application.Users;
 using HomeInventory.Domain.Attachments;
+using HomeInventory.Domain.Audit;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common;
 using HomeInventory.Domain.Households;
@@ -63,24 +65,61 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public override int SaveChanges() => SaveChanges(true);
 
     public override int SaveChanges(bool accept_all_changes_on_success)
     {
+        EnforceRole(LoadCurrentRole());
         StampAuthorship();
+        AppendAuditEntries();
         return base.SaveChanges(accept_all_changes_on_success);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellation_token = default) =>
         SaveChangesAsync(true, cancellation_token);
 
-    public override Task<int> SaveChangesAsync(
+    public override async Task<int> SaveChangesAsync(
         bool accept_all_changes_on_success,
         CancellationToken cancellation_token = default)
     {
+        EnforceRole(await LoadCurrentRoleAsync(cancellation_token));
         StampAuthorship();
-        return base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+        AppendAuditEntries();
+        return await base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+    }
+
+    // El rol se lee de la base en cada guardado: un cambio de rol rige desde
+    // el próximo guardado y no depende de lo que informe quien abrió el contexto.
+    private UserRole? LoadCurrentRole() =>
+        CurrentUserId is { } user_id && HasPendingChanges()
+            ? UserAccounts.AsNoTracking().Where(user => user.Id == user_id).Select(user => (UserRole?)user.Role).FirstOrDefault()
+            : null;
+
+    private async Task<UserRole?> LoadCurrentRoleAsync(CancellationToken cancellation_token) =>
+        CurrentUserId is { } user_id && HasPendingChanges()
+            ? await UserAccounts.AsNoTracking().Where(user => user.Id == user_id).Select(user => (UserRole?)user.Role).FirstOrDefaultAsync(cancellation_token)
+            : null;
+
+    private bool HasPendingChanges() =>
+        ChangeTracker.Entries().Any(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+
+    private void EnforceRole(UserRole? role)
+    {
+        // Sin cuenta (procesos internos, pruebas o usuario local) no hay rol que aplicar.
+        if (role is not { } current_role)
+        {
+            return;
+        }
+
+        var forbidden = ChangeTracker.Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .FirstOrDefault(entry => !RolePolicy.CanWrite(current_role, entry.Entity.GetType()));
+        if (forbidden is not null)
+        {
+            throw new ForbiddenOperationException(RolePolicy.ReadOnlyForbidden.Message);
+        }
     }
 
     private void StampAuthorship()
@@ -104,8 +143,20 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         }
     }
 
+    // Se agrega en el mismo guardado que los cambios: si el guardado falla,
+    // tampoco queda el registro. Si se reintenta, se vuelve a calcular.
+    private void AppendAuditEntries()
+    {
+        var audit_entries = AuditTrail.Collect(ChangeTracker, CurrentUserId, DateTimeOffset.UtcNow);
+        if (audit_entries.Count > 0)
+        {
+            AuditEntries.AddRange(audit_entries);
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder model_builder)
     {
+        ConfigureAuditEntry(model_builder.Entity<AuditEntry>());
         ConfigureHousehold(model_builder.Entity<Household>());
         ConfigureSpace(model_builder.Entity<Space>());
         ConfigureSpaceWall(model_builder.Entity<SpaceWall>());
@@ -285,6 +336,7 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(user => user.DisplayName).HasMaxLength(200).IsRequired();
         builder.Property(user => user.PasswordHash).HasMaxLength(500).IsRequired();
         builder.Property(user => user.FailedLoginAttempts).IsRequired();
+        builder.Property(user => user.Role).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.HasIndex(user => new { user.HouseholdId, user.NormalizedUsername }).IsUnique();
         builder.HasQueryFilter(user => user.HouseholdId == HouseholdId && user.DeletedAtUtc == null);
     }
@@ -352,6 +404,26 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         builder.Property(settings => settings.LoanDueSoonDays).IsRequired();
         builder.HasQueryFilter(settings =>
             settings.HouseholdId == HouseholdId && settings.DeletedAtUtc == null);
+    }
+
+    private void ConfigureAuditEntry(EntityTypeBuilder<AuditEntry> builder)
+    {
+        builder.ToTable("audit_entries");
+        builder.HasKey(entry => entry.Id);
+        builder.Property(entry => entry.HouseholdId).IsRequired();
+        // Se guarda en ticks UTC para poder filtrar y ordenar por fecha en SQLite.
+        builder.Property(entry => entry.OccurredAtUtc)
+            .HasConversion(new ValueConverter<DateTimeOffset, long>(
+                value => value.UtcTicks,
+                ticks => new DateTimeOffset(ticks, TimeSpan.Zero)))
+            .IsRequired();
+        builder.Property(entry => entry.EntityType).HasMaxLength(AuditEntry.max_entity_type_length).IsRequired();
+        builder.Property(entry => entry.EntityName).HasMaxLength(AuditEntry.max_entity_name_length).IsRequired();
+        builder.Property(entry => entry.Action).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(entry => entry.Changes).IsRequired();
+        builder.HasIndex(entry => new { entry.HouseholdId, entry.OccurredAtUtc });
+        builder.HasIndex(entry => new { entry.EntityType, entry.EntityId });
+        builder.HasQueryFilter(entry => entry.HouseholdId == HouseholdId);
     }
 
     private static void ConfigureEntity<TEntity>(EntityTypeBuilder<TEntity> builder, string table_name)

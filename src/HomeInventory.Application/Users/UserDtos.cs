@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Domain.Users;
 
 namespace HomeInventory.Application.Users;
@@ -9,7 +9,8 @@ public sealed record UserAccountDto(
     string Username,
     string DisplayName,
     DateTimeOffset? LockoutEndUtc,
-    DateTimeOffset? LastLoginAtUtc)
+    DateTimeOffset? LastLoginAtUtc,
+    UserRole Role = UserRole.Editor)
 {
     public static UserAccountDto From(UserAccount user) => new(
         user.Id,
@@ -17,10 +18,16 @@ public sealed record UserAccountDto(
         user.Username,
         user.DisplayName,
         user.LockoutEndUtc,
-        user.LastLoginAtUtc);
+        user.LastLoginAtUtc,
+        user.Role);
 }
 
-public sealed record RegisterUserCommand(string Username, string? DisplayName, string Password);
+/// <summary>
+/// Alta de una cuenta. <c>Role</c> solo lo elige un administrador que crea la
+/// cuenta para otra persona; sin él rige la regla habitual (primera cuenta
+/// Administrador, las siguientes Editor).
+/// </summary>
+public sealed record RegisterUserCommand(string Username, string? DisplayName, string Password, UserRole? Role = null);
 
 public sealed record LoginCommand(string Username, string Password);
 
