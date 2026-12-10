@@ -149,7 +149,7 @@ public sealed class SecurityPanelTests
 
     internal static void Click(FrameworkElement panel, string button_name)
     {
-        var button = (Button)panel.FindName(button_name);
+        var button = (System.Windows.Controls.Primitives.ButtonBase)panel.FindName(button_name);
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
     }
 

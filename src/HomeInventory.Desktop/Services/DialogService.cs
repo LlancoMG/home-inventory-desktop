@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Views;
@@ -249,9 +250,20 @@ public sealed class DialogService : IDialogService
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
+    }
+
+    private static string? PickBackupFolder(string initial_directory)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Carpeta para los respaldos",
+            InitialDirectory = Directory.Exists(initial_directory) ? initial_directory : string.Empty
+        };
+
+        return dialog.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? dialog.FolderName : null;
     }
 
     private static string? PickRecoveryKeyPath()

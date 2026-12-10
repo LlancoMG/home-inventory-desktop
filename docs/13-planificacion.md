@@ -184,7 +184,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 ### F11 · Seguridad y respaldo (42 h)
 
 - [x] **T-11.01** Revisión del cifrado de fotos y rotación de clave · 6 h · S · Claude (2026-12-10)
-- [ ] **T-11.02** Respaldos automáticos cifrados y restauración probada · 10 h · S · Claude
+- [x] **T-11.02** Respaldos automáticos cifrados y restauración probada · 10 h · S · Claude (2026-12-10)
 - [ ] **T-11.03** Roles: Administrador, Editor y Solo lectura · 8 h · C · Claude
 - [ ] **T-11.04** Auditoría completa y visor · 8 h · C · Claude
 - [ ] **T-11.05** Cabeceras de seguridad, revisión de dependencias vulnerables y Dependabot · 4 h · S · Copilot
@@ -295,6 +295,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | Corrección T-10.02 | 4 h | Asas 3D más chicas y metidas en el vértice; ayuda del visor 3D que se oculta al interactuar. Plano 2D: sub espacios translúcidos que se eligen con un segundo clic, margen de paneo de media ventana con zoom anclado al centro, herramienta Paredes con imanes (15°, longitud por zoom, cruces, alineación a esquinas, `Alt` libre) y relleno dorado del resultado de búsqueda. 24 pruebas nuevas en `PlanEditingTests` y la vista 3D; suite de 1.632 (957 Domain, 675 Desktop). |
 | 2026-12-10 | T-12.07 | 6 h | Préstamos, notificaciones, configuración y cuenta pasan a paneles desplegables desde la barra superior (`IPanelHost`; las ventanas quedan como respaldo). Préstamos rediseñado: filtros con contadores, formulario desplegable con contacto nuevo y atajos de fecha, tarjetas por urgencia con plazo en palabras, devolución desde la tarjeta y contador en el botón. Flecha para subir de nivel en la tabla de contenido (2D y 3D) y primer clic en un sub mueble anidado que elige su contenedor y muestra la información. 19 pruebas nuevas. |
 | 2026-12-10 | T-11.01 | 6 h | Revisión del cifrado de fotos: `PhotoCipher` reúne el formato AES-256-GCM, las fotos se escriben con temporal y reemplazo, y las rutas que vienen de la base solo se aceptan dentro de la carpeta de datos. `MasterKeyRotation` (aprobada por el usuario): clave nueva, copia previa de la base, fotos re-cifradas, `PRAGMA rekey` y clave guardada con DPAPI al final; cada paso es idempotente y se retoma tras un corte, y si falla vuelve a la clave anterior. Se aplica al iniciar, antes de abrir la base. Panel «Seguridad y respaldo» con exportación de la clave de recuperación y cambio de clave. 24 pruebas nuevas. |
+| 2026-12-10 | T-11.02 | 10 h | `BackupArchive`: .zip con la base copiada con la API de respaldo de SQLite (sigue cifrada con SQLCipher), las fotos cifradas, `household.id` y un manifiesto con SHA-256 y huella HMAC de la clave; escritura con `.partial`. `BackupService`: respaldo verificado (hashes, apertura con la clave e `integrity_check`), retención de 7, automático diario configurable por carpeta, restauración diferida al inicio con pedido protegido por DPAPI, copia previa de los datos actuales en `restore-safety` y clave de recuperación para respaldos de otra PC. `BackupScheduler` cada hora; tras cambiar la clave se fuerza un respaldo nuevo. Sección «Respaldos» en el panel. 26 pruebas nuevas, entre ellas la ida y vuelta completa con SQLCipher real. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

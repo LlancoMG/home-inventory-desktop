@@ -2,6 +2,7 @@
 using System.IO;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Households;
+using HomeInventory.Infrastructure.Backup;
 using HomeInventory.Infrastructure.Persistence;
 using HomeInventory.Infrastructure.Security;
 using HomeInventory.Infrastructure.Storage;
@@ -51,6 +52,11 @@ public sealed class InventoryDatabase
     public KeyRotationOutcome KeyRotation { get; private init; } = new(KeyRotationStatus.NotRequested);
 
     /// <summary>
+    /// Resultado de la restauración de un respaldo aplicada al iniciar, si había una.
+    /// </summary>
+    public RestoreOutcome Restore { get; private init; } = new(RestoreStatus.NotRequested);
+
+    /// <summary>
     /// Vacía solo el grupo de conexiones de esta base. Es importante no usar
     /// <c>ClearAllPools</c>: en las pruebas hay varias bases abiertas a la vez y
     /// vaciar todos los grupos cerraba conexiones de otros tests en curso.
@@ -72,9 +78,16 @@ public sealed class InventoryDatabase
         var directory = data_directory ?? DesktopPaths.ResolveDataDirectory();
         Directory.CreateDirectory(directory);
 
-        // Una rotación pedida (o cortada) se aplica antes de abrir la base.
+        // Una restauración o una rotación pedidas (o cortadas) se aplican antes
+        // de abrir la base. Primero la restauración: puede traer otra clave.
+        var backup_service = new BackupService(directory, database_file_name);
+        var restore = await backup_service.RunPendingRestoreAsync(cancellation_token);
         var key_rotation = await new MasterKeyRotation(directory, database_file_name)
             .RunPendingAsync(cancellation_token);
+        if (key_rotation.Status == KeyRotationStatus.Rotated)
+        {
+            backup_service.MarkBackupDue();
+        }
 
         var master_key_manager = new MasterKeyManager(directory);
         var master_key = master_key_manager.GetOrCreateMasterKey();
@@ -95,7 +108,8 @@ public sealed class InventoryDatabase
 
         var database = new InventoryDatabase(directory, database_path, household_id, master_key, options, connection_string)
         {
-            KeyRotation = key_rotation
+            KeyRotation = key_rotation,
+            Restore = restore
         };
         await database.MigrateAndSeedAsync(seed_demo_data, cancellation_token);
         return database;

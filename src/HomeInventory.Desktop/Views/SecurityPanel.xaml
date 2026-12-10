@@ -37,6 +37,77 @@
         </StackPanel>
       </Border>
 
+      <!-- Respaldos: carpeta, automático diario, lista, verificar y restaurar -->
+      <Border x:Name="BackupSection" Style="{StaticResource DetailSection}" Margin="0,0,0,14">
+        <StackPanel>
+          <TextBlock Text="RESPALDOS" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+          <TextBlock Text="Copia la base y las fotos, que ya van cifradas, en un .zip que se verifica al crearlo. Se guardan los 7 más recientes. Usa un disco externo o una carpeta sincronizada (por ejemplo OneDrive) para protegerte si falla o se pierde esta PC."
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
+          <TextBlock Text="Carpeta" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <DockPanel Margin="0,0,0,8">
+            <Button x:Name="ChangeFolderButton"
+                    DockPanel.Dock="Right"
+                    Content="Cambiar…"
+                    Style="{StaticResource BaseButton}"
+                    Margin="8,0,0,0"
+                    Click="OnChangeFolderClick" />
+            <TextBox x:Name="DestinationText"
+                     IsReadOnly="True"
+                     AutomationProperties.Name="Carpeta de respaldos" />
+          </DockPanel>
+          <CheckBox x:Name="AutomaticBox"
+                    Content="Respaldo automático diario"
+                    Margin="0,0,0,6"
+                    Click="OnAutomaticClick" />
+          <TextBlock x:Name="LastBackupText"
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
+          <WrapPanel>
+            <Button x:Name="BackupNowButton"
+                    Content="Respaldar ahora"
+                    Style="{StaticResource PrimaryButton}"
+                    Margin="0,0,8,8"
+                    Click="OnBackupNowClick" />
+            <Button x:Name="VerifyButton"
+                    Content="Verificar"
+                    Style="{StaticResource BaseButton}"
+                    Margin="0,0,8,8"
+                    Click="OnVerifyClick" />
+            <Button x:Name="RestoreButton"
+                    Content="Restaurar…"
+                    Style="{StaticResource DangerButton}"
+                    Margin="0,0,8,8"
+                    Click="OnRestoreClick" />
+            <Button x:Name="CancelRestoreButton"
+                    Content="Cancelar restauración pendiente"
+                    Style="{StaticResource GhostButton}"
+                    Margin="0,0,8,8"
+                    Visibility="Collapsed"
+                    Click="OnCancelRestoreClick" />
+          </WrapPanel>
+          <ListBox x:Name="BackupsList"
+                   Height="170"
+                   AutomationProperties.Name="Respaldos disponibles">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,2">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="EmptyBackupsText"
+                     Text="Todavía no hay respaldos en esta carpeta."
+                     Style="{StaticResource MutedText}"
+                     Visibility="Collapsed"
+                     Margin="0,6,0,0" />
+        </StackPanel>
+      </Border>
+
       <TextBlock x:Name="MessageText"
                  Style="{StaticResource SuccessText}"
                  TextWrapping="Wrap"

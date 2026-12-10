@@ -6,7 +6,7 @@ using HomeInventory.Desktop.Services;
 namespace HomeInventory.Desktop.Views;
 
 /// <summary>
-/// Panel desplegable «Seguridad y respaldo»: clave de cifrado. Solo muestra
+/// Panel desplegable «Seguridad y respaldo»: clave de cifrado y respaldos. Solo muestra
 /// y confirma; el trabajo lo hace <see cref="SecurityService"/>.
 /// </summary>
 public partial class SecurityPanel : UserControl, IPanelContent
@@ -15,23 +15,33 @@ public partial class SecurityPanel : UserControl, IPanelContent
     private readonly IDialogService _dialogs;
     private readonly Func<string?> _pick_recovery_key_path;
     private readonly Action _restart_application;
+    private readonly Func<string, string?> _pick_backup_folder;
 
     public SecurityPanel(
         SecurityService security,
         IDialogService dialogs,
         Func<string?> pick_recovery_key_path,
-        Action restart_application)
+        Action restart_application,
+        Func<string, string?>? pick_backup_folder = null)
     {
         _security = security ?? throw new ArgumentNullException(nameof(security));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _pick_recovery_key_path = pick_recovery_key_path ?? throw new ArgumentNullException(nameof(pick_recovery_key_path));
         _restart_application = restart_application ?? throw new ArgumentNullException(nameof(restart_application));
+        _pick_backup_folder = pick_backup_folder ?? (_ => null);
         InitializeComponent();
     }
 
     public event EventHandler? CloseRequested;
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => RefreshRotationState();
+    private void OnLoaded(object sender, RoutedEventArgs e) => Refresh();
+
+    /// <summary>Vuelve a leer el estado de la clave y de los respaldos.</summary>
+    public void Refresh()
+    {
+        RefreshRotationState();
+        RefreshBackups();
+    }
 
     private void OnExportKeyClick(object sender, RoutedEventArgs e)
     {

@@ -302,7 +302,7 @@ Ajustes del 2026-12-10 (corrección sobre `T-10.02`):
 | Préstamos | «Lo que presté», nuevo préstamo, devolución |
 | Notificaciones | Bandeja con leer, posponer y descartar |
 | Categorías | Crear y definir campos |
-| Ajustes | Tema, idioma y unidad por defecto; asistente de Telegram (credenciales, modelo, prueba, activación y lista blanca); días de aviso, ruta de datos y respaldo (pendientes) |
+| Ajustes | Tema, idioma y unidad por defecto; asistente de Telegram (credenciales, modelo, prueba, activación y lista blanca); días de aviso y ruta de datos (pendientes). Los respaldos están en «Seguridad y respaldo» (sección 8.3) |
 | Historial | Movimientos de un artículo |
 
 En `T-4.03` se implementaron `LoginWindow`, `RegisterWindow` y `ChangePasswordWindow`, junto con `SessionService`. El inicio de sesión es obligatorio al arrancar y el botón «Cuenta» de la barra superior abre el cambio de contraseña.
@@ -358,6 +358,7 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 | Fecha | Tarea | Cambio |
 |---|---|---|
 | 2026-12-10 | T-11.01 | Sección «Clave de cifrado»: «Exportar clave de recuperación…» (archivo `.txt` elegido por el usuario, con aviso) y «Cambiar clave…» con confirmación; queda pendiente hasta reiniciar («Cancelar cambio pendiente»). Al iniciar se informa el resultado: clave cambiada (pide exportar la nueva clave) o vuelta atrás con el detalle. |
+| 2026-12-10 | T-11.02 | Sección «Respaldos»: carpeta (por defecto `backups` en la carpeta de datos; «Cambiar…» abre el selector de carpetas), casilla «Respaldo automático diario», último respaldo y último error, «Respaldar ahora», «Verificar» y «Restaurar…» (`DangerButton`) sobre la lista de respaldos (fecha, tamaño y fotos). Restaurar confirma, verifica, pide la clave de recuperación si el respaldo se hizo con otra clave y se aplica al reiniciar («Cancelar restauración pendiente»). `BackupScheduler` revisa cada hora si toca el respaldo diario, también con la app en la bandeja. |
 
 ## 9. Experiencia de uso
 

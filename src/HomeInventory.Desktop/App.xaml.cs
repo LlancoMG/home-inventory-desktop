@@ -7,6 +7,7 @@ using HomeInventory.Desktop.Services;
 using HomeInventory.Desktop.ViewModels;
 using HomeInventory.Desktop.Views;
 using HomeInventory.Infrastructure.Assistant;
+using HomeInventory.Infrastructure.Backup;
 using HomeInventory.Infrastructure.Security;
 
 namespace HomeInventory.Desktop;
@@ -14,6 +15,7 @@ namespace HomeInventory.Desktop;
 public partial class App : System.Windows.Application
 {
     private AlertEvaluationService? _alert_evaluation;
+    private BackupScheduler? _backup_scheduler;
     private AssistantHostService? _assistant_host;
     private MainViewModel? _main_view_model;
     private TrayIconService? _tray_icon;
@@ -44,6 +46,18 @@ public partial class App : System.Windows.Application
             var session = new SessionService(database, new Pbkdf2PasswordHasher());
             startup_window.Close();
             startup_window = null;
+            var security = new SecurityService(database);
+            if (SecurityService.DescribeRestore(database.Restore) is { } restore_message)
+            {
+                MessageBox.Show(
+                    restore_message,
+                    "Inventario del Hogar",
+                    MessageBoxButton.OK,
+                    database.Restore.Status == RestoreStatus.Restored
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
+            }
+
             if (SecurityService.DescribeKeyRotation(database.KeyRotation) is { } rotation_message)
             {
                 MessageBox.Show(
@@ -96,7 +110,7 @@ public partial class App : System.Windows.Application
                     theme_service,
                     assistant_settings,
                     _assistant_host,
-                    new SecurityService(database)),
+                    security),
                 theme_service);
             _main_view_model = view_model;
 
@@ -111,6 +125,11 @@ public partial class App : System.Windows.Application
                 database,
                 exception => LogException("AlertEvaluation", exception));
             _alert_evaluation.Start();
+
+            _backup_scheduler = BackupScheduler.Create(
+                security.Backups,
+                exception => LogException("Backup", exception));
+            _backup_scheduler.Start();
 
             try
             {
@@ -186,7 +205,28 @@ public partial class App : System.Windows.Application
             _alert_evaluation = null;
         }
 
+        StopBackupScheduler();
         base.OnExit(e);
+    }
+
+    // Un respaldo en curso se cancela: el archivo .partial no queda como respaldo.
+    private void StopBackupScheduler()
+    {
+        if (_backup_scheduler is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _backup_scheduler.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception exception)
+        {
+            LogException("BackupStop", exception);
+        }
+
+        _backup_scheduler = null;
     }
 
     private void ShowMainWindow()
@@ -303,6 +343,7 @@ public partial class App : System.Windows.Application
             _alert_evaluation = null;
         }
 
+        StopBackupScheduler();
         Shutdown(0);
     }
 
