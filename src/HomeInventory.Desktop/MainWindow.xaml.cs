@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private readonly MainViewModel _view_model;
     private bool _allow_close;
     private bool _is_plan_panning;
+    private bool _is_plan_zoom_anchored;
+    private double _plan_zoom_snapshot = 1.0;
     private Point _plan_pan_origin;
     private PlanSpaceViewModel? _plan_drag_space;
     private Point _plan_drag_origin_pixels;
@@ -132,7 +134,7 @@ public partial class MainWindow : Window
                 Dispatcher.BeginInvoke(() => ScrollPlanToHome(), DispatcherPriority.Loaded);
                 break;
             case nameof(MainViewModel.PlanZoom):
-                Dispatcher.BeginInvoke(() => ClampPlanOffsets(), DispatcherPriority.Loaded);
+                OnPlanZoomChanged();
                 break;
             case nameof(MainViewModel.PlanRotation):
                 Dispatcher.BeginInvoke(() => ClampPlanOffsets(), DispatcherPriority.Loaded);
@@ -144,12 +146,118 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Vuelve al inicio del plano: con el margen de paneo, el inicio es el
+    /// contenido centrado en la ventana.
+    /// </summary>
     private void ScrollPlanToHome()
     {
         PlanScrollViewer.UpdateLayout();
-        PlanScrollViewer.ScrollToHorizontalOffset(0);
-        PlanScrollViewer.ScrollToVerticalOffset(0);
+        PlanScrollViewer.ScrollToHorizontalOffset(PlanViewportCalculator.CalculateCenteredOffset(
+            PlanScrollViewer.ExtentWidth,
+            PlanScrollViewer.ViewportWidth));
+        PlanScrollViewer.ScrollToVerticalOffset(PlanViewportCalculator.CalculateCenteredOffset(
+            PlanScrollViewer.ExtentHeight,
+            PlanScrollViewer.ViewportHeight));
     }
+
+    /// <summary>
+    /// Agrega media ventana de margen alrededor del lienzo para poder desplazar
+    /// el plano libremente con cualquier zoom. Conserva la vista actual.
+    /// </summary>
+    private void OnPlanScrollViewerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var margin_x = PlanViewportCalculator.CalculatePanMargin(e.NewSize.Width);
+        var margin_y = PlanViewportCalculator.CalculatePanMargin(e.NewSize.Height);
+        var previous_margin = PlanCanvas.Margin;
+        if (previous_margin.Left == margin_x && previous_margin.Top == margin_y)
+        {
+            return;
+        }
+
+        var is_first_layout = previous_margin.Left == 0 && previous_margin.Top == 0;
+        var horizontal_offset = PlanScrollViewer.HorizontalOffset + margin_x - previous_margin.Left;
+        var vertical_offset = PlanScrollViewer.VerticalOffset + margin_y - previous_margin.Top;
+        PlanCanvas.Margin = new Thickness(margin_x, margin_y, margin_x, margin_y);
+        PlanScrollViewer.UpdateLayout();
+        if (is_first_layout)
+        {
+            ScrollPlanToHome();
+            return;
+        }
+
+        PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
+        PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
+    }
+
+    /// <summary>
+    /// Los botones de zoom y el enfoque cambian el zoom sin un punto de anclaje;
+    /// se usa el centro de la ventana para que el plano no se vaya a una esquina.
+    /// </summary>
+    private void OnPlanZoomChanged()
+    {
+        var previous_zoom = _plan_zoom_snapshot;
+        var previous_origin_x = _view_model.PlanOriginX;
+        var previous_origin_y = _view_model.PlanOriginY;
+        _plan_zoom_snapshot = _view_model.PlanZoom;
+        if (_is_plan_zoom_anchored || previous_zoom <= 0)
+        {
+            Dispatcher.BeginInvoke(() => ClampPlanOffsets(), DispatcherPriority.Loaded);
+            return;
+        }
+
+        var horizontal_offset = PlanScrollViewer.HorizontalOffset;
+        var vertical_offset = PlanScrollViewer.VerticalOffset;
+        Dispatcher.BeginInvoke(
+            () =>
+            {
+                // Si otra acción ya movió la vista (centrar un espacio, ajustar
+                // a la ventana), se respeta ese desplazamiento.
+                if (PlanScrollViewer.HorizontalOffset != horizontal_offset
+                    || PlanScrollViewer.VerticalOffset != vertical_offset)
+                {
+                    ClampPlanOffsets();
+                    return;
+                }
+
+                var (zoomed_horizontal, zoomed_vertical) = CalculatePlanZoomOffsets(
+                    horizontal_offset,
+                    vertical_offset,
+                    new Point(PlanScrollViewer.ViewportWidth / 2, PlanScrollViewer.ViewportHeight / 2),
+                    previous_zoom,
+                    previous_origin_x,
+                    previous_origin_y);
+                PlanCanvas.UpdateLayout();
+                PlanScrollViewer.ScrollToHorizontalOffset(zoomed_horizontal);
+                PlanScrollViewer.ScrollToVerticalOffset(zoomed_vertical);
+                ClampPlanOffsets();
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Desplazamientos que mantienen fijo el punto <paramref name="anchor"/> del
+    /// viewport al pasar del zoom anterior al actual. El margen de paneo se suma
+    /// al origen porque el lienzo empieza después de él.
+    /// </summary>
+    private (double HorizontalOffset, double VerticalOffset) CalculatePlanZoomOffsets(
+        double horizontal_offset,
+        double vertical_offset,
+        Point anchor,
+        double previous_zoom,
+        double previous_origin_x,
+        double previous_origin_y) =>
+        PlanLayoutCalculator.CalculateZoomedOffsets(
+            horizontal_offset,
+            vertical_offset,
+            anchor.X,
+            anchor.Y,
+            previous_zoom,
+            _view_model.PlanZoom,
+            previous_origin_x + PlanCanvas.Margin.Left,
+            previous_origin_y + PlanCanvas.Margin.Top,
+            _view_model.PlanOriginX + PlanCanvas.Margin.Left,
+            _view_model.PlanOriginY + PlanCanvas.Margin.Top);
 
     /// <summary>
     /// Mantiene el desplazamiento dentro del contenido: sin espacio vacío al
@@ -373,7 +481,7 @@ public partial class MainWindow : Window
         if (_view_model.ActivePlanTool == PlanToolKind.Wall)
         {
             var wall_pointer = e.GetPosition(PlanCanvas);
-            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y);
+            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y, IsPlanMagnetismEnabled());
             e.Handled = true;
             return;
         }
@@ -447,7 +555,7 @@ public partial class MainWindow : Window
         if (_view_model.ActivePlanTool == PlanToolKind.Wall)
         {
             var wall_pointer = e.GetPosition(PlanCanvas);
-            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y);
+            await _view_model.PlaceWallAtAsync(wall_pointer.X, wall_pointer.Y, IsPlanMagnetismEnabled());
             e.Handled = true;
             return;
         }
@@ -526,8 +634,8 @@ public partial class MainWindow : Window
     {
         PlanCanvas.UpdateLayout();
         PlanScrollViewer.UpdateLayout();
-        var center_x = plan_space.Left + (plan_space.Width / 2);
-        var center_y = plan_space.Top + (plan_space.Height / 2);
+        var center_x = PlanCanvas.Margin.Left + plan_space.Left + (plan_space.Width / 2);
+        var center_y = PlanCanvas.Margin.Top + plan_space.Top + (plan_space.Height / 2);
         PlanScrollViewer.ScrollToHorizontalOffset(
             Math.Max(0, center_x - (PlanScrollViewer.ViewportWidth / 2)));
         PlanScrollViewer.ScrollToVerticalOffset(
@@ -582,7 +690,7 @@ public partial class MainWindow : Window
         if (_view_model.ActivePlanTool == PlanToolKind.Wall)
         {
             var wall_pointer = e.GetPosition(PlanCanvas);
-            _view_model.PreviewWallAt(wall_pointer.X, wall_pointer.Y);
+            _view_model.PreviewWallAt(wall_pointer.X, wall_pointer.Y, IsPlanMagnetismEnabled());
             e.Handled = true;
             return;
         }
@@ -1279,23 +1387,28 @@ public partial class MainWindow : Window
         var previous_zoom = _view_model.PlanZoom;
         var previous_origin_x = _view_model.PlanOriginX;
         var previous_origin_y = _view_model.PlanOriginY;
-        _view_model.PlanZoom = previous_zoom * factor;
+        _is_plan_zoom_anchored = true;
+        try
+        {
+            _view_model.PlanZoom = previous_zoom * factor;
+        }
+        finally
+        {
+            _is_plan_zoom_anchored = false;
+        }
+
         if (_view_model.PlanZoom == previous_zoom)
         {
             return;
         }
 
-        var (horizontal_offset, vertical_offset) = PlanLayoutCalculator.CalculateZoomedOffsets(
+        var (horizontal_offset, vertical_offset) = CalculatePlanZoomOffsets(
             PlanScrollViewer.HorizontalOffset,
             PlanScrollViewer.VerticalOffset,
-            anchor.X,
-            anchor.Y,
+            anchor,
             previous_zoom,
-            _view_model.PlanZoom,
             previous_origin_x,
-            previous_origin_y,
-            _view_model.PlanOriginX,
-            _view_model.PlanOriginY);
+            previous_origin_y);
         PlanCanvas.UpdateLayout();
         PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
         PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
@@ -1327,6 +1440,10 @@ public partial class MainWindow : Window
         PlanScrollViewer.ScrollToHorizontalOffset(horizontal_offset);
         PlanScrollViewer.ScrollToVerticalOffset(vertical_offset);
     }
+
+    /// <summary>Los imanes del plano se apagan mientras se mantiene <c>Alt</c>.</summary>
+    private static bool IsPlanMagnetismEnabled() =>
+        (Keyboard.Modifiers & ModifierKeys.Alt) == 0;
 
     private void UpdatePlanCursor() =>
         PlanCanvas.Cursor = _view_model.ActivePlanTool.TryGetShapeKind(out _)

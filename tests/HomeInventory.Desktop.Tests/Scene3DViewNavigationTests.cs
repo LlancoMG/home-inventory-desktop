@@ -44,6 +44,40 @@ public sealed class Scene3DViewNavigationTests
     }
 
     [Fact]
+    public void Scene3DView_HidesTheHelpTextOnTheFirstInteraction()
+    {
+        Exception? error = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var view = new Scene3DView();
+                var viewport = Assert.IsType<HelixViewport3D>(view.FindName("Viewport"));
+
+                Assert.True(view.IsHelpTextVisible);
+
+                viewport.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120)
+                {
+                    RoutedEvent = System.Windows.UIElement.PreviewMouseWheelEvent
+                });
+
+                Assert.False(view.IsHelpTextVisible);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+    }
+
+    [Fact]
     public void Scene3DView_ReloadingTheSameLevelPreservesTheCamera()
     {
         Exception? error = null;

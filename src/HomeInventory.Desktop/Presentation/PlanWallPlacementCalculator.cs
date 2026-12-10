@@ -81,7 +81,7 @@ public static class PlanWallPlacementCalculator
 
         var pointer_x = (pointer_x_pixels - origin_x) / scale;
         var pointer_y = (pointer_y_pixels - origin_y) / scale;
-        var tolerance = Math.Clamp(snap_pixels / scale, minimum_snap_centimeters, maximum_snap_centimeters);
+        var tolerance = SnapToleranceCentimeters(scale);
 
         var endpoint = FindClosestEndpoint(walls, pointer_x, pointer_y);
         if (endpoint.Distance <= tolerance)
@@ -172,6 +172,10 @@ public static class PlanWallPlacementCalculator
             angle_label,
             BuildHint(length, length_label, angle_label, is_valid, start, end));
     }
+
+    /// <summary>Distancia de enganche en centímetros: unos 18 px de pantalla, entre 8 y 40 cm.</summary>
+    public static double SnapToleranceCentimeters(double scale) =>
+        Math.Clamp(snap_pixels / scale, minimum_snap_centimeters, maximum_snap_centimeters);
 
     /// <summary>Convierte centímetros locales a píxeles del lienzo.</summary>
     public static (double X, double Y) ToPixels(

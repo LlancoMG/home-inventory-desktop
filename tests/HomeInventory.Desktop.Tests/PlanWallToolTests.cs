@@ -288,7 +288,7 @@ public sealed class PlanWallToolTests
     }
 
     [Fact]
-    public async Task PreviewWall_ChangesDirectionOnlyAfterTwoGridSquares()
+    public async Task PreviewWall_SnapsTheAngleToFifteenDegreesAndAltDrawsFreely()
     {
         await using var context = await DesktopTestContext.CreateAsync();
         var home_id = await context.CreateHomeAsync();
@@ -301,32 +301,33 @@ public sealed class PlanWallToolTests
         var scale = view_model.PlanPixelScale;
         var origin_x = view_model.PlanOriginX;
         var origin_y = view_model.PlanOriginY;
-        var threshold = view_model.PlanGridStepCentimeters * 2;
 
         await view_model.PlaceWallAtAsync(
             origin_x + (100 * scale),
             origin_y + (100 * scale));
-        view_model.PreviewWallAt(
-            origin_x + (300 * scale),
-            origin_y + (100 * scale));
 
-        // Una desviación menor que dos cuadrículas mantiene la línea recta.
+        // Una desviación de unos 5° sigue siendo una pared recta a 0°.
         view_model.PreviewWallAt(
             origin_x + (300 * scale),
-            origin_y + ((100 + (threshold * 0.4)) * scale));
+            origin_y + (117 * scale));
 
         Assert.Equal(origin_y + (100 * scale), view_model.WallPreviewY2, precision: 6);
         Assert.Equal("0°", view_model.WallPreviewAngleLabel);
 
-        // Al superar las dos cuadrículas la pared cambia de dirección.
+        // A unos 37° el ángulo se ajusta al múltiplo de 15° más cercano (30°).
         view_model.PreviewWallAt(
             origin_x + (300 * scale),
-            origin_y + ((100 + (threshold * 1.5)) * scale));
+            origin_y + (250 * scale));
 
-        Assert.Equal(
-            origin_y + ((100 + (threshold * 1.5)) * scale),
-            view_model.WallPreviewY2,
-            precision: 6);
+        Assert.Equal("330°", view_model.WallPreviewAngleLabel);
+
+        // Con Alt el final sigue al puntero sin imanes.
+        view_model.PreviewWallAt(
+            origin_x + (300 * scale),
+            origin_y + (117 * scale),
+            use_magnetism: false);
+
+        Assert.Equal(origin_y + (117 * scale), view_model.WallPreviewY2, precision: 6);
         Assert.NotEqual("0°", view_model.WallPreviewAngleLabel);
     }
 
