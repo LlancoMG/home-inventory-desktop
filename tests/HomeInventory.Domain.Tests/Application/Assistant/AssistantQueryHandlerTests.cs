@@ -26,6 +26,41 @@ public sealed class AssistantQueryHandlerTests
     }
 
     [Fact]
+    public async Task AnswerAsync_NoMatchesAndGeminiRateLimited_ExplainsWhyGeminiWasNotUsed()
+    {
+        var model = new StubAssistantModel
+        {
+            ResultFactory = _ => Result<AssistantInterpretation>.Failure(
+                AssistantModelErrors.RateLimited)
+        };
+        var handler = CreateHandler(new StubAssistantInventory(), model);
+
+        var result = await handler.AnswerAsync(100, "¿Dónde dejé la perforadora?");
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("No encontré «perforadora»", result.Value!.Text);
+        Assert.Contains("No pude consultar a Gemini", result.Value.Text);
+        Assert.Contains(AssistantModelErrors.RateLimited.Message, result.Value.Text);
+    }
+
+    [Fact]
+    public async Task AnswerAsync_NoMatchesAndInvalidGeminiAnswer_DoesNotBlameTheService()
+    {
+        var model = new StubAssistantModel
+        {
+            ResultFactory = _ => Result<AssistantInterpretation>.Failure(
+                AssistantModelErrors.InvalidResponse)
+        };
+        var handler = CreateHandler(new StubAssistantInventory(), model);
+
+        var result = await handler.AnswerAsync(100, "¿Dónde dejé la perforadora?");
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("No encontré «perforadora»", result.Value!.Text);
+        Assert.DoesNotContain("No pude consultar a Gemini", result.Value.Text);
+    }
+
+    [Fact]
     public async Task AnswerAsync_SingleMatch_ReturnsLocationDetailWithoutModel()
     {
         var inventory = new StubAssistantInventory

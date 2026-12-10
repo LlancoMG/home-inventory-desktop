@@ -130,7 +130,7 @@ La lógica de negocio vive en el dominio (`TransferTo`); el manejador solo orque
 
 `LookupBarcodeHandler` (`CU-25`) y el puerto `IBarcodeLookup` (Open Food Facts con caché en memoria) solo los usaba la API del móvil y se retiraron con ella (ADR-024). El campo «código de barras» del artículo se conserva.
 
-### Asistente por Telegram (F14, en curso)
+### Asistente por Telegram (F14)
 
 El asistente no es un chatbot con acceso libre a la base. `AssistantOrchestrator` recibe un mensaje o una foto, aplica primero reglas deterministas (comandos y búsqueda FTS) y solo llama a `IAssistantModel` cuando hace falta interpretar lenguaje natural o mirar una imagen. El modelo devuelve JSON con un conjunto cerrado de intenciones; el orquestador valida nombres, cantidades, unidades y categorías, resuelve el espacio destino y muestra un resumen. La escritura se ejecuta con `CreateItem`/`AddStock` recién cuando el usuario confirma con un botón. El modelo nunca recibe identificadores internos ni ejecuta consultas por su cuenta.
 
@@ -202,7 +202,7 @@ Implementado en `T-8.08`:
 - `ChangedByOtherNotifications.NotifyItemChangedAsync` genera avisos `ChangedByOther` (tipo `Info`) para todos los miembros del hogar excepto el autor. Se invoca antes del `SaveChangesAsync` de `MoveItem`, `DeleteItem`, `AddStock`, `RemoveStock`, `AdjustStock` y `TransferLot`, de modo que el cambio y el aviso se guardan en la misma transacción.
 - La clave de deduplicación `ChangedByOther:Item:{artículo}:{autor}:{destinatario}:{yyyyMMdd}` agrupa los cambios del mismo artículo, autor y día. El aviso guarda el nombre del artículo (incluso si ya se eliminó lógicamente) y el nombre visible del autor. `EvaluateAlertsHandler` no resuelve ni reabre estos avisos.
 
-### Asistente (F14, en curso)
+### Asistente (F14)
 `CU-80` InterpretAssistantMessage · `CU-81` AnalyzeInventoryPhoto · `CU-82` ConfirmAssistantLoad · `CU-83` ListAssistantDestinations
 
 Implementado en `T-14.01` (2026-12-06): los puertos `IAssistantModel` e `IAssistantInventory`, el contrato neutral de mensajes y respuestas, el parser de comandos (`/buscar`, `/stock`, `/cargar`, `/ayuda`, `/cancelar`) y la máquina de estados `AssistantConversation` con su almacén en memoria. Cada chat tiene una sola operación pendiente, con token opaco, vencimiento de 10 minutos y consumo único; el destino se elige antes de confirmar y un botón viejo o repetido no puede duplicar el alta.

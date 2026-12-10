@@ -116,9 +116,12 @@ public sealed class AssistantQueryHandler
                       "\n" + AssistantText.Hint("Ejemplo: /buscar taladro")));
         }
 
+        Error? model_error = null;
         if (matches is null || matches.Count == 0)
         {
-            var interpreted = await InterpretAsync(text, cancellation_token);
+            var interpretation = await _model.InterpretAsync(text, cancellation_token);
+            var interpreted = interpretation.IsSuccess ? interpretation.Value : null;
+            model_error = interpretation.IsFailure ? interpretation.Error : null;
             if (interpreted is null)
             {
                 if (query.Length == 0)
@@ -186,9 +189,30 @@ public sealed class AssistantQueryHandler
             }
         }
 
-        return Result<AssistantReply>.Success(
-            BuildReply(chat_id, intent, query, matches ?? []));
+        var reply = BuildReply(chat_id, intent, query, matches ?? []);
+        if ((matches is null || matches.Count == 0) && IsServiceProblem(model_error))
+        {
+            // Sin coincidencias y sin Gemini, «No encontré» engaña: puede estar
+            // cargado con otro nombre. Se avisa el motivo (cuota, red, clave),
+            // como pide ADR-023, para que el usuario reintente o revise Ajustes.
+            reply = reply with
+            {
+                Text = reply.Text + "\n" +
+                       AssistantText.Hint(
+                           $"⏳ No pude consultar a Gemini, así que solo busqué el texto tal cual. {model_error!.Message}")
+            };
+        }
+
+        return Result<AssistantReply>.Success(reply);
     }
+
+    private static bool IsServiceProblem(Error? error) =>
+        error is not null &&
+        (error.Code == AssistantModelErrors.RateLimited.Code ||
+         error.Code == AssistantModelErrors.Unavailable.Code ||
+         error.Code == AssistantModelErrors.Timeout.Code ||
+         error.Code == AssistantModelErrors.Unauthorized.Code ||
+         error.Code == AssistantModelErrors.ModelNotFound.Code);
 
     public Task<Result<AssistantReply>> SelectAsync(
         long chat_id,
@@ -219,13 +243,6 @@ public sealed class AssistantQueryHandler
             Result<AssistantReply>.Success(BuildDetail(match, intent)));
     }
 
-    private async Task<AssistantInterpretation?> InterpretAsync(
-        string text,
-        CancellationToken cancellation_token)
-    {
-        var result = await _model.InterpretAsync(text, cancellation_token);
-        return result.IsSuccess ? result.Value : null;
-    }
 
     private AssistantReply BuildReply(
         long chat_id,
