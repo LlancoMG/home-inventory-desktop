@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:HomeInventory.Desktop.Views"
+        Icon="pack://application:,,,/HomeInventory.Desktop;component/Assets/AppIcon.ico"
         Title="Inventario del Hogar"
         Width="1440"
         Height="840"
@@ -40,7 +41,7 @@
                   Style="{StaticResource EditButton}"
                   Command="{Binding EditDetailSpaceCommand}" />
           <Button Content="＋ Subespacio"
-                  Style="{StaticResource PrimaryButton}"
+                  Style="{StaticResource BaseButton}"
                   Command="{Binding AddDetailSpaceCommand}" />
           <Button Content="＋ Artículo"
                   Style="{StaticResource PrimaryButton}"
@@ -83,31 +84,41 @@
     <!-- Botón de la paleta de herramientas: se comporta como opción única y
          muestra el estado activo con el color de selección del tema. -->
     <Style x:Key="PlanToolButton" TargetType="RadioButton">
-      <Setter Property="Margin" Value="0,0,0,6" />
-      <Setter Property="Padding" Value="6,6" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Padding" Value="6,7" />
+      <Setter Property="MinHeight" Value="{StaticResource ControlMinHeight}" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
             <Border x:Name="ToolBorder"
                     Background="{TemplateBinding Background}"
-                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderBrush="Transparent"
                     BorderThickness="1"
-                    CornerRadius="6"
+                    CornerRadius="{StaticResource ControlCornerRadius}"
                     Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center"
-                                VerticalAlignment="Center" />
+              <ContentPresenter x:Name="ToolContent"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                TextElement.Foreground="{TemplateBinding Foreground}" />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource SelectedBrush}" />
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource HoverBrush}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
               </Trigger>
-              <Trigger Property="IsMouseOver" Value="True">
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                 <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="ToolContent" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+                <Setter TargetName="ToolContent" Property="TextElement.FontWeight" Value="SemiBold" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.5" />
@@ -131,7 +142,7 @@
             Background="{DynamicResource PanelBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{StaticResource PanelCornerRadius}"
             Padding="14">
       <Grid>
         <Grid.ColumnDefinitions>
@@ -141,9 +152,15 @@
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="🏠" FontSize="24" Margin="0,0,10,0" />
-          <StackPanel>
-            <TextBlock Text="INVENTARIO DEL HOGAR" FontSize="16" FontWeight="Bold" />
+          <Image Source="{StaticResource AppLogoImage}"
+                 Width="34"
+                 Height="34"
+                 Margin="0,0,12,0" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Inventario del Hogar"
+                       FontFamily="{StaticResource AppDisplayFontFamily}"
+                       FontSize="16"
+                       FontWeight="SemiBold" />
             <TextBlock Text="{Binding SpaceCountLabel}" Style="{StaticResource MutedText}" FontSize="11" />
           </StackPanel>
         </StackPanel>

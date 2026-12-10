@@ -224,7 +224,8 @@ En la corrección del 2026-11-30 el dibujo de paredes se vuelve encadenado y la 
 
 En la corrección del 2026-12-01 se estabiliza la vista 3D y se limpia el dibujo de las puertas:
 
-- **Sin parpadeo por caras coplanares:** además de los pisos interiores, las caras laterales de las habitaciones se separan 0,1 cm de su borde lógico, de modo que dos habitaciones contiguas (o una habitación y el piso del nivel) no comparten plano. Los tramos de pared se hunden 0,5 cm en el piso, el dintel se solapa con la hoja y la hoja sobresale 0,5 cm del hueco. La cámara usa planos de recorte de 5 y 100.000 cm en lugar de 1 y 1.000.000, lo que reparte mejor la precisión del búfer de profundidad.
+- **Sin parpadeo por caras coplanares:** además de los pisos interiores, las caras laterales de las habitaciones se separan 0,1 cm de su borde lógico, de modo que dos habitaciones contiguas (o una habitación y el piso del nivel) no comparten plano. Los tramos de pared se hunden 0,5 cm en el piso, el dintel se solapa con la hoja y la hoja sobresale 0,5 cm del hueco. La cámara usa planos de recorte de 10 y 50.000 cm (antes 5 y 100.000), lo que reparte mejor la precisión del búfer de profundidad.
+- **Muebles dentro de otros o superpuestos (T-12.06):** cada caja se separa de su borde lógico 0,1 cm más 0,5 cm por nivel de anidamiento, y su cara superior baja 0,5 cm por nivel (más que el desfase máximo entre hermanos, para que un hijo nunca quede fuera de su padre); así un mueble apoyado contra la pared o el borde superior de su contenedor queda siempre por dentro. Dos hermanos con las mismas medidas y posición reciben un desfase determinista (0 a 0,32 cm según el último byte de su `Guid`) para que nunca compartan plano. La separación se limita a un cuarto del lado y no cambia medidas, selección ni colisiones. Además, WPF no ordena las transparencias: los muebles contenedores translúcidos (35 %) se mueven al final del árbol visual y de adentro hacia afuera (`Scene3DVisualBuilder.OrderTranslucentForDrawing`), de modo que su contenido, los marcadores y las paredes se dibujan antes y no desaparecen ni titilan detrás del vidrio al girar la cámara.
 - **Corte una vez por encuadre:** `ApplyCamera` asigna posición, dirección y vector arriba con una marca interna; `CameraChanged` ignora esos eventos intermedios y el corte de paredes y caras se recalcula una sola vez, al final. Los cambios externos de cámara (rueda, animaciones) siguen actualizando el corte.
 - **Puertas en el borde de una habitación:** si una pared coincide con el borde de su habitación y contiene puertas, no se dibujan sus tramos macizos ni el dintel gris: solo queda la hoja, que se ve desde ambos lados. La cara de habitación que quedaría detrás también se omite. Las paredes interiores conservan sus tramos y su dintel.
 - **Validación:** 535 pruebas de escritorio y 1.165 en total (Domain 557 · API 73 · Desktop 535); compilación con advertencias tratadas como errores.
@@ -295,6 +296,21 @@ En `T-8.02` el botón «Préstamos» de la barra superior abre `LoansWindow` («
 En `T-8.07` la barra superior incorpora una campana con el contador de avisos sin leer, que abre `NotificationsWindow`. La ventana lista los avisos ordenados por severidad y fecha con etiquetas de tipo y estado; permite marcar uno como leído, marcar todos, posponerlo 1, 3 o 7 días y descartarlo. El contador se actualiza al iniciar la app, al pulsar «Actualizar» y al cerrar la ventana. Al cerrar, si hubo cambios, la pantalla principal refresca el contador.
 
 En `T-14.06` la sección «Asistente» de Ajustes permite cargar, reemplazar y borrar el token del bot y la clave de Gemini (siempre enmascarados), elegir el modelo, probar la conexión con Telegram y Gemini, activar o desactivar el asistente, habilitar grupos y administrar la lista blanca con códigos de vinculación de 6 dígitos y revocación por chat. Los secretos se guardan con DPAPI y nunca se escriben en los registros.
+
+### 8.1 Sistema visual (T-12.06)
+
+Todos los controles salen de `Themes/BaseStyles.xaml` y los colores de `Themes/Dark.xaml` y `Themes/Light.xaml`, que definen exactamente las mismas claves (lo verifica `ThemedWindowsSmokeTests`). No se usan colores fijos en las vistas: siempre `DynamicResource` del tema.
+
+| Elemento | Regla |
+|---|---|
+| Tipografía | `AppFontFamily` (Segoe UI Variable Text) y `AppDisplayFontFamily` para títulos; `PageTitle` (22 px) en la cabecera de cada ventana, `SectionTitle` (11 px) para rótulos de campos y secciones |
+| Forma | Radio `ControlCornerRadius` (8 px) en controles y `PanelCornerRadius` (12 px) en paneles; alto mínimo `ControlMinHeight` (34 px) |
+| Botones | Una sola plantilla (`BaseButton`) con capa de estado para hover y presionado, anillo de foco de teclado y opacidad 0,42 deshabilitado. Variantes: `PrimaryButton` (acción principal, una por grupo), `BaseButton`/`SecondaryButton`/`EditButton` (secundarias), `GhostButton` e `IconButton` (barras de herramientas), `DangerButton` (destructiva en contexto, tono suave) y `DangerSolidButton` (confirmación final) |
+| Campos | `TextBox`, `PasswordBox`, `ComboBox`, `CheckBox` y `Slider` con plantillas propias: borde que se intensifica al pasar el mouse y se vuelve acento con el foco |
+| Colores | Acento reservado para la acción principal, la selección y el foco. En el tema oscuro el texto sobre el acento es oscuro (`AccentTextBrush`) para mantener contraste. Estados semánticos con versión suave: `DangerSoftBrush`, `SuccessSoftBrush`, `WarningSoftBrush` |
+| Marca | Logotipo vectorial `AppLogoImage` (casa con caja de inventario) en la carga, el inicio de sesión y la barra superior; icono `Assets/AppIcon.ico` (16 a 256 px) en el ejecutable, las ventanas principales y la bandeja |
+
+La pantalla de carga es una tarjeta sin marco con sombra, logotipo y barra de progreso indeterminada animada. El inicio de sesión tiene dos columnas: presentación de la app con el degradado de marca a la izquierda y formulario a la derecha, con mensajes de estado y error en tarjetas suaves. Registro, cambio de contraseña, confirmación, préstamos, notificaciones y ajustes usan el mismo encabezado `PageTitle`.
 
 ## 9. Experiencia de uso
 

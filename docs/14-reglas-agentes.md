@@ -23,6 +23,8 @@ Una instrucción explícita del usuario en la tarea prevalece sobre estas reglas
 - Agregar pruebas nuevas.
 - Mejorar nombres, simplificar y quitar duplicación dentro del área tocada.
 - Reemplazar código dentro de la tarea (reemplazar no es lo mismo que borrar funcionalidad).
+- **Skills del agente:** si una tarea se resuelve mejor con una skill (de Claude Code, del catálogo de plugins o de `.github/skills/`), instalarla o cargarla directamente, sin pedir permiso, y seguir con el trabajo. Solo skills gratuitas y de fuentes oficiales o del propio repositorio; se nombran en el informe final. No es una excepción a la regla de paquetes NuGet ni a las prohibiciones de esta sección.
+- **Consistencia visual:** toda pantalla o control nuevo usa los estilos y colores de `Themes/` (documento 07, sección 8.1). No se agregan colores fijos ni plantillas de botón propias en las vistas; si falta una variante, se agrega a `BaseStyles.xaml` con su clave en ambos temas.
 
 ### Requiere aprobación explícita
 - Agregar o actualizar paquetes NuGet o herramientas (indicar licencia, mantenimiento y por qué es necesario).

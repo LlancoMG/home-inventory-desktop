@@ -10,6 +10,8 @@ namespace HomeInventory.Desktop.Services;
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
+    private const string app_icon_resource_name = "HomeInventory.Desktop.AppIcon.ico";
+
     private readonly NotifyIcon _notify_icon;
     private readonly ContextMenuStrip _menu;
     private bool _disposed;
@@ -32,12 +34,25 @@ public sealed class TrayIconService : IDisposable
 
         _notify_icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = LoadAppIcon(),
             Text = "Inventario del Hogar",
             ContextMenuStrip = _menu,
             Visible = true
         };
         _notify_icon.DoubleClick += (_, _) => open();
+    }
+
+    /// <summary>
+    /// Icono de la app en el tamaño pequeño del sistema. Si el recurso no
+    /// estuviera disponible se usa el icono genérico para no impedir el inicio.
+    /// </summary>
+    public static Icon LoadAppIcon()
+    {
+        using var stream = typeof(TrayIconService).Assembly
+            .GetManifestResourceStream(app_icon_resource_name);
+        return stream is null
+            ? SystemIcons.Application
+            : new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     public void ShowBalloon(string title, string message)

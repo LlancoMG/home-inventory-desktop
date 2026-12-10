@@ -6,12 +6,19 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>HomeInventory.Desktop</RootNamespace>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- La app usa WinForms solo para NotifyIcon; se evitan sus usings
          implícitos para no chocar con los tipos de WPF. -->
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Icono de la app: recurso WPF para las ventanas y recurso incrustado
+         para el icono de la bandeja (que también funciona sin Application). -->
+    <Resource Include="Assets\AppIcon.ico" />
+    <EmbeddedResource Include="Assets\AppIcon.ico" LogicalName="HomeInventory.Desktop.AppIcon.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- Solo la vista 3D usa HelixToolkit.Wpf (MIT); el plano 2D sigue en WPF puro. -->

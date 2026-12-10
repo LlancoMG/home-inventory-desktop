@@ -18,7 +18,7 @@
 
     <Grid Grid.Row="0" Margin="0,0,0,16">
       <StackPanel>
-        <TextBlock Text="NOTIFICACIONES" FontSize="22" FontWeight="Bold" />
+        <TextBlock Text="Notificaciones" Style="{StaticResource PageTitle}" />
         <TextBlock Text="{Binding CountLabel}"
                    Style="{StaticResource MutedText}"
                    Margin="0,6,0,0" />
@@ -136,7 +136,7 @@
                                 Margin="8,0,0,0"
                                 VerticalAlignment="Center"
                                 Visibility="{Binding IsUnread, Converter={StaticResource BoolToVisibility}}">
-                          <TextBlock Text="Sin leer" FontSize="10" Foreground="White" />
+                          <TextBlock Text="Sin leer" FontSize="10" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" />
                         </Border>
                       </Grid>
                       <TextBlock Text="{Binding Message}"
@@ -256,7 +256,7 @@
                    Style="{StaticResource MutedText}"
                    TextWrapping="Wrap" />
         <TextBlock Text="{Binding ErrorMessage}"
-                   Foreground="#D9534F"
+                   Foreground="{DynamicResource DangerBrush}"
                    TextWrapping="Wrap"
                    Margin="0,4,0,0"
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />

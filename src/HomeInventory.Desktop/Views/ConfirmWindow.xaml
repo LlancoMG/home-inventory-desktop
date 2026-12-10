@@ -15,11 +15,24 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <TextBlock Text="CONFIRMAR ACCIÓN"
-               Foreground="{DynamicResource AccentBrush}"
-               FontSize="12"
-               FontWeight="Bold"
-               Margin="0,0,0,8" />
+    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+      <Border Width="32"
+              Height="32"
+              CornerRadius="16"
+              Background="{DynamicResource DangerSoftBrush}">
+        <TextBlock Text="!"
+                   Foreground="{DynamicResource DangerBrush}"
+                   FontSize="16"
+                   FontWeight="Bold"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+      </Border>
+      <TextBlock Text="Confirmar acción"
+                 Style="{StaticResource PageTitle}"
+                 FontSize="18"
+                 VerticalAlignment="Center"
+                 Margin="12,0,0,0" />
+    </StackPanel>
     <TextBlock Grid.Row="1"
                Text="{Binding Message}"
                Foreground="{DynamicResource TextBrush}"
@@ -33,7 +46,7 @@
               IsCancel="True"
               MinWidth="100" />
       <Button Content="Confirmar"
-              Style="{StaticResource DangerButton}"
+              Style="{StaticResource DangerSolidButton}"
               IsDefault="True"
               MinWidth="110"
               Click="OnConfirmClick" />

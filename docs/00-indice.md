@@ -90,3 +90,4 @@ El alcance es grande para empezar sin experiencia; se mitiga con la fase de apre
 | 0.2 | 04/12/2026 | Actualiza el punto de entrada, registra el estado real de los repositorios y aclara el checkout móvil incompleto y el plano principal único |
 | 0.3 | 06/12/2026 | Incorpora el asistente opcional por Telegram y Gemini (F14): alcance, requisitos, decisiones, seguridad y plan |
 | 0.4 | 09/12/2026 | Retira la app móvil, la API HTTP, Tailscale y el contrato OpenAPI; Telegram pasa a ser el único acceso remoto (ADR-024). Elimina el documento 08 y los ADR 004, 009, 011 y 018 a 021; el 06 pasa a ser «Conectividad» |
+| 0.5 | 09/12/2026 | Sistema visual unificado (documento 07, sección 8.1) y nueva regla 14 §2 / `AGENTS.md` regla 13: el agente instala directamente las skills que necesite y lo informa, y toda interfaz nueva usa los estilos compartidos (T-12.06) |

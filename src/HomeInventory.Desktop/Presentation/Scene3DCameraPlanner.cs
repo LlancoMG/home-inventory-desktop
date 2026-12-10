@@ -21,9 +21,9 @@ public static class Scene3DCameraPlanner
     /// superficies casi coplanares; uno lejano razonable evita lo mismo sin
     /// recortar la escena.
     /// </summary>
-    public const double near_plane_centimeters = 5;
+    public const double near_plane_centimeters = 10;
 
-    public const double far_plane_centimeters = 100_000;
+    public const double far_plane_centimeters = 50_000;
 
     public const double default_extent_centimeters = 200;
 
