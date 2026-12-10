@@ -14,7 +14,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 
 `Domain` ← `Application` ← `Infrastructure`; `Desktop` consume Application y aloja la evaluación de alertas (`AlertEvaluationService`, al iniciar y cada hora) y el asistente. La PC no abre puertos. La tabla `refresh_tokens` se eliminó con la migración `RemoveRefreshTokens`.
 
-- Sin MediatR, AutoMapper ni paquetes comerciales. EF Core detrás de `IAppDbContext`, mapeo manual.
+- Sin MediatR, AutoMapper ni paquetes comerciales. Serilog solo en Desktop (aprobado, T-12.02). EF Core detrás de `IAppDbContext`, mapeo manual.
 - Datos con `HouseholdId`, borrado lógico y `Version`; hora mediante `IClock` y UTC. Roles en la persistencia (`RolePolicy`) y auditoría en el mismo guardado (`AuditTrail`).
 - SQLCipher/EF Core, FTS5, fotos AES-GCM, DPAPI para claves y PBKDF2 para contraseñas.
 - Migraciones aditivas. La migración `AddWallPerimeterInitialization` usa `WallPerimeterInitialized` para no regenerar perímetros de habitaciones que el usuario dejó vacíos deliberadamente.
@@ -44,7 +44,7 @@ Resultado tras T-14.07 (2026-12-10, Debug): 1.821 pruebas (Domain 1.058, Desktop
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
-- F10: terminada (T-10.05, historial unificado). F12: T-12.01 hecha; siguen T-12.02 a T-12.05. T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
+- F10: terminada (T-10.05, historial unificado). F12: T-12.01 y T-12.02 hechas; siguen T-12.03 a T-12.05. T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
 - F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
@@ -60,3 +60,4 @@ Resultado tras T-14.07 (2026-12-10, Debug): 1.821 pruebas (Domain 1.058, Desktop
 | 2026-12-10 | T-14.07: 14 pruebas de punta a punta del asistente (`AssistantEndToEndTests`); la consulta explica cuándo Gemini no respondió; presupuestos y calibración en doc 07 §11.12. F14 terminada. Suite de 1.821 (1.058 Domain, 763 Desktop). |
 | 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`, botones y estado «Deshecho: …»); solo se vacía al cambiar de nivel o eliminar un espacio. |
 | 2026-12-10 | T-12.01: `PerformanceBudgetTests` (10.000/50.000 artículos, `Category=Performance`); alertas de 57,5 s a 1,3 s (lotes agrupados, rutas por espacio). Doc 11 §6.1. |
+| 2026-12-10 | T-12.02: Serilog (`AppLog`, `logs` de los datos, 14 días, `LogRedactor` sin secretos), aviso amable ante errores no controlados y «Registro de errores» en Configuración. |

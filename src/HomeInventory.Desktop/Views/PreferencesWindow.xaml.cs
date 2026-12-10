@@ -78,6 +78,13 @@ public partial class PreferencesWindow : Window
         }
     }
 
+    private void OnErrorLogClick(object sender, RoutedEventArgs e)
+    {
+        var window = ErrorLogWindow.Create();
+        window.Owner = this;
+        window.ShowDialog();
+    }
+
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
         ErrorText.Visibility = Visibility.Collapsed;

@@ -23,6 +23,9 @@
   <ItemGroup>
     <!-- Solo la vista 3D usa HelixToolkit.Wpf (MIT); el plano 2D sigue en WPF puro. -->
     <PackageReference Include="HelixToolkit.Wpf" />
+    <!-- Registros locales rotativos (T-12.02, Apache-2.0, aprobado por el usuario). -->
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
