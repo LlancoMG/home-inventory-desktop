@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Xunit;
 
 namespace HomeInventory.Desktop.Tests;
@@ -124,6 +125,77 @@ public sealed partial class ThemedWindowsSmokeTests
         }
 
         Assert.Empty(missing);
+    }
+
+    /// <summary>
+    /// El relleno del campo debe aplicarse una sola vez: si la plantilla lo
+    /// duplica, el texto empieza lejos del marcador de posición y queda
+    /// recortado en altura (fallo visto en el buscador de la barra superior).
+    /// </summary>
+    [Fact]
+    public void TextBox_AppliesItsPaddingOnce_AndKeepsTheTextVisible()
+    {
+        Exception? error = null;
+        double text_left = double.NaN;
+        double text_height = double.NaN;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var resources = LoadThemeResources("Dark");
+                var text_box = new TextBox
+                {
+                    Height = 36,
+                    Width = 300,
+                    Padding = new Thickness(32, 6, 10, 6),
+                    Text = "Leche",
+                };
+                var window = new Window { Resources = resources, Content = text_box };
+                text_box.ApplyTemplate();
+                text_box.Measure(new Size(300, 36));
+                text_box.Arrange(new Rect(0, 0, 300, 36));
+                text_box.UpdateLayout();
+
+                var text_view = FindDescendantByTypeName(text_box, "TextBoxView")
+                    ?? throw new InvalidOperationException("No se encontró la vista de texto.");
+                text_left = text_view.TransformToAncestor(text_box).Transform(new Point(0, 0)).X;
+                text_height = ((UIElement)text_view).RenderSize.Height;
+                window.Close();
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+        // Borde (1) + relleno izquierdo (32) + margen interno del editor (~2).
+        Assert.InRange(text_left, 32, 38);
+        Assert.True(text_height >= 16, $"La vista de texto mide {text_height} px de alto.");
+    }
+
+    private static Visual? FindDescendantByTypeName(DependencyObject parent, string type_name)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child.GetType().Name == type_name && child is Visual visual)
+            {
+                return visual;
+            }
+
+            var found = FindDescendantByTypeName(child, type_name);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static ResourceDictionary LoadThemeResources(string theme_name)

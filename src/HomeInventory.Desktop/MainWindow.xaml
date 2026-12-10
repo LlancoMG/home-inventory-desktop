@@ -15,69 +15,82 @@
         Deactivated="OnWindowDeactivated">
   <Window.Resources>
     <DataTemplate x:Key="SpaceDetailsPanelTemplate">
-      <StackPanel Margin="0,8,0,0">
+      <StackPanel Margin="0,8,4,8">
         <TextBlock Text="{Binding SelectedSpaceTitle}"
+                   FontFamily="{StaticResource AppDisplayFontFamily}"
                    FontSize="18"
                    FontWeight="SemiBold"
                    TextWrapping="Wrap" />
-        <TextBlock Text="{Binding SelectedSpaceTypeLabel}"
-                   Style="{StaticResource MutedText}"
-                   FontSize="11"
-                   Margin="0,2,0,0" />
+        <WrapPanel Margin="0,6,0,0">
+          <Border Style="{StaticResource AccentChipBorder}">
+            <TextBlock Text="{Binding SelectedSpaceTypeLabel}"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}" />
+          </Border>
+        </WrapPanel>
         <TextBlock Text="{Binding SelectedSpaceDescription}"
+                   FontSize="12"
                    TextWrapping="Wrap"
-                   Margin="0,10,0,0" />
-        <TextBlock Text="{Binding SelectedSpaceDimensions}"
-                   Style="{StaticResource MutedText}"
-                   FontSize="11"
                    Margin="0,6,0,0" />
-        <TextBlock Text="{Binding SelectedSpaceChildCount}"
-                   Style="{StaticResource MutedText}"
-                   FontSize="11"
-                   Margin="0,2,0,0" />
+
+        <!-- Medidas y contenido en tarjeta etiqueta / valor -->
+        <Border Style="{StaticResource DetailSection}">
+          <StackPanel>
+            <TextBlock Text="{Binding SelectedSpaceDimensions}" Style="{StaticResource DetailValue}" />
+            <TextBlock Text="{Binding SelectedSpaceChildCount}" Style="{StaticResource DetailValue}" Margin="0" />
+          </StackPanel>
+        </Border>
 
         <WrapPanel Margin="0,10,0,0">
-          <Button Content="Editar"
-                  Style="{StaticResource EditButton}"
-                  Command="{Binding EditDetailSpaceCommand}" />
-          <Button Content="＋ Subespacio"
-                  Style="{StaticResource BaseButton}"
-                  Command="{Binding AddDetailSpaceCommand}" />
           <Button Content="＋ Artículo"
                   Style="{StaticResource PrimaryButton}"
+                  Margin="0,0,6,6"
                   Command="{Binding AddDetailItemCommand}" />
+          <Button Content="＋ Subespacio"
+                  Style="{StaticResource BaseButton}"
+                  Margin="0,0,6,6"
+                  Command="{Binding AddDetailSpaceCommand}" />
+          <Button Content="Editar"
+                  Style="{StaticResource EditButton}"
+                  Margin="0,0,6,6"
+                  Command="{Binding EditDetailSpaceCommand}" />
           <Button Content="Eliminar"
                   Style="{StaticResource DangerButton}"
+                  Margin="0,0,6,6"
                   Command="{Binding DeleteDetailSpaceCommand}" />
         </WrapPanel>
 
-        <TextBlock Text="LOTES EN ESTE ESPACIO"
-                   Style="{StaticResource SectionTitle}"
-                   Margin="0,14,0,4" />
-        <ListBox ItemsSource="{Binding DetailSpaceLots}"
-                 SelectedItem="{Binding SelectedSpaceLot}"
-                 MaxHeight="240">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                  <TextBlock Text="{Binding ItemName}" FontSize="12" />
-                  <TextBlock Text="{Binding ExpiryLabel}"
-                             Style="{StaticResource MutedText}"
-                             FontSize="10" />
-                </StackPanel>
-                <TextBlock Grid.Column="1"
-                           Text="{Binding QuantityLabel}"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <Border Style="{StaticResource DetailSection}">
+          <StackPanel>
+            <TextBlock Text="Lotes en este espacio" Style="{StaticResource DetailSectionTitle}" />
+            <ListBox ItemsSource="{Binding DetailSpaceLots}"
+                     SelectedItem="{Binding SelectedSpaceLot}"
+                     MaxHeight="260">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="0,2">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <TextBlock Text="{Binding ItemName}" FontSize="12" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding ExpiryLabel}"
+                                 Style="{StaticResource MutedText}"
+                                 FontSize="11" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding QuantityLabel}"
+                               FontWeight="SemiBold"
+                               Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </DataTemplate>
 
@@ -177,18 +190,26 @@
           </Grid.ColumnDefinitions>
 
           <Grid Grid.Column="0">
+            <!-- El relleno izquierdo deja lugar a la lupa; el marcador de
+                 posición se alinea con el primer carácter (borde + relleno +
+                 margen interno del editor = 35 px). -->
             <TextBox x:Name="SearchBox"
                      Height="36"
-                     Padding="32,6,10,6"
+                     Padding="32,0,10,0"
+                     AutomationProperties.Name="Buscar artículos"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Text="🔍"
-                       Margin="10,0,0,0"
-                       VerticalAlignment="Center"
-                       HorizontalAlignment="Left"
-                       Foreground="{DynamicResource MutedBrush}"
-                       IsHitTestVisible="False" />
+            <Path Data="{StaticResource IconSearchGeometry}"
+                  Style="{StaticResource IconGlyph}"
+                  Width="15"
+                  Height="15"
+                  Stroke="{DynamicResource MutedBrush}"
+                  Margin="11,0,0,0"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
+                  IsHitTestVisible="False" />
             <TextBlock Text="Buscar artículos..."
-                       Margin="32,0,0,0"
+                       Margin="35,0,0,0"
+                       FontSize="13"
                        VerticalAlignment="Center"
                        HorizontalAlignment="Left"
                        Foreground="{DynamicResource MutedBrush}"
@@ -279,17 +300,30 @@
                   Style="{StaticResource BaseButton}"
                   Command="{Binding AddSpaceCommand}"
                   ToolTip="Nuevo espacio (Ctrl+Shift+N)" />
-          <Button Content="Préstamos"
-                  Style="{StaticResource BaseButton}"
+          <Button Style="{StaticResource BaseButton}"
                   Command="{Binding OpenLoansCommand}"
                   ToolTip="Lo que presté"
-                  AutomationProperties.Name="Lo que presté" />
+                  AutomationProperties.Name="Lo que presté">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="{StaticResource IconLoanGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Width="16"
+                    Height="16"
+                    Margin="0,0,6,0" />
+              <TextBlock Text="Préstamos" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Border Style="{StaticResource ToolbarSeparator}" />
+
+          <!-- Acciones de la app: todas con el mismo botón de icono de 34 px. -->
           <Grid VerticalAlignment="Center">
-            <Button Content="🔔"
-                    Style="{StaticResource IconButton}"
+            <Button Style="{StaticResource IconButton}"
                     Command="{Binding OpenNotificationsCommand}"
                     ToolTip="Notificaciones"
-                    AutomationProperties.Name="Notificaciones" />
+                    AutomationProperties.Name="Notificaciones">
+              <Path Data="{StaticResource IconBellGeometry}" Style="{StaticResource IconGlyph}" />
+            </Button>
             <Border Background="{DynamicResource DangerBrush}"
                     CornerRadius="8"
                     MinWidth="16"
@@ -297,32 +331,49 @@
                     Padding="3,0"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Top"
-                    Margin="0,-4,-4,0"
+                    Margin="0,-3,-1,0"
+                    IsHitTestVisible="False"
                     Visibility="{Binding HasUnreadNotifications, Converter={StaticResource BoolToVisibility}}">
               <TextBlock Text="{Binding NotificationBadgeText}"
                          FontSize="9"
-                         Foreground="White"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource DangerTextBrush}"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
             </Border>
           </Grid>
-          <Button Content="⟳"
-                  Style="{StaticResource GhostButton}"
+          <Button Style="{StaticResource IconButton}"
                   Command="{Binding RefreshCommand}"
-                  ToolTip="Actualizar (F5)" />
-          <Button Content="⚙"
-                  Style="{StaticResource GhostButton}"
+                  ToolTip="Actualizar (F5)"
+                  AutomationProperties.Name="Actualizar">
+            <Path Data="{StaticResource IconRefreshGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding ToggleThemeCommand}"
+                  ToolTip="{Binding ThemeButtonText}"
+                  AutomationProperties.Name="Cambiar tema">
+            <Grid>
+              <Path Data="{StaticResource IconSunGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Visibility="{Binding IsDarkTheme, Converter={StaticResource BoolToVisibility}}" />
+              <Path Data="{StaticResource IconMoonGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Visibility="{Binding IsDarkTheme, Converter={StaticResource InverseBoolToVisibility}}" />
+            </Grid>
+          </Button>
+          <Button Style="{StaticResource IconButton}"
                   Command="{Binding OpenPreferencesCommand}"
-                  ToolTip="Preferencias"
-                  AutomationProperties.Name="Preferencias" />
-          <Button Content="Cuenta"
-                  Style="{StaticResource GhostButton}"
+                  ToolTip="Configuración"
+                  AutomationProperties.Name="Configuración">
+            <Path Data="{StaticResource IconSettingsGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
+          <Button Style="{StaticResource IconButton}"
+                  Margin="0"
                   Command="{Binding ChangePasswordCommand}"
-                  ToolTip="Cambiar contraseña"
-                  AutomationProperties.Name="Cambiar contraseña" />
-          <Button Content="{Binding ThemeButtonText}"
-                  Style="{StaticResource GhostButton}"
-                  Command="{Binding ToggleThemeCommand}" />
+                  ToolTip="Cuenta: cambiar contraseña"
+                  AutomationProperties.Name="Cambiar contraseña">
+            <Path Data="{StaticResource IconAccountGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
         </StackPanel>
       </Grid>
     </Border>
@@ -1416,87 +1467,115 @@
             <!-- Detalle de artículo -->
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding HasSelectedItem, Converter={StaticResource BoolToVisibility}}">
-              <StackPanel Margin="0,8,0,0">
-                <Border Height="160"
-                        Background="{DynamicResource CardBrush}"
-                        CornerRadius="8"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1"
-                        AllowDrop="True"
-                        DragOver="OnPhotoDragOver"
-                        Drop="OnPhotoDrop"
-                        MouseLeftButtonUp="OnPhotoClick"
-                        Cursor="Hand"
-                        ToolTip="Haz clic para ampliar. También puedes arrastrar una imagen aquí.">
-                  <Grid>
-                    <Image x:Name="ItemPhotoImage"
-                           Source="{Binding ItemPhoto}"
-                           Stretch="Uniform"
-                           Margin="4" />
-                    <TextBlock Text="Sin foto&#10;Arrastra una imagen aquí"
-                               Style="{StaticResource MutedText}"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Visibility="{Binding HasItemPhoto, Converter={StaticResource InverseBoolToVisibility}}" />
-                    <Border HorizontalAlignment="Right"
-                            VerticalAlignment="Bottom"
-                            Background="#99000000"
-                            CornerRadius="4"
-                            Padding="6,2"
-                            Margin="6"
-                            IsHitTestVisible="False"
-                            Visibility="{Binding HasItemPhoto, Converter={StaticResource BoolToVisibility}}">
-                      <TextBlock Text="Clic para ampliar"
-                                 Foreground="White"
-                                 FontSize="10" />
-                    </Border>
-                  </Grid>
-                </Border>
-
-                <TextBlock Text="{Binding SelectedItem.Name}"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           TextWrapping="Wrap"
-                           Margin="0,10,0,4" />
-
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="{Binding SelectedItem.CategoryName}"
-                             Style="{StaticResource MutedText}"
-                             FontSize="11"
-                             VerticalAlignment="Center" />
-                  <Border Background="{DynamicResource SelectedBrush}"
-                          CornerRadius="4"
-                          Padding="6,2"
-                          Margin="8,0,0,0">
-                    <TextBlock Text="{Binding SelectedItem.StatusLabel}" FontSize="10" />
+              <!-- Orden pensado para leer de un vistazo: qué es y dónde está,
+                   cuánto hay, qué puedo hacer, y después el detalle. -->
+              <StackPanel Margin="0,8,4,8">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Height="96"
+                          Background="{DynamicResource CardBrush}"
+                          CornerRadius="10"
+                          BorderBrush="{DynamicResource BorderBrush}"
+                          BorderThickness="1"
+                          ClipToBounds="True"
+                          AllowDrop="True"
+                          DragOver="OnPhotoDragOver"
+                          Drop="OnPhotoDrop"
+                          MouseLeftButtonUp="OnPhotoClick"
+                          Cursor="Hand"
+                          ToolTip="Haz clic para ampliar. También puedes arrastrar una imagen aquí.">
+                    <Grid>
+                      <Image x:Name="ItemPhotoImage"
+                             Source="{Binding ItemPhoto}"
+                             Stretch="UniformToFill"
+                             Margin="1" />
+                      <TextBlock Text="Sin foto&#10;Arrastra una&#10;imagen aquí"
+                                 Style="{StaticResource MutedText}"
+                                 FontSize="10"
+                                 TextAlignment="Center"
+                                 TextWrapping="Wrap"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Visibility="{Binding HasItemPhoto, Converter={StaticResource InverseBoolToVisibility}}" />
+                      <Border HorizontalAlignment="Right"
+                              VerticalAlignment="Bottom"
+                              Background="{DynamicResource OverlayBrush}"
+                              CornerRadius="4"
+                              Padding="4,1"
+                              Margin="4"
+                              IsHitTestVisible="False"
+                              Visibility="{Binding HasItemPhoto, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Ampliar" Foreground="White" FontSize="9" />
+                      </Border>
+                    </Grid>
                   </Border>
-                </StackPanel>
 
-                <TextBlock Text="{Binding SelectedItem.LocationPath}"
-                           Style="{StaticResource MutedText}"
-                           FontSize="11"
-                           TextWrapping="Wrap"
-                           Margin="0,6,0,0" />
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SelectedItem.Name}"
+                               FontFamily="{StaticResource AppDisplayFontFamily}"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,6,0,0">
+                      <Border Style="{StaticResource ChipBorder}">
+                        <TextBlock Text="{Binding SelectedItem.CategoryName}" FontSize="11" />
+                      </Border>
+                      <Border Style="{StaticResource AccentChipBorder}">
+                        <TextBlock Text="{Binding SelectedItem.StatusLabel}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                      </Border>
+                    </WrapPanel>
+                  </StackPanel>
+                </Grid>
 
-                <TextBlock Text="{Binding SelectedItem.Description}"
-                           TextWrapping="Wrap"
-                           Margin="0,10,0,0" />
+                <!-- Ubicación, con el icono de lugar para encontrarla rápido. -->
+                <Grid Margin="0,10,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Path Data="{StaticResource IconPinGeometry}"
+                        Style="{StaticResource IconGlyph}"
+                        Width="14"
+                        Height="14"
+                        Stroke="{DynamicResource AccentBrush}"
+                        VerticalAlignment="Top"
+                        Margin="0,1,6,0" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding SelectedItem.LocationPath}"
+                             FontSize="12"
+                             TextWrapping="Wrap" />
+                </Grid>
 
+                <!-- Cifras principales -->
                 <Grid Margin="0,10,0,0">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0">
-                    <TextBlock Text="STOCK TOTAL" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="{Binding SelectedItem.TotalLabel}" FontSize="16" FontWeight="SemiBold" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1">
-                    <TextBlock Text="STOCK MÍNIMO" Style="{StaticResource SectionTitle}" />
-                    <TextBlock Text="{Binding SelectedItem.MinimumStockLabel}" FontSize="13" />
-                  </StackPanel>
+                  <Border Style="{StaticResource DetailSection}" Margin="0">
+                    <StackPanel>
+                      <TextBlock Text="Stock total" Style="{StaticResource MetricLabel}" />
+                      <TextBlock Text="{Binding SelectedItem.TotalLabel}"
+                                 Style="{StaticResource MetricValue}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Border Grid.Column="2" Style="{StaticResource DetailSection}" Margin="0">
+                    <StackPanel>
+                      <TextBlock Text="Stock mínimo" Style="{StaticResource MetricLabel}" />
+                      <TextBlock Text="{Binding SelectedItem.MinimumStockLabel}"
+                                 Style="{StaticResource MetricValue}"
+                                 Foreground="{DynamicResource MutedBrush}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
                 </Grid>
 
                 <WrapPanel Margin="0,10,0,0">
@@ -1505,39 +1584,27 @@
                   <Button Content="Eliminar" Style="{StaticResource DangerButton}" Command="{Binding DeleteItemCommand}" />
                 </WrapPanel>
 
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                  <TextBlock Text="Mover a"
-                             Style="{StaticResource MutedText}"
-                             VerticalAlignment="Center"
-                             Margin="0,0,8,0" />
-                  <ComboBox Width="210"
-                            ItemsSource="{Binding StorableSpaces}"
-                            SelectedItem="{Binding MoveTargetSpace}"
-                            DisplayMemberPath="DisplayName" />
-                  <Button Content="Mover"
-                          Style="{StaticResource PrimaryButton}"
-                          Command="{Binding MoveItemCommand}" />
-                </StackPanel>
-
-                <Border Background="{DynamicResource CardBrush}"
-                        CornerRadius="8"
-                        Padding="10"
-                        Margin="0,10,0,0">
+                <!-- Movimientos de stock -->
+                <Border Style="{StaticResource DetailSection}">
                   <StackPanel>
-                    <TextBlock Text="MOVIMIENTOS DE STOCK" Style="{StaticResource SectionTitle}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                      <TextBlock Text="Cantidad"
-                                 Style="{StaticResource MutedText}"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,8,0" />
-                      <TextBox Width="80"
-                               Text="{Binding StockQuantityText, UpdateSourceTrigger=PropertyChanged}" />
-                      <TextBlock Text="Vence"
-                                 Style="{StaticResource MutedText}"
-                                 VerticalAlignment="Center"
-                                 Margin="12,0,8,0" />
-                      <DatePicker Width="130" SelectedDate="{Binding NewLotExpiryDate}" />
-                    </StackPanel>
+                    <TextBlock Text="Movimientos de stock" Style="{StaticResource DetailSectionTitle}" />
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel>
+                        <TextBlock Text="Cantidad" Style="{StaticResource DetailLabel}" Margin="0,0,0,4" />
+                        <TextBox Text="{Binding StockQuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Cantidad" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Vence (opcional)" Style="{StaticResource DetailLabel}" Margin="0,0,0,4" />
+                        <DatePicker SelectedDate="{Binding NewLotExpiryDate}"
+                                    AutomationProperties.Name="Fecha de vencimiento" />
+                      </StackPanel>
+                    </Grid>
                     <WrapPanel>
                       <Button Content="＋ Entrada" Style="{StaticResource PrimaryButton}" Command="{Binding AddStockCommand}" />
                       <Button Content="− Salida" Style="{StaticResource BaseButton}" Command="{Binding RemoveStockCommand}" />
@@ -1546,37 +1613,84 @@
                   </StackPanel>
                 </Border>
 
-                <TextBlock Text="LOTES" Style="{StaticResource SectionTitle}" Margin="0,12,0,4" />
-                <ListBox ItemsSource="{Binding SelectedItem.Lots}"
-                         SelectedItem="{Binding SelectedItemLot}"
-                         MaxHeight="180">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate>
-                      <Grid>
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                          <TextBlock Text="{Binding SpaceName}" FontSize="12" />
-                          <TextBlock Text="{Binding ExpiryLabel}"
-                                     Style="{StaticResource MutedText}"
-                                     FontSize="10" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding QuantityLabel}"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                      </Grid>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
+                <!-- Lotes -->
+                <Border Style="{StaticResource DetailSection}">
+                  <StackPanel>
+                    <TextBlock Text="Lotes y vencimientos" Style="{StaticResource DetailSectionTitle}" />
+                    <ListBox ItemsSource="{Binding SelectedItem.Lots}"
+                             SelectedItem="{Binding SelectedItemLot}"
+                             MaxHeight="200">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                              <TextBlock Text="{Binding SpaceName}" FontSize="12" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding ExpiryLabel}"
+                                         Style="{StaticResource MutedText}"
+                                         FontSize="11" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding QuantityLabel}"
+                                       FontWeight="SemiBold"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                </Border>
 
-                <TextBlock Text="ETIQUETAS" Style="{StaticResource SectionTitle}" Margin="0,12,0,4" />
-                <TextBlock Text="{Binding SelectedItem.TagsLabel}" TextWrapping="Wrap" />
+                <!-- Mover el artículo -->
+                <Border Style="{StaticResource DetailSection}">
+                  <StackPanel>
+                    <TextBlock Text="Mover a otro espacio" Style="{StaticResource DetailSectionTitle}" />
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ComboBox ItemsSource="{Binding StorableSpaces}"
+                                SelectedItem="{Binding MoveTargetSpace}"
+                                DisplayMemberPath="DisplayName"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="Espacio de destino" />
+                      <Button Grid.Column="1"
+                              Content="Mover"
+                              Style="{StaticResource BaseButton}"
+                              Margin="0"
+                              Command="{Binding MoveItemCommand}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
 
-                <TextBlock Text="NOTAS" Style="{StaticResource SectionTitle}" Margin="0,12,0,4" />
-                <TextBlock Text="{Binding SelectedItem.NotesLabel}" TextWrapping="Wrap" />
+                <!-- Información adicional en formato etiqueta / valor -->
+                <Border Style="{StaticResource DetailSection}">
+                  <StackPanel>
+                    <TextBlock Text="Más información" Style="{StaticResource DetailSectionTitle}" />
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                      </Grid.RowDefinitions>
+                      <TextBlock Grid.Row="0" Text="Descripción" Style="{StaticResource DetailLabel}" />
+                      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedItem.Description}" Style="{StaticResource DetailValue}" />
+                      <TextBlock Grid.Row="1" Text="Etiquetas" Style="{StaticResource DetailLabel}" />
+                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedItem.TagsLabel}" Style="{StaticResource DetailValue}" />
+                      <TextBlock Grid.Row="2" Text="Notas" Style="{StaticResource DetailLabel}" Margin="0,0,12,0" />
+                      <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedItem.NotesLabel}" Style="{StaticResource DetailValue}" Margin="0" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
               </StackPanel>
             </ScrollViewer>
 

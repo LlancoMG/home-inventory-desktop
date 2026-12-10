@@ -975,6 +975,9 @@ public sealed class MainViewModel : ObservableObject
 
     public string ThemeButtonText => _theme_service.IsDark ? "☀ Tema claro" : "🌙 Tema oscuro";
 
+    /// <summary>Indica si el tema activo es oscuro; la barra superior muestra el sol o la luna.</summary>
+    public bool IsDarkTheme => _theme_service.IsDark;
+
     public bool HasSelectedItem => SelectedItem is not null;
 
     public bool HasSelectedSpace =>
@@ -1383,6 +1386,7 @@ public sealed class MainViewModel : ObservableObject
     {
         _theme_service.Toggle();
         OnPropertyChanged(nameof(ThemeButtonText));
+        OnPropertyChanged(nameof(IsDarkTheme));
         await SavePreferencesAsync();
     }
 
@@ -1532,6 +1536,7 @@ public sealed class MainViewModel : ObservableObject
         _preferences = result.Value;
         _theme_service.Apply(_preferences!.Theme == ThemeMode.Dark);
         OnPropertyChanged(nameof(ThemeButtonText));
+        OnPropertyChanged(nameof(IsDarkTheme));
         return true;
     }
 
