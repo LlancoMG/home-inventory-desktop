@@ -1,4 +1,4 @@
-namespace HomeInventory.Desktop.Presentation;
+﻿namespace HomeInventory.Desktop.Presentation;
 
 /// <summary>
 /// Pared o puerta de la escena 3D junto con la normal que apunta hacia el

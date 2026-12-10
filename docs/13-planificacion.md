@@ -175,7 +175,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 ### F10 · Editor 3D (34 h)
 
 - [x] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude (2026-11-30)
-- [ ] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude
+- [x] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude (2026-12-10)
 - [ ] **T-10.03** Imanes, límites dentro del padre y colisiones simples · 8 h · S · Claude
 - [ ] **T-10.04** Arrastrar artículos entre contenedores en 3D · 6 h · S · Claude
 - [ ] **T-10.05** Deshacer y rehacer unificado entre 2D y 3D · 2 h · S · Claude
@@ -283,6 +283,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-09 | T-14.11 | 6 h | `AssistantTextLoadPlanner` extrae cantidad y unidad al inicio de la frase («2 leches», «media docena de huevos», «1,5 kg de harina») y pasa el nombre a singular; esa cantidad se guarda y el paso de cantidad se omite. Consulta de vencimientos («¿qué está por vencer?», «¿qué vence esta semana?», `/vencimientos [días]`, `/vencidos`) con `AssistantExpiryPlanner`, `AssistantExpiryHandler` e `IAssistantInventory.ListExpiringAsync`, sin Gemini. Recetas: se reconocen «recetas» y «con lo que vence»; Gemini recibe la fecha de hoy y `diasParaVencer`, y la respuesta marca con ⏰ los ingredientes próximos a vencer. Resumen diario a las 9:00 en los chats autorizados con avisos pendientes de vencimiento y stock, solo informativo, una vez por día por chat (`LastSummaryDate`). 66 pruebas nuevas; suite completa: 1.540 (950 Domain, 590 Desktop). |
 | 2026-12-09 | T-12.06 | 8 h | Sistema visual unificado en `Themes/` (temas con las mismas claves, una plantilla de botón con variantes, campos, casillas, deslizadores, progreso y pestañas propios), pantalla de carga sin marco, inicio de sesión de dos columnas, logotipo vectorial e icono `AppIcon.ico` en ejecutable, ventanas y bandeja. Parpadeo 3D: separación de caras por anidamiento (0,5 cm por nivel) y por `Guid` entre hermanos, y contenedores translúcidos dibujados al final de adentro hacia afuera; planos de cámara 10/50.000 cm. Las pruebas Desktop pasan a correr en serie por fallos intermitentes previos de WPF/Helix en paralelo. 11 pruebas nuevas; suite completa: 1.543 (941 Domain, 602 Desktop). |
 | 2026-12-09 | T-12.06 (ajustes) | 3 h | Icono de la barra de tareas (cuadros < 256 px en mapa de bits), iconos de línea uniformes en la barra superior, relleno duplicado en `TextBox`/`PasswordBox` que desfasaba y recortaba el buscador y todos los campos, y panel de detalle reorganizado en tarjetas. 1 prueba nueva. |
+| 2026-12-10 | T-10.02 | 10 h | Corte 3D: puertas y aberturas se ocultan con su pared, zócalo de 12 cm y paredes que tapan el foco; se retiran los marcadores de artículos 3D. Asas de tamaño por eje en la cara visible, selección de sub muebles en dos clics, campos numéricos solo con dígitos aplicados con `Enter` o al salir, menú contextual 3D y duplicado de espacios sin artículos (`DuplicateSpaceHandler`, también en 2D). Suite: 1.587 pruebas (948 Domain, 639 Desktop). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

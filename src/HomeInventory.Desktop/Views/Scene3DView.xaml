@@ -48,6 +48,7 @@
     <TextBlock Grid.Row="2"
                Margin="0,10,0,0"
                Style="{DynamicResource MutedText}"
-               Text="Haz clic en un mueble para editarlo en el panel derecho. El arrastre horizontal respeta las paredes y el suelo; mantén Mayús o usa la flecha superior para elevarlo o bajarlo sin atravesar el suelo. WASD mueve la cámara, Q/E la gira y la rueda acerca; doble clic centra el espacio." />
+               TextWrapping="Wrap"
+               Text="Clic: selecciona el mueble; otro clic encima elige el sub mueble que contiene. Arrastra para moverlo (Mayús o la flecha para subir y bajar) y usa los puntos blancos de las esquinas para cambiar una medida. Clic derecho: artículo, sub espacio, editar, duplicar o eliminar. WASD mueve la cámara, Q/E la gira, la rueda acerca y el doble clic centra." />
   </Grid>
 </UserControl>

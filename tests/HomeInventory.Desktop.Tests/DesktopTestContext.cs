@@ -248,6 +248,10 @@ public sealed class FakeDialogService : IDialogService
 
     public Queue<bool> Confirmations { get; } = new();
 
+    public Queue<string?> TextPrompts { get; } = new();
+
+    public List<(string Title, string InitialValue)> TextPromptRequests { get; } = [];
+
     public List<string> Errors { get; } = [];
 
     public List<string> Informations { get; } = [];
@@ -278,6 +282,12 @@ public sealed class FakeDialogService : IDialogService
 
     public bool Confirm(string title, string message) =>
         Confirmations.Count == 0 || Confirmations.Dequeue();
+
+    public string? PromptText(string title, string message, string initial_value)
+    {
+        TextPromptRequests.Add((title, initial_value));
+        return TextPrompts.Count == 0 ? initial_value : TextPrompts.Dequeue();
+    }
 
     public void ShowError(string message) => Errors.Add(message);
 
