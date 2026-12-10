@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Text.Json;
 using HomeInventory.Domain.Catalog;
 using HomeInventory.Domain.Common.ValueObjects;
@@ -255,6 +255,10 @@ public sealed class TestDataGenerator
 
             createdItemsCount += itemsBatch.Count;
             createdLotsCount += lotsBatch.Count;
+
+            // Sin esto el seguimiento de EF Core crece con cada lote y la
+            // detección de cambios hace cuadrática la carga de 50.000 artículos.
+            dbContext.ChangeTracker.Clear();
         }
 
         stopwatch.Stop();

@@ -374,7 +374,7 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 
 ## 10. Rendimiento
 
-Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`); carga bajo demanda por nivel; caché de miniaturas. La escena 3D con más de 300 cajas se cubre con `Scene3DPerformanceTests` y, al seleccionar, refresca solo los materiales que cambian para sostener el arrastre fluido. Objetivos medibles en el documento 11.
+Operaciones siempre asíncronas; listas virtualizadas (`VirtualizingStackPanel`); carga bajo demanda por nivel; caché de miniaturas. La escena 3D con más de 300 cajas se cubre con `Scene3DPerformanceTests` y, al seleccionar, refresca solo los materiales que cambian para sostener el arrastre fluido. Objetivos medibles en el documento 11. Con 50.000 artículos la búsqueda tarda menos de 100 ms, un nivel con 500 espacios abre en menos de 15 ms y la evaluación de alertas baja de 57 s a 1,3 s (`T-12.01`, documento 11 §6.1).
 
 ## 11. Asistente por Telegram (F14)
 

@@ -189,7 +189,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 
 ### F12 · Calidad, rendimiento y publicación (30 h)
 
-- [ ] **T-12.01** Mediciones con 10.000 y 50.000 artículos y optimizaciones · 8 h · S · Claude
+- [x] **T-12.01** Mediciones con 10.000 y 50.000 artículos y optimizaciones · 8 h · S · Claude (2026-12-10)
 - [ ] **T-12.02** Registros con Serilog y pantalla de errores · 4 h · S · Copilot
 - [ ] **T-12.03** Accesibilidad y textos en archivos de recursos · 6 h · C · Copilot
 - [ ] **T-12.04** Instalador y autoactualización (Velopack u otra alternativa) · 6 h · S · Claude
@@ -299,6 +299,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-11.06 | 0 h | Retirada por decisión del usuario: no se agrega la autenticación en dos pasos (TOTP) y la tarea se quitó del plan. F11 cierra con T-11.01 a T-11.05. |
 | 2026-12-10 | T-14.07 | 5 h | `AssistantEndToEndTests`: 14 pruebas de punta a punta del asistente sin red, con `AssistantHostService`, `TelegramGateway` y `GeminiAssistantModel` reales sobre `HttpMessageHandler` falsos y la base SQLite real: consulta directa y con sinónimos, alta por texto, foto (saneado, recorte guardado y cancelación) y voz, mover, eliminar, prestar/listar/devolver, chat vinculado a una cuenta de solo lectura, presupuestos (11.ª foto, 21.º mensaje del minuto, `429` permanente), privacidad de auditoría y `telegram.lastsync.json`, y arranque en menos de 2 s. Corrección: una consulta sin coincidencias con Gemini caído por cuota, red, tiempo, clave o modelo ahora explica el motivo (2 pruebas unitarias). Documento 07 §11.12 con presupuesto de llamadas, parámetros calibrables y protocolo de calibración manual con las credenciales del usuario (pendiente). F14 terminada. Suite completa: 1.821 (1.058 Domain, 763 Desktop). |
 | 2026-12-10 | T-10.05 | 2 h | Historial único de deshacer/rehacer entre 2D, 3D, paredes, puertas y aberturas: cada paso tiene descripción (`IPlanHistoryCommand.Description`, `PlanHistoryText`), visible en la descripción emergente de los botones y en la barra de estado («Deshecho: …»). El historial ya no se vacía al recargar el mismo nivel (duplicar o crear sub muebles en 3D, formularios, artículos, cambio 2D/3D); se vacía al cambiar de nivel o eliminar un espacio. 12 pruebas nuevas (`PlanHistoryDescriptionTests`). |
+| 2026-12-10 | T-12.01 | 3 h | `PerformanceBudgetTests` mide con 10.000 y 50.000 artículos (más 500 espacios en un nivel) búsqueda, búsqueda parcial, apertura de nivel y evaluación de alertas. La evaluación de alertas era cuadrática (57,5 s con 50.000): ahora agrupa lotes por artículo y guarda las rutas por espacio (1,3 s). `TestDataGenerator` vacía el seguimiento de EF Core por bloque (63,7 s → 16 s). Búsqueda (< 100 ms) y nivel (< 15 ms) ya cumplían. Resultados en el documento 11 §6.1. 2 pruebas nuevas. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

@@ -67,6 +67,27 @@ Si una meta no se cumple, se registra como tarea de optimización; si se supera 
 
 Desde `T-14.07` (2026-12-10), `AssistantEndToEndTests` verifica en cada ejecución tres metas del asistente sobre la cadena completa sin red: consulta sin IA en menos de 1 s, foto hasta la vista previa en menos de 20 s (una foto sintética de 3000 × 2000 px) y arranque del bot en menos de 2 s. La consulta con Gemini (8 s) y la memoria por foto dependen del servicio real y del equipo: se miden en la calibración manual del documento 07, sección 11.12, donde también están el presupuesto de llamadas a Gemini y los umbrales calibrables.
 
+### 6.1 Mediciones con 10.000 y 50.000 artículos (`T-12.01`, 2026-12-10)
+
+`PerformanceBudgetTests` (rasgo `Category=Performance`) genera el inventario con `TestDataGenerator` sobre SQLite real con FTS5, agrega 500 muebles a una habitación y mide cada operación tomando la mejor de tres ejecuciones tras una de calentamiento. Corre con la suite; para omitirla: `dotnet test --filter "Category!=Performance"`. Tiempos en la PC de desarrollo, `Release`:
+
+| Operación | 10.000 antes | 10.000 después | 50.000 antes | 50.000 después | Meta |
+|---|---|---|---|---|---|
+| Búsqueda «arroz» | 39 ms | 30 ms | 76 ms | 93 ms | 200 / 500 ms |
+| Búsqueda parcial «destorn» | 92 ms | 26 ms | 80 ms | 84 ms | 200 / 500 ms |
+| Abrir un nivel con más de 500 espacios | — | 12 ms | — | 7 ms | 1 s |
+| Evaluación de alertas (recurrente) | 1.162 ms | 417 ms | **57.507 ms** | 1.344 ms | 2 s |
+| Primera evaluación (crea los avisos) | — | 837 ms | — | 2.762 ms | — |
+| Generación de los datos de prueba | 12,2 s | 6,4 s | 63,7 s | 16,2 s | — |
+
+Optimizaciones:
+
+- `EvaluateAlertsHandler` recorría todos los lotes por cada artículo con stock mínimo para armar su ubicación, y rearmaba la ruta de cada lote: era cuadrático y con 50.000 artículos rozaba el límite de 60 s. Ahora agrupa los lotes por artículo una vez y guarda la ruta de cada espacio (×43 más rápido).
+- `TestDataGenerator` vacía el seguimiento de EF Core después de cada bloque de 500 artículos; antes la detección de cambios crecía con cada bloque.
+- La búsqueda y la apertura de niveles ya cumplían las metas con holgura; no se tocaron.
+
+La primera evaluación con 50.000 artículos supera la meta de 2 s (2,8 s) porque inserta miles de avisos de una vez; ocurre una sola vez y queda muy lejos del límite, así que se acepta. El arranque de la app y los cuadros por segundo del arrastre no se pueden medir sin interfaz: quedan para la comprobación manual del usuario.
+
 ## 7. Buenas prácticas de rendimiento
 
 - Todo `async`; la interfaz nunca se bloquea.
