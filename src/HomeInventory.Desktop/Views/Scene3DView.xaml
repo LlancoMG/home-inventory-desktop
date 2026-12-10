@@ -24,11 +24,6 @@
       <StackPanel HorizontalAlignment="Right"
                   VerticalAlignment="Top"
                   Orientation="Horizontal">
-        <CheckBox Content="Artículos"
-                  IsChecked="{Binding ShowItemMarkers}"
-                  VerticalAlignment="Center"
-                  Margin="0,0,12,0"
-                  ToolTip="Mostrar u ocultar los marcadores de artículos" />
         <Button x:Name="FocusSelectionButton"
                 Content="Centrar selección"
                 Style="{DynamicResource GhostButton}"

@@ -18,16 +18,17 @@ public sealed class Scene3DWallPlannerTests
     }
 
     [Fact]
-    public void Build_WithABoundaryWallAndADoor_DrawsOnlyTheDoorLeaf()
+    public void Build_WithABoundaryWallAndADoor_DrawsTheWallAroundTheDoorLeaf()
     {
         var viewed = CreateLayoutItem(width: 400, depth: 300, height: 250);
         var wall = CreateWall(0, 0, 400, 0, thickness: 10, height: 250, doors: [CreateDoor(100, 90, 200)]);
 
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
-        // La cara de la habitación ya hace de pared; el tramo gris generado y
-        // el dintel no deben dibujarse junto a la puerta.
-        var leaf = Assert.Single(boxes);
+        // Dos tramos laterales, el dintel y la hoja: la puerta se oculta con
+        // su pared, así que el hueco ya no deja una hoja flotando.
+        Assert.Equal(4, boxes.Count);
+        var leaf = Assert.Single(boxes, box => box.Color == Scene3DWallPlanner.door_color);
         Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
         Assert.Equal(145, leaf.CenterX, precision: 6);
         Assert.Equal(100, leaf.CenterY, precision: 6);
@@ -98,7 +99,8 @@ public sealed class Scene3DWallPlannerTests
 
         var boxes = Scene3DWallPlanner.Build(viewed, [wall]);
 
-        var leaf = Assert.Single(boxes);
+        var leaf = Assert.Single(boxes, box => box.Color == Scene3DWallPlanner.door_color);
+        Assert.All(boxes, box => Assert.Equal(90, box.RotationYDegrees, precision: 6));
         Assert.Equal(90, leaf.RotationYDegrees, precision: 6);
         Assert.Equal(50, leaf.CenterX, precision: 6);
         Assert.Equal(205, leaf.CenterZ, precision: 6);
@@ -148,9 +150,10 @@ public sealed class Scene3DWallPlannerTests
 
         var boxes = Scene3DWallPlanner.BuildForScene([viewed, child], viewed.Id);
 
-        // La pared del borde con puerta se reduce a la hoja; el único tramo
-        // dibujado es la puerta, desplazada a las coordenadas de la escena.
-        var leaf = Assert.Single(boxes);
+        // La hoja de la puerta queda desplazada a las coordenadas de la escena
+        // junto con los tramos y el dintel de su pared.
+        Assert.Equal(4, boxes.Count);
+        var leaf = Assert.Single(boxes, box => box.Color == Scene3DWallPlanner.door_color);
         Assert.Equal(Scene3DWallPlanner.door_color, leaf.Color);
         Assert.Equal(600, leaf.CenterX, precision: 6);
         Assert.Equal(0, leaf.CenterZ, precision: 6);

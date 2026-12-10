@@ -29,7 +29,6 @@ public partial class Scene3DView : UserControl
     private readonly List<WallVisual> _wall_visuals = [];
     private readonly List<Scene3DWallBox> _opening_markers = [];
     private readonly List<RoomFaceVisual> _room_faces = [];
-    private readonly List<ModelVisual3D> _marker_visuals = [];
     private readonly Dictionary<Visual3D, Scene3DBox> _boxes_by_visual = [];
     private readonly Dictionary<Visual3D, Scene3DBox> _move_handles_by_visual = [];
     private readonly Scene3DCameraMotion _camera_motion = new();
@@ -216,7 +215,6 @@ public partial class Scene3DView : UserControl
 
         UpdateMaterials();
         BuildWalls();
-        BuildMarkers();
         ApplyCamera();
         BuildVerticalMoveHandle();
         MoveTranslucentVisualsToEnd();
@@ -224,7 +222,7 @@ public partial class Scene3DView : UserControl
 
     /// <summary>
     /// Pasa los contenedores translúcidos al final del árbol visual, de adentro
-    /// hacia afuera, para que los muebles, marcadores y paredes que contienen
+    /// hacia afuera, para que los muebles y paredes que contienen
     /// se dibujen antes y no parpadeen detrás del vidrio.
     /// </summary>
     private void MoveTranslucentVisualsToEnd()
@@ -272,6 +270,10 @@ public partial class Scene3DView : UserControl
             var visual = new WallVisual(wall);
             _wall_visuals.Add(visual);
             group.Children.Add(visual.Visual.Model);
+            if (visual.Cutaway is not null)
+            {
+                group.Children.Add(visual.Cutaway);
+            }
         }
 
         _wall_visual = new ModelVisual3D { Content = group };
@@ -280,9 +282,10 @@ public partial class Scene3DView : UserControl
     }
 
     /// <summary>
-    /// Aplica el corte estilo Sims: la cámara oculta las paredes que mira desde
-    /// afuera y deja visibles las del fondo, de modo que el interior y los
-    /// muebles quedan a la vista. El piso nunca se toca.
+    /// Aplica el corte de paredes: se recortan a un zócalo las que la cámara
+    /// mira desde afuera y las que quedan entre la cámara y el punto enfocado;
+    /// las del fondo quedan enteras para marcar dónde termina cada habitación.
+    /// Puertas, dinteles y aberturas siguen a su pared. El piso nunca se toca.
     /// </summary>
     private void UpdateWallVisibility()
     {
@@ -292,13 +295,16 @@ public partial class Scene3DView : UserControl
         }
 
         var camera = Viewport.Camera as ProjectionCamera;
+        var focus = camera is null ? default : GetCameraFocus(camera);
         foreach (var wall in _wall_visuals)
         {
             var hide = camera is not null
                 && Scene3DWallCulling.ShouldHide(
                     wall.Wall,
                     camera.Position.X,
-                    camera.Position.Z);
+                    camera.Position.Z,
+                    focus.X,
+                    focus.Z);
             if (wall.IsHidden == hide)
             {
                 continue;
@@ -308,8 +314,23 @@ public partial class Scene3DView : UserControl
             Material? material = hide ? null : wall.VisibleMaterial;
             wall.Visual.Model.Material = material;
             wall.Visual.Model.BackMaterial = material;
+            if (wall.Cutaway is not null)
+            {
+                Material? cutaway_material = hide ? wall.VisibleMaterial : null;
+                wall.Cutaway.Material = cutaway_material;
+                wall.Cutaway.BackMaterial = cutaway_material;
+            }
         }
     }
+
+    private static (double X, double Z) GetCameraFocus(ProjectionCamera camera) =>
+        Scene3DWallCulling.FindFocus(
+            camera.Position.X,
+            camera.Position.Y,
+            camera.Position.Z,
+            camera.LookDirection.X,
+            camera.LookDirection.Y,
+            camera.LookDirection.Z);
 
     private void OnViewportCameraChanged(object? sender, RoutedEventArgs e)
     {
@@ -323,34 +344,6 @@ public partial class Scene3DView : UserControl
 
         UpdateWallVisibility();
         UpdateRoomVisibility();
-    }
-
-    /// <summary>
-    /// Reconstruye los marcadores de artículos. Se hace aparte de las cajas
-    /// para que el interruptor «Artículos» pueda ocultarlos sin recargar la
-    /// escena ni perder la selección.
-    /// </summary>
-    private void BuildMarkers()
-    {
-        foreach (var visual in _marker_visuals)
-        {
-            Viewport.Children.Remove(visual);
-        }
-
-        _marker_visuals.Clear();
-        if (_view_model is null || !_view_model.ShowItemMarkers)
-        {
-            return;
-        }
-
-        foreach (var marker in _view_model.Markers)
-        {
-            var visual = Scene3DVisualBuilder.CreateMarkerVisual(marker);
-            _marker_visuals.Add(visual);
-            Viewport.Children.Add(visual);
-        }
-
-        MoveTranslucentVisualsToEnd();
     }
 
     private void BuildVerticalMoveHandle()
@@ -1099,12 +1092,6 @@ public partial class Scene3DView : UserControl
             return;
         }
 
-        if (e.PropertyName == nameof(Scene3DViewModel.ShowItemMarkers))
-        {
-            BuildMarkers();
-            return;
-        }
-
         // ResetCamera, FocusOn y OrbitCamera cambian el modelo; sin esto la
         // cámara del visor no se enteraba y Q/E no giraba la vista.
         if (e.PropertyName == nameof(Scene3DViewModel.Camera) && !_suppress_camera_apply)
@@ -1248,6 +1235,7 @@ public partial class Scene3DView : UserControl
         }
 
         var camera = Viewport.Camera as ProjectionCamera;
+        var focus = camera is null ? default : GetCameraFocus(camera);
         foreach (var face in _room_faces)
         {
             if (!face.IsRoom)
@@ -1266,7 +1254,9 @@ public partial class Scene3DView : UserControl
                     && Scene3DWallCulling.ShouldHideFace(
                         face.Face,
                         camera.Position.X,
-                        camera.Position.Z));
+                        camera.Position.Z,
+                        focus.X,
+                        focus.Z));
             if (face.IsHidden == hide)
             {
                 continue;
@@ -1313,8 +1303,9 @@ public partial class Scene3DView : UserControl
     }
 
     /// <summary>
-    /// Tramo de pared con su material original. Al ocultarlo se quitan los
-    /// materiales (WPF deja de dibujarlo) y al mostrarlo se restauran.
+    /// Tramo de pared con su material original. Al recortarlo se quitan los
+    /// materiales (WPF deja de dibujarlo) y se muestra su zócalo bajo, si lo
+    /// tiene; al mostrarlo se restauran.
     /// </summary>
     private sealed class WallVisual
     {
@@ -1323,6 +1314,14 @@ public partial class Scene3DView : UserControl
             Wall = wall;
             Visual = Scene3DVisualBuilder.BuildVisual(wall.Box);
             VisibleMaterial = Visual.Model.Material;
+            if (wall.StartsAtFloor && !wall.IsDoor)
+            {
+                // El zócalo empieza sin material: solo se ve cuando el tramo se recorta.
+                var cutaway_box = Scene3DWallCulling.CreateCutawayBox(wall);
+                Cutaway = Scene3DVisualBuilder.BuildVisual(cutaway_box).Model;
+                Cutaway.Material = null;
+                Cutaway.BackMaterial = null;
+            }
         }
 
         public Scene3DWallBox Wall { get; }
@@ -1330,6 +1329,8 @@ public partial class Scene3DView : UserControl
         public Scene3DVisual Visual { get; }
 
         public Material? VisibleMaterial { get; }
+
+        public GeometryModel3D? Cutaway { get; }
 
         public bool IsHidden { get; set; }
     }
