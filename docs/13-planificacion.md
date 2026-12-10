@@ -288,6 +288,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-10.02 | 10 h | Corte 3D: puertas y aberturas se ocultan con su pared, zócalo de 12 cm y paredes que tapan el foco; se retiran los marcadores de artículos 3D. Asas de tamaño por eje en la cara visible, selección de sub muebles en dos clics, campos numéricos solo con dígitos aplicados con `Enter` o al salir, menú contextual 3D y duplicado de espacios sin artículos (`DuplicateSpaceHandler`, también en 2D). Suite con T-14.12 integrado: 1.597 pruebas (957 Domain, 640 Desktop). |
 | 2026-12-10 | T-12.06 (paleta) | 2 h | Paleta de herramientas con iconos propios, descripciones emergentes con nombre, uso y atajo, y grupo «Estructura». Se quita el texto de ayuda fijo bajo la paleta y se compactan los botones para que entren sin desplazamiento; los avisos del dibujo quedan en un recuadro que solo aparece cuando hacen falta. Deshacer, rehacer y girar con iconos de línea. 8 pruebas nuevas. |
 | 2026-12-10 | T-12.06 (tabla) | 1,5 h | Tabla de contenido inferior: columnas redimensionables, ajuste al contenido con doble clic, franjas alternas y marco redondeado. 3 pruebas nuevas (`GridViewColumnFitTests`). |
+| 2026-12-10 | T-12.06 (icono) | 0,5 h | Icono de la barra de tareas desde el primer arranque: al mostrarse el login y la ventana principal se reenvía el icono grande y pequeño (`AppWindowIcon`, WM_SETICON). 2 pruebas nuevas. |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 
