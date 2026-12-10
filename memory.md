@@ -44,7 +44,7 @@ Resultado tras T-14.13 (2026-12-10, Debug): 1.723 pruebas (Domain 1.011, Desktop
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
-- F10: T-10.01 y T-10.02 terminadas; sigue T-10.05 (historial). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
+- F10: terminada (T-10.05, historial unificado). Sigue F12 (T-12.01 a T-12.05). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14: T-14.01 a T-14.06 y T-14.08 a T-14.13 terminadas; sigue T-14.07 (pruebas integrales). Sin paquetes nuevos.
 - F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
@@ -54,10 +54,9 @@ Resultado tras T-14.13 (2026-12-10, Debug): 1.723 pruebas (Domain 1.011, Desktop
 |---|---|
 | 2026-10-14–12-04 | Dominio, casos de uso, interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas, movimiento 3D, plano único y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
-| 2026-12-10 | T-10.02: corte 3D de puertas/aberturas con su pared, marcadores 3D retirados, asas por eje, selección en dos clics, campos numéricos, menú contextual y `DuplicateSpaceHandler`. Suite de 1.597. |
-| 2026-12-10 | T-3.11: `DeleteLot` (CU-36), `DeleteItemCommand.DeleteActiveLots`, «−1» y papelera por lote. Suite de 1.612 (964 Domain, 648 Desktop). |
-| 2026-12-10 | Plano 2D: sub espacios en dos clics, margen de paneo y zoom al centro, imanes de paredes (`PlanWallSnapCalculator`, `Alt` libre) y búsqueda en dorado; asas 3D chicas y ayuda que se oculta. |
+| 2026-12-10 | T-10.02 (asas, menú contextual, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`) y ajustes del plano 2D (dos clics, paneo, imanes de paredes, búsqueda en dorado). |
 | 2026-12-10 | T-12.07: paneles desplegables, préstamos rediseñados (filtros con contadores, plazos, devolución en la tarjeta), flecha para subir de nivel y sub muebles al primer clic. |
 | 2026-12-10 | T-9.12: 6 pruebas integrales del editor; la vista 3D vuelve a leer el diseño al abrirse (antes mostraba la posición previa a un cambio en 2D). Suite de 1.674. |
 | 2026-12-10 | T-14.13: préstamos desde el chat: prestar (`/prestar`), consultar (`/prestamos`) y devolver (`/devolver`, `AssistantLoanReturnHandler`) con botones; la búsqueda dice a quién se prestó. Suite de 1.723. |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
+| 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`, botones y estado «Deshecho: …»); solo se vacía al cambiar de nivel o eliminar un espacio. |

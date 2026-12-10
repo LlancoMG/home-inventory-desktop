@@ -784,14 +784,16 @@
                 <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding UndoPlanCommand}"
-                        ToolTip="Deshacer el último cambio (Ctrl+Z)"
+                        ToolTip="{Binding UndoPlanToolTip}"
+                        ToolTipService.ShowOnDisabled="True"
                         AutomationProperties.Name="Deshacer último cambio">
                         <Path Data="{StaticResource IconUndoGeometry}" Style="{StaticResource IconGlyph}" />
                         </Button>
                 <Button
                         Style="{StaticResource IconButton}"
                         Command="{Binding RedoPlanCommand}"
-                        ToolTip="Rehacer el último cambio (Ctrl+Y)"
+                        ToolTip="{Binding RedoPlanToolTip}"
+                        ToolTipService.ShowOnDisabled="True"
                         AutomationProperties.Name="Rehacer último cambio">
                         <Path Data="{StaticResource IconRedoGeometry}" Style="{StaticResource IconGlyph}" />
                         </Button>

@@ -177,7 +177,7 @@ Las tareas T-6.01 a T-6.12 se completaron entre el 2026-11-01 y el 2026-11-08 en
 
 - [x] **T-10.01** Mover espacios con el mouse sobre el plano de suelo (altura con tecla modificadora) · 10 h · S · Claude (2026-11-30)
 - [x] **T-10.02** Rotar y redimensionar con manipuladores · 8 h · S · Claude (2026-12-10)
-- [ ] **T-10.05** Deshacer y rehacer unificado entre 2D y 3D · 2 h · S · Claude
+- [x] **T-10.05** Deshacer y rehacer unificado entre 2D y 3D · 2 h · S · Claude (2026-12-10)
 
 ### F11 · Seguridad y respaldo (42 h)
 
@@ -297,6 +297,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 | 2026-12-10 | T-11.05 | 1 h | Por decisión del usuario, las cabeceras de seguridad HTTP se marcan como no aplicables (sin API HTTP desde ADR-024). La CI ahora falla si hay paquetes vulnerables, directos o transitivos (lee el JSON de `dotnet list package --vulnerable`), y `.github/dependabot.yml` revisa cada semana NuGet y Actions. Revisión local del 2026-12-10: ningún proyecto tiene paquetes vulnerables. |
 | 2026-12-10 | Revisión T-11.03 | 1 h | Pedido del usuario tras la revisión visual: alta de cuentas con rol desde el panel «Seguridad y respaldo» (`RegisterUserCommand.Role`, solo administradores; `SessionService.CreateAccountAsync` no cambia la sesión). 3 pruebas nuevas. |
 | 2026-12-10 | T-11.06 | 0 h | Retirada por decisión del usuario: no se agrega la autenticación en dos pasos (TOTP) y la tarea se quitó del plan. F11 cierra con T-11.01 a T-11.05. |
+| 2026-12-10 | T-10.05 | 2 h | Historial único de deshacer/rehacer entre 2D, 3D, paredes, puertas y aberturas: cada paso tiene descripción (`IPlanHistoryCommand.Description`, `PlanHistoryText`), visible en la descripción emergente de los botones y en la barra de estado («Deshecho: …»). El historial ya no se vacía al recargar el mismo nivel (duplicar o crear sub muebles en 3D, formularios, artículos, cambio 2D/3D); se vacía al cambiar de nivel o eliminar un espacio. 12 pruebas nuevas (`PlanHistoryDescriptionTests`). |
 
 Al terminar cada fase se compara horas reales contra estimadas y se ajusta el calendario.
 

@@ -19,12 +19,16 @@ public sealed class PlanOpeningsCommand : IPlanHistoryCommand
     public PlanOpeningsCommand(
         PlanOpeningsSnapshot before,
         PlanOpeningsSnapshot after,
-        Func<PlanOpeningsSnapshot, Task<bool>> apply)
+        Func<PlanOpeningsSnapshot, Task<bool>> apply,
+        string description = PlanHistoryText.default_description)
     {
         Before = before ?? throw new ArgumentNullException(nameof(before));
         After = after ?? throw new ArgumentNullException(nameof(after));
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
+        Description = PlanHistoryText.Normalize(description);
     }
+
+    public string Description { get; }
 
     public PlanOpeningsSnapshot Before { get; }
 

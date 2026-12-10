@@ -16,6 +16,9 @@ public sealed record PlanLayoutChange(PlanLayoutSnapshot Before, PlanLayoutSnaps
 /// <summary>Cambio del plano que se puede deshacer y rehacer.</summary>
 public interface IPlanHistoryCommand
 {
+    /// <summary>Qué hace el cambio, para mostrarlo en los botones y en el estado.</summary>
+    string Description { get; }
+
     Task<bool> UndoAsync();
 
     Task<bool> RedoAsync();
@@ -30,18 +33,21 @@ public sealed class PlanLayoutCommand : IPlanHistoryCommand
     public PlanLayoutCommand(
         PlanLayoutSnapshot before,
         PlanLayoutSnapshot after,
-        Func<PlanLayoutSnapshot, Task<bool>> apply_layout)
+        Func<PlanLayoutSnapshot, Task<bool>> apply_layout,
+        string description = PlanHistoryText.default_description)
         : this(
             [new PlanLayoutChange(
                 before ?? throw new ArgumentNullException(nameof(before)),
                 after ?? throw new ArgumentNullException(nameof(after)))],
-            apply_layout)
+            apply_layout,
+            description)
     {
     }
 
     public PlanLayoutCommand(
         IReadOnlyList<PlanLayoutChange> changes,
-        Func<PlanLayoutSnapshot, Task<bool>> apply_layout)
+        Func<PlanLayoutSnapshot, Task<bool>> apply_layout,
+        string description = PlanHistoryText.default_description)
     {
         ArgumentNullException.ThrowIfNull(changes);
         if (changes.Count == 0)
@@ -51,7 +57,10 @@ public sealed class PlanLayoutCommand : IPlanHistoryCommand
 
         _changes = changes;
         _apply_layout = apply_layout ?? throw new ArgumentNullException(nameof(apply_layout));
+        Description = PlanHistoryText.Normalize(description);
     }
+
+    public string Description { get; }
 
     /// <summary>Todos los diseños que se aplican juntos, en orden.</summary>
     public IReadOnlyList<PlanLayoutChange> Changes => _changes;
@@ -92,6 +101,12 @@ public sealed class PlanLayoutHistory
     public bool CanUndo => _undo.Count > 0;
 
     public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>Descripción del cambio que se desharía, o <c>null</c> si no hay.</summary>
+    public string? UndoDescription => _undo.Count > 0 ? _undo[^1].Description : null;
+
+    /// <summary>Descripción del cambio que se reharía, o <c>null</c> si no hay.</summary>
+    public string? RedoDescription => _redo.Count > 0 ? _redo[^1].Description : null;
 
     public void Record(IPlanHistoryCommand command)
     {
@@ -158,4 +173,26 @@ public sealed class PlanLayoutHistory
         commands.RemoveAt(commands.Count - 1);
         return command;
     }
+}
+
+/// <summary>Textos comunes del historial del plano 2D y del editor 3D.</summary>
+public static class PlanHistoryText
+{
+    public const string default_description = "cambio del plano";
+
+    /// <summary>
+    /// Quita espacios y el punto final para usar la descripción dentro de otra
+    /// frase («Deshacer: …»). Si queda vacía usa la genérica.
+    /// </summary>
+    public static string Normalize(string? description)
+    {
+        var trimmed_description = (description ?? string.Empty).Trim().TrimEnd('.').Trim();
+        return trimmed_description.Length == 0 ? default_description : trimmed_description;
+    }
+
+    /// <summary>Texto del botón, con la descripción del cambio si hay uno.</summary>
+    public static string ToolTip(string action, string? description, string shortcut) =>
+        description is null
+            ? $"{action} el último cambio ({shortcut})"
+            : $"{action}: {description} ({shortcut})";
 }

@@ -397,6 +397,14 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Rehace el último cambio deshecho del plano.</summary>
     public AsyncRelayCommand RedoPlanCommand { get; }
 
+    /// <summary>Descripción del botón deshacer: nombra el cambio, venga del plano 2D o del editor 3D.</summary>
+    public string UndoPlanToolTip =>
+        PlanHistoryText.ToolTip("Deshacer", _plan_history.UndoDescription, "Ctrl+Z");
+
+    /// <summary>Descripción del botón rehacer con el cambio que se volvería a aplicar.</summary>
+    public string RedoPlanToolTip =>
+        PlanHistoryText.ToolTip("Rehacer", _plan_history.RedoDescription, "Ctrl+Y");
+
     public Task? PendingSearchTask => _pending_search_task;
 
     public SpaceDto? SelectedSpace
@@ -1823,6 +1831,10 @@ public sealed class MainViewModel : ObservableObject
         {
             SetScene3DSelection(null);
         }
+        // El historial es uno solo para el plano 2D y el editor 3D (T-10.05):
+        // recargar el mismo nivel (duplicar, crear un sub mueble, editar en el
+        // formulario o pasar entre vistas) lo conserva; solo cambiar de nivel lo vacía.
+        var is_same_plan_level = _plan_view_space_id == space_id;
         var layout_result = await _inventory_service.GetSpaceLayoutAsync(space_id, cancellation_token);
         _plan_layout = layout_result.IsSuccess ? layout_result.Value! : [];
         _selected_plan_wall_index = -1;
@@ -1846,7 +1858,7 @@ public sealed class MainViewModel : ObservableObject
             contents.ChildSpaces,
             nested_spaces,
             search_highlight_space_id,
-            clear_history: !preserve_plan_history);
+            clear_history: !preserve_plan_history && !is_same_plan_level);
         await RefreshContentRowsAsync(null, cancellation_token);
 
         if (IsScene3DMode)
@@ -2786,7 +2798,11 @@ public sealed class MainViewModel : ObservableObject
         var after = moved_space.CommittedLayout;
         if (before != after)
         {
-            _plan_history.Record(new PlanLayoutCommand(before, after, ApplyPlanLayoutSnapshotAsync));
+            _plan_history.Record(new PlanLayoutCommand(
+                before,
+                after,
+                ApplyPlanLayoutSnapshotAsync,
+                $"mover «{moved_space.Name}» a «{new_parent.Name}»"));
             RaisePlanHistoryChanged();
         }
 
@@ -3503,7 +3519,8 @@ public sealed class MainViewModel : ObservableObject
                     committed_transform,
                     snapshot => UpdateScene3DSpaceAsync(
                         snapshot,
-                        record_history: false)));
+                        record_history: false),
+                    $"«{space.Name}» editado en 3D"));
                 RaisePlanHistoryChanged();
             }
         }
@@ -3640,7 +3657,10 @@ public sealed class MainViewModel : ObservableObject
             .ToList();
         if (changes.Count > 0)
         {
-            _plan_history.Record(new PlanLayoutCommand(changes, ApplyPlanLayoutSnapshotAsync));
+            _plan_history.Record(new PlanLayoutCommand(
+                changes,
+                ApplyPlanLayoutSnapshotAsync,
+                $"girar «{plan_space.Name}» con su contenido"));
             RaisePlanHistoryChanged();
         }
 
@@ -3718,7 +3738,8 @@ public sealed class MainViewModel : ObservableObject
                 _plan_history.Record(new PlanLayoutCommand(
                     previous_layout,
                     current_layout,
-                    ApplyPlanLayoutSnapshotAsync));
+                    ApplyPlanLayoutSnapshotAsync,
+                    $"«{plan_space.Name}» {action_description}"));
                 RaisePlanHistoryChanged();
             }
         }
@@ -3728,17 +3749,21 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task UndoPlanAsync()
     {
+        var description = _plan_history.UndoDescription;
         if (await _plan_history.UndoAsync())
         {
             RaisePlanHistoryChanged();
+            StatusMessage = $"Deshecho: {description}. {StatusMessage}";
         }
     }
 
     private async Task RedoPlanAsync()
     {
+        var description = _plan_history.RedoDescription;
         if (await _plan_history.RedoAsync())
         {
             RaisePlanHistoryChanged();
+            StatusMessage = $"Rehecho: {description}. {StatusMessage}";
         }
     }
 
@@ -3820,6 +3845,8 @@ public sealed class MainViewModel : ObservableObject
     {
         UndoPlanCommand.RaiseCanExecuteChanged();
         RedoPlanCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(UndoPlanToolTip));
+        OnPropertyChanged(nameof(RedoPlanToolTip));
     }
 
     private void ApplyPlanScale()
@@ -4583,7 +4610,8 @@ public sealed class MainViewModel : ObservableObject
         _plan_history.Record(new PlanOpeningsCommand(
             new PlanOpeningsSnapshot(space_id, before),
             new PlanOpeningsSnapshot(space_id, after),
-            ApplyPlanOpeningsSnapshotAsync));
+            ApplyPlanOpeningsSnapshotAsync,
+            status_message));
         RaisePlanHistoryChanged();
 
         await ReloadPlanLevelAfterDoorAsync();
@@ -6016,6 +6044,10 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
+        // El borrado no entra al historial: los pasos guardados podrían apuntar
+        // al espacio eliminado o a su contenido y quedarían sin poder aplicarse.
+        _plan_history.Clear();
+        RaisePlanHistoryChanged();
         await RefreshTreeAsync();
 
         // El plano principal no cambia al eliminar: se recarga la casa y, si
