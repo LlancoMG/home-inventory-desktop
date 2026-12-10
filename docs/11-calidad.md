@@ -102,6 +102,7 @@ La primera evaluación con 50.000 artículos supera la meta de 2 s (2,8 s) porqu
 - **Serilog** a archivos locales rotativos en `logs\`, con niveles y plantillas estructuradas.
 - Manejo global de excepciones en el escritorio: mensaje amable al usuario y detalle técnico al registro.
 - Pantalla de «Registro de errores» opcional en Ajustes.
+- Implementado en `T-12.02` (2026-12-10): `AppLog` con Serilog 4.4.0 y `Serilog.Sinks.File` 7.0.0 en `%LOCALAPPDATA%\InventarioDelHogar\logs` (un archivo por día, 10 MB, 14 días), `LogRedactor` para ocultar tokens y claves, `UnhandledErrorPolicy` para el aviso amable y `ErrorLogWindow` en Configuración. Detalle en el documento 07 §8.4.
 - Sin telemetría ni envío de datos a terceros. La única excepción opt-in es el asistente: envía texto o fotos a Gemini y usa Telegram como transporte, con aviso previo. Sus registros no incluyen tokens, claves, imágenes ni el texto completo.
 
 ## 9. Definición de terminado (resumen)

@@ -24,10 +24,27 @@ public partial class App : System.Windows.Application
     private bool _assistant_error_shown;
     private bool _is_exiting;
 
+    private readonly UnhandledErrorPolicy _error_policy = new();
+
     public App()
     {
+        ConfigureLog();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private static void ConfigureLog()
+    {
+        try
+        {
+            AppLog.Configure(AppLog.ResolveLogsDirectory(DesktopPaths.ResolveDataDirectory()));
+            AppLog.Information("App", $"Inicio de la versión {typeof(App).Assembly.GetName().Version}.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Sin carpeta de registros la app funciona igual; solo no deja rastro.
+        }
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -162,7 +179,7 @@ public partial class App : System.Windows.Application
             startup_window?.Close();
             LogException("Startup", exception);
             MessageBox.Show(
-                $"No se pudo iniciar la aplicación.\n\n{exception.Message}\n\nRevisa crash.log para más detalles.",
+                UnhandledErrorPolicy.BuildStartupMessage(exception, AppLog.LogsDirectory),
                 "Inventario del Hogar",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -207,6 +224,8 @@ public partial class App : System.Windows.Application
 
         StopBackupScheduler();
         base.OnExit(e);
+        AppLog.Information("App", $"Cierre con código {e.ApplicationExitCode}.");
+        AppLog.Close();
     }
 
     // Un respaldo en curso se cancela: el archivo .partial no queda como respaldo.
@@ -347,28 +366,41 @@ public partial class App : System.Windows.Application
         Shutdown(0);
     }
 
+    // Un error en la interfaz se registra y se avisa con un mensaje amable; la
+    // app sigue abierta en lugar de cerrarse sin explicación.
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        LogException("DispatcherUnhandledException", e.Exception);
+        if (_is_exiting)
+        {
+            LogException("DispatcherUnhandledException", e.Exception);
+            return;
+        }
+
+        _error_policy.Report(
+            "DispatcherUnhandledException",
+            e.Exception,
+            message => MessageBox.Show(message, UnhandledErrorPolicy.title, MessageBoxButton.OK, MessageBoxImage.Warning));
+        e.Handled = true;
     }
 
     private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         if (e.ExceptionObject is Exception ex)
         {
-            LogException("AppDomainUnhandledException", ex);
+            AppLog.Fatal("AppDomainUnhandledException", ex);
+        }
+
+        if (e.IsTerminating)
+        {
+            AppLog.Close();
         }
     }
 
-    private static void LogException(string source, Exception ex)
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        try
-        {
-            var logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "crash.log");
-            File.AppendAllText(logPath, $"[{DateTime.UtcNow:O}] [{source}] {ex}\n\n");
-        }
-        catch
-        {
-        }
+        LogException("UnobservedTaskException", e.Exception);
+        e.SetObserved();
     }
+
+    private static void LogException(string source, Exception ex) => AppLog.Error(source, ex);
 }

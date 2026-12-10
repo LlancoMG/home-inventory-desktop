@@ -66,6 +66,13 @@ public partial class PreferencesPanel : UserControl, IPanelContent
     private void OnCancelClick(object sender, RoutedEventArgs e) =>
         CloseRequested?.Invoke(this, EventArgs.Empty);
 
+    private void OnErrorLogClick(object sender, RoutedEventArgs e)
+    {
+        var window = ErrorLogWindow.Create();
+        window.Owner = OwnerWindow;
+        window.ShowDialog();
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_assistant_host is not null)

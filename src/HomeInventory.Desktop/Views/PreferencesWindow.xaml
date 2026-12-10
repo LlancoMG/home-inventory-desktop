@@ -152,6 +152,18 @@
           </StackPanel>
         </Border>
 
+        <TextBlock Text="REGISTRO DE ERRORES" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
+        <TextBlock Text="Si algo falla, el detalle técnico queda guardado en esta PC. Nunca incluye tokens, claves ni contraseñas."
+                   Style="{StaticResource MutedText}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+        <Button x:Name="ErrorLogButton"
+                Content="Ver registro de errores"
+                Style="{StaticResource BaseButton}"
+                HorizontalAlignment="Left"
+                MinWidth="200"
+                Click="OnErrorLogClick" />
+
         <TextBlock x:Name="ErrorText"
                    Foreground="{DynamicResource DangerBrush}"
                    TextWrapping="Wrap"

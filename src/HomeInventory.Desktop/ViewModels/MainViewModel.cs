@@ -1476,6 +1476,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
+        AppLog.Error(nameof(MainViewModel), exception);
         StatusMessage = exception.Message;
         _dialog_service.ShowError($"Ocurrió un error inesperado: {exception.Message}");
     }
