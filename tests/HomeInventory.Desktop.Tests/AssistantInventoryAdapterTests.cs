@@ -108,6 +108,59 @@ public sealed class AssistantInventoryAdapterTests
     }
 
     [Fact]
+    public async Task PhotoLoadFlow_WithBox_StoresCroppedEncryptedPhotoAsPrimary()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var home_id = await context.CreateHomeAsync("Casa");
+        var room_id = await context.CreateRoomAsync(home_id, "Cocina");
+        await context.CreateFurnitureAsync(room_id, "Heladera");
+        var adapter = new AssistantInventoryAdapter(context.Database, clock: context.Clock);
+        var model = new FakePhotoModel(new AssistantPhotoAnalysis([
+            new AssistantDetectedItem(
+                "Yogur",
+                "Comida",
+                null,
+                1m,
+                "unit",
+                Confidence: 0.95m,
+                Box: new AssistantBoundingBox(0, 0, 500, 250))
+        ]));
+        var handler = new AssistantPhotoLoadHandler(
+            new FakePhotoGateway(CreateJpegBytes(1600, 1200)),
+            new SkiaAssistantPhotoSanitizer(),
+            model,
+            adapter,
+            context.Clock);
+
+        var start = await handler.StartFromPhotoAsync(700, CreatePhoto());
+        var preview = await handler.HandleCallbackAsync(
+            700,
+            start.Value![0].Buttons.First(b => b.Label == "📍 Heladera").CallbackData);
+        var confirmed = await handler.HandleCallbackAsync(
+            700,
+            preview.Value![0].Buttons.First(b => b.Label == AssistantText.save_label).CallbackData);
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+        Assert.Contains("📸 foto recortada", confirmed.Value![0].Text);
+
+        var summary = Assert.Single((await context.Service.SearchAsync("Yogur")).Value!.Results);
+        var detail = await context.GetItemDetailAsync(summary.ItemId);
+        Assert.NotNull(detail.PrimaryAttachmentId);
+
+        string storage_path;
+        await using (var db_context = context.Database.CreateContext())
+        {
+            storage_path = db_context.Attachments.Single().StoragePath;
+        }
+
+        var stored = await context.Database.CreatePhotoStorageService().ReadPhotoAsync(storage_path);
+        Assert.NotNull(stored);
+        using var decoded = SKBitmap.Decode(stored);
+        // El recorte (un cuarto de ancho y la mitad de alto, más margen) es más chico que la foto.
+        Assert.InRange(decoded.Width, 400, 500);
+        Assert.InRange(decoded.Height, 600, 700);
+    }
+
+    [Fact]
     public async Task TextLoadFlow_ConfirmAndOptionalFields_PersistsAndListsFood()
     {
         await using var context = await DesktopTestContext.CreateAsync();

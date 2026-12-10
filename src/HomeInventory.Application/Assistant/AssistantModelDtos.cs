@@ -21,7 +21,37 @@ public sealed record AssistantDetectedItem(
     DateOnly? ExpiryDate = null,
     string? Barcode = null,
     IReadOnlyDictionary<string, string>? Attributes = null,
-    decimal Confidence = 0m);
+    decimal Confidence = 0m,
+    AssistantBoundingBox? Box = null);
+
+/// <summary>
+/// Recuadro de un artículo dentro de la foto, en la escala 0–1000 que usa
+/// Gemini (<c>[ymin, xmin, ymax, xmax]</c>). Sirve para recortar la foto y
+/// guardar solo el artículo.
+/// </summary>
+public sealed record AssistantBoundingBox(int Top, int Left, int Bottom, int Right)
+{
+    public const int scale = 1000;
+    public const int minimum_side = 20;
+
+    /// <summary>
+    /// Ajusta los valores a la escala y descarta recuadros invertidos o
+    /// demasiado chicos para ser útiles.
+    /// </summary>
+    public static AssistantBoundingBox? TryCreate(int top, int left, int bottom, int right)
+    {
+        top = Math.Clamp(top, 0, scale);
+        left = Math.Clamp(left, 0, scale);
+        bottom = Math.Clamp(bottom, 0, scale);
+        right = Math.Clamp(right, 0, scale);
+        if (bottom - top < minimum_side || right - left < minimum_side)
+        {
+            return null;
+        }
+
+        return new AssistantBoundingBox(top, left, bottom, right);
+    }
+}
 
 public sealed record AssistantPhotoAnalysis(IReadOnlyList<AssistantDetectedItem> Items);
 

@@ -41,6 +41,16 @@ public interface IAssistantInventory
         int? days,
         CancellationToken cancellation_token = default);
 
+    /// <summary>
+    /// Adjunta una foto (ya saneada y recortada) a un artículo. Se guarda
+    /// cifrada con el resto de las fotos de la app; si es la primera, queda
+    /// como principal.
+    /// </summary>
+    Task<Result> AttachItemPhotoAsync(
+        Guid item_id,
+        AssistantPhotoContent photo,
+        CancellationToken cancellation_token = default);
+
     Task<Result> UpdateItemAsync(
         AssistantItemUpdate update,
         CancellationToken cancellation_token = default);

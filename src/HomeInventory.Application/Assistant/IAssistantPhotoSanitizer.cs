@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 
 namespace HomeInventory.Application.Assistant;
 
@@ -10,4 +10,10 @@ namespace HomeInventory.Application.Assistant;
 public interface IAssistantPhotoSanitizer
 {
     Result<AssistantPhotoContent> Sanitize(AssistantPhotoContent raw_photo);
+
+    /// <summary>
+    /// Recorta una foto ya saneada al recuadro del artículo, con un pequeño
+    /// margen, y la devuelve como JPEG sin metadatos.
+    /// </summary>
+    Result<AssistantPhotoContent> Crop(AssistantPhotoContent sanitized_photo, AssistantBoundingBox box);
 }

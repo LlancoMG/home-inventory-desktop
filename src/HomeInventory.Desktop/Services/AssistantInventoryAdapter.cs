@@ -1,11 +1,14 @@
 ﻿using System.Globalization;
+using System.IO;
 using System.Text;
 using HomeInventory.Application.Assistant;
+using HomeInventory.Application.Attachments;
 using HomeInventory.Application.Categories;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
 using HomeInventory.Application.Stock;
 using HomeInventory.Desktop.Data;
+using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Notifications;
 using HomeInventory.Domain.Spaces;
@@ -538,6 +541,32 @@ public sealed class AssistantInventoryAdapter : IAssistantInventory
 
         return Result<AssistantExpiryReport>.Success(
             new AssistantExpiryReport(today, window, expiring));
+    }
+
+    public async Task<Result> AttachItemPhotoAsync(
+        Guid item_id,
+        AssistantPhotoContent photo,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(photo);
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        var handler = new AttachPhotoHandler(
+            db_context,
+            _database.CreatePhotoStorageService(),
+            _current_user,
+            _clock);
+        using var stream = new MemoryStream(photo.JpegBytes, writable: false);
+        var attached = await handler.HandleAsync(
+            new AttachPhotoCommand(
+                item_id,
+                AttachmentOwnerType.Item,
+                stream,
+                "telegram.jpg",
+                photo.MimeType),
+            cancellation_token);
+        return attached.IsSuccess
+            ? Result.Success()
+            : Result.Failure(attached.Error!);
     }
 
     public async Task<Result> UpdateItemAsync(

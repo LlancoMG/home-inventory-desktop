@@ -34,6 +34,11 @@ public static class AssistantErrors
         "La opción ya no es válida.",
         ErrorType.Validation);
 
+    public static readonly Error InvalidItemName = new(
+        "Assistant.InvalidItemName",
+        "El nombre no puede quedar vacío ni superar los 200 caracteres.",
+        ErrorType.Validation);
+
     public static readonly Error DestinationRequired = new(
         "Assistant.DestinationRequired",
         "Elegí un destino antes de confirmar.",
