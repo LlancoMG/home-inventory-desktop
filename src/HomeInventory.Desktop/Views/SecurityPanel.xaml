@@ -144,6 +144,38 @@
                       SelectedValuePath="Value"
                       AutomationProperties.Name="Rol nuevo" />
           </DockPanel>
+
+          <TextBlock Text="NUEVA CUENTA" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+          <TextBlock Text="Crea la cuenta de otra persona con su rol. Después esa persona entra con su usuario y contraseña desde el inicio de sesión."
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,8" />
+          <TextBlock Text="Usuario" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox x:Name="NewUsernameBox" Margin="0,0,0,8" AutomationProperties.Name="Usuario de la cuenta nueva" />
+          <TextBlock Text="Nombre visible (opcional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox x:Name="NewDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="Nombre visible de la cuenta nueva" />
+          <TextBlock Text="Contraseña" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <PasswordBox x:Name="NewPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="Contraseña de la cuenta nueva" />
+          <TextBlock Text="Repetir contraseña" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <PasswordBox x:Name="NewPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="Repetir la contraseña de la cuenta nueva" />
+          <TextBlock Text="Mínimo 8 caracteres, con al menos una letra y un número."
+                     Style="{StaticResource MutedText}"
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,8" />
+          <TextBlock Text="Rol" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <DockPanel>
+            <Button x:Name="CreateAccountButton"
+                    DockPanel.Dock="Right"
+                    Content="Crear cuenta"
+                    Style="{StaticResource PrimaryButton}"
+                    Margin="8,0,0,0"
+                    Click="OnCreateAccountClick" />
+            <ComboBox x:Name="NewRoleBox"
+                      DisplayMemberPath="Label"
+                      SelectedValuePath="Value"
+                      AutomationProperties.Name="Rol de la cuenta nueva" />
+          </DockPanel>
         </StackPanel>
       </Border>
 

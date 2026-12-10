@@ -22,7 +22,12 @@ public sealed record UserAccountDto(
         user.Role);
 }
 
-public sealed record RegisterUserCommand(string Username, string? DisplayName, string Password);
+/// <summary>
+/// Alta de una cuenta. <c>Role</c> solo lo elige un administrador que crea la
+/// cuenta para otra persona; sin él rige la regla habitual (primera cuenta
+/// Administrador, las siguientes Editor).
+/// </summary>
+public sealed record RegisterUserCommand(string Username, string? DisplayName, string Password, UserRole? Role = null);
 
 public sealed record LoginCommand(string Username, string Password);
 

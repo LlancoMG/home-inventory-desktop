@@ -74,6 +74,22 @@ public sealed class RoleTests : IDisposable
     }
 
     [Fact]
+    public async Task RegisterUser_WithRole_OnlyAnAdministratorChoosesIt()
+    {
+        var admin_id = await AddUserAsync("ana", UserRole.Administrator);
+        await using var db_context = CreateContext(admin_id);
+        var as_admin = new RegisterUserHandler(db_context, new CurrentUser(admin_id, _household_id, UserRole.Administrator), new PlainPasswordHasher(), _clock);
+        var as_editor = new RegisterUserHandler(db_context, new CurrentUser(admin_id, _household_id, UserRole.Editor), new PlainPasswordHasher(), _clock);
+
+        var reader = await as_admin.HandleAsync(new RegisterUserCommand("lector", "Lector", "clave1234", UserRole.ReadOnly));
+        var denied = await as_editor.HandleAsync(new RegisterUserCommand("otro", null, "clave1234", UserRole.Administrator));
+
+        Assert.Equal(UserRole.ReadOnly, reader.Value!.Role);
+        Assert.Equal(RolePolicy.AdministratorRequired, denied.Error);
+        Assert.False(await db_context.UserAccounts.AnyAsync(user => user.Username == "otro"));
+    }
+
+    [Fact]
     public async Task ChangeUserRole_AdministratorChangesOthersButKeepsOneAdministrator()
     {
         var admin = await AddUserAsync("ana", UserRole.Administrator);

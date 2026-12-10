@@ -101,6 +101,61 @@ public sealed class RoleDesktopTests
     }
 
     [Fact]
+    public async Task SecurityPanel_CreatesAReadOnlyAccountThatCanLogIn()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var session = new SessionService(context.Database, new Pbkdf2PasswordHasher());
+        var admin = (await session.RegisterAsync("ana", "Ana", "clave1234")).Value!;
+        await session.LoginAsync("ana", "clave1234");
+        var security = new SecurityService(context.Database);
+
+        BackupTests.RunOnStaWithDispatcher(async () =>
+        {
+            var panel = new SecurityPanel(security, new FakeDialogService(), () => null, () => { }, null, session);
+            await panel.RefreshMembersAsync();
+            Assert.Equal(UserRole.ReadOnly, ((ComboBox)panel.FindName("NewRoleBox")).SelectedValue);
+
+            ((TextBox)panel.FindName("NewUsernameBox")).Text = "lector";
+            ((TextBox)panel.FindName("NewDisplayNameBox")).Text = "Lector";
+            ((PasswordBox)panel.FindName("NewPasswordBox")).Password = "clave1234";
+            ((PasswordBox)panel.FindName("NewPasswordConfirmBox")).Password = "otra1234";
+            await panel.CreateAccountAsync();
+            Assert.Contains("no coinciden", ((TextBlock)panel.FindName("ErrorText")).Text);
+
+            ((PasswordBox)panel.FindName("NewPasswordConfirmBox")).Password = "clave1234";
+            await panel.CreateAccountAsync();
+            Assert.Contains("Solo lectura", ((TextBlock)panel.FindName("MessageText")).Text);
+            Assert.Equal(string.Empty, ((TextBox)panel.FindName("NewUsernameBox")).Text);
+            var members = (ListBox)panel.FindName("MembersList");
+            Assert.Equal(2, members.Items.Count);
+            Assert.Equal("Lector", ((MemberRow)members.SelectedItem).DisplayName);
+        });
+
+        // La sesión del administrador no cambió; la persona entra luego con su cuenta limitada.
+        Assert.Equal(admin.Id, session.UserId);
+        var login = await session.LoginAsync("lector", "clave1234");
+        Assert.True(login.IsSuccess);
+        Assert.Equal(UserRole.ReadOnly, session.Role);
+    }
+
+    [Fact]
+    public async Task CreateAccountAsync_RequiresAnAdministratorSession()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var session = new SessionService(context.Database, new Pbkdf2PasswordHasher());
+        await session.RegisterAsync("ana", null, "clave1234");
+        await session.RegisterAsync("beto", null, "clave1234");
+
+        await session.LoginAsync("beto", "clave1234");
+        var as_editor = await session.CreateAccountAsync("carla", null, "clave1234", UserRole.Administrator);
+        session.Logout();
+        var without_session = await session.CreateAccountAsync("carla", null, "clave1234", UserRole.Editor);
+
+        Assert.Equal(RolePolicy.AdministratorRequired, as_editor.Error);
+        Assert.True(without_session.IsFailure);
+    }
+
+    [Fact]
     public async Task SecurityPanel_WithoutSession_HidesUsersSection()
     {
         await using var context = await DesktopTestContext.CreateAsync();

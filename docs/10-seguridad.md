@@ -68,7 +68,7 @@ Los datos de hoy son poco sensibles y el uso es personal, así que la seguridad 
 
 - El control está en la persistencia y no solo en la interfaz: `AppDbContext` lee de la base el rol de la cuenta de la sesión en cada guardado y rechaza cualquier cambio que el rol no permita. Así lo cumplen todos los casos de uso, incluido el asistente de Telegram cuando el chat está vinculado a una cuenta de solo lectura. Un cambio de rol rige desde el próximo guardado.
 - Las operaciones de administración (`ChangeUserRole`, `UpdateHousehold`) piden Administrador en el caso de uso, y el panel «Seguridad y respaldo» solo se abre con esa cuenta. El hogar no puede quedar sin administradores.
-- Las cuentas creadas antes de los roles quedaron como Administrador para no perder permisos; la primera cuenta de un hogar nuevo también. Las siguientes se crean como Editor y un administrador puede cambiarlas.
+- Las cuentas creadas antes de los roles quedaron como Administrador para no perder permisos; la primera cuenta de un hogar nuevo también. Las siguientes se crean como Editor y un administrador puede cambiarlas. Un administrador también puede crear desde el panel la cuenta de otra persona con su rol (por ejemplo Solo lectura); `RegisterUserHandler` rechaza elegir el rol si quien lo pide no es administrador.
 
 **Implementado en `T-11.04` (2026-12-10): auditoría.**
 

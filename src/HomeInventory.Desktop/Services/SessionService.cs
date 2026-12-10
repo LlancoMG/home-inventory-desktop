@@ -84,6 +84,27 @@ public sealed class SessionService : ICurrentUser
         return result;
     }
 
+    /// <summary>
+    /// Un administrador crea la cuenta de otra persona con el rol elegido. La
+    /// sesión actual no cambia: esa persona entra luego con su usuario y contraseña.
+    /// </summary>
+    public async Task<Result<UserAccountDto>> CreateAccountAsync(
+        string username,
+        string? display_name,
+        string password,
+        UserRole role,
+        CancellationToken cancellation_token = default)
+    {
+        if (_current_user is null)
+        {
+            return Result<UserAccountDto>.Failure(UserErrors.NotAuthenticated);
+        }
+
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new RegisterUserHandler(db_context, this, _password_hasher, _clock)
+            .HandleAsync(new RegisterUserCommand(username, display_name, password, role), cancellation_token);
+    }
+
     public async Task<Result> ChangePasswordAsync(
         string current_password,
         string new_password,

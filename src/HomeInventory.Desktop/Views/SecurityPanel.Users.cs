@@ -38,6 +38,14 @@ public partial class SecurityPanel
             RoleBox.SelectedValue = UserRole.Editor;
         }
 
+        if (NewRoleBox.ItemsSource is null)
+        {
+            NewRoleBox.ItemsSource = Enum.GetValues<UserRole>()
+                .Select(role => new RoleOption(role, RolePolicy.DisplayName(role)))
+                .ToList();
+            NewRoleBox.SelectedValue = UserRole.ReadOnly;
+        }
+
         var members = await _session.GetMembersAsync();
         if (members.IsFailure)
         {
@@ -49,6 +57,44 @@ public partial class SecurityPanel
         var rows = members.Value!.Select(member => MemberRow.From(member, _session.UserId)).ToList();
         MembersList.ItemsSource = rows;
         MembersList.SelectedItem = rows.FirstOrDefault(row => row.Member.Id == selected_id) ?? rows.FirstOrDefault();
+    }
+
+    private async void OnCreateAccountClick(object sender, RoutedEventArgs e) => await CreateAccountAsync();
+
+    /// <summary>Crea la cuenta del formulario «Nueva cuenta» y la deja seleccionada en la lista.</summary>
+    public async Task CreateAccountAsync()
+    {
+        ClearMessages();
+        if (_session is null || NewRoleBox.SelectedValue is not UserRole role)
+        {
+            return;
+        }
+
+        if (NewPasswordBox.Password != NewPasswordConfirmBox.Password)
+        {
+            ShowError("Las contraseñas no coinciden.");
+            return;
+        }
+
+        var display_name = string.IsNullOrWhiteSpace(NewDisplayNameBox.Text) ? null : NewDisplayNameBox.Text.Trim();
+        var result = await _session.CreateAccountAsync(NewUsernameBox.Text.Trim(), display_name, NewPasswordBox.Password, role);
+        if (result.IsFailure)
+        {
+            ShowError(result.Error!.Message);
+            return;
+        }
+
+        var account = result.Value!;
+        NewUsernameBox.Clear();
+        NewDisplayNameBox.Clear();
+        NewPasswordBox.Clear();
+        NewPasswordConfirmBox.Clear();
+        ShowMessage($"Cuenta «{account.Username}» creada como {RolePolicy.DisplayName(account.Role)}. Ya puede iniciar sesión con su usuario y contraseña.");
+        await RefreshMembersAsync();
+        if (MembersList.ItemsSource is IEnumerable<MemberRow> rows)
+        {
+            MembersList.SelectedItem = rows.FirstOrDefault(row => row.Member.Id == account.Id);
+        }
     }
 
     private void OnOpenAuditClick(object sender, RoutedEventArgs e)
