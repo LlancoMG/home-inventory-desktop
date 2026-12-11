@@ -279,7 +279,7 @@ public sealed class AssistantHostService : IAsyncDisposable
                 telegram_http,
                 token,
                 new JsonTelegramUpdateStore(
-                    Path.Combine(_database.DataDirectory, JsonTelegramUpdateStore.file_name)));
+                    Path.Combine(_database.AssistantDirectory, JsonTelegramUpdateStore.file_name)));
         }
 
         if (_model_factory is not null)
@@ -827,7 +827,7 @@ public sealed class AssistantHostService : IAsyncDisposable
             Timeout = TimeSpan.FromSeconds(polling_timeout_seconds + 30)
         };
         var store = new JsonTelegramUpdateStore(
-            Path.Combine(_database.DataDirectory, JsonTelegramUpdateStore.file_name));
+            Path.Combine(_database.AssistantDirectory, JsonTelegramUpdateStore.file_name));
         return new TelegramGateway(_telegram_http, token, store);
     }
 

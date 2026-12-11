@@ -28,6 +28,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | 14 | [Reglas de desarrollo para agentes](14-reglas-agentes.md) | Autonomía, flujo, estándares, definición de terminado |
 | 15 | [Registro de decisiones (ADR)](15-adr.md) | Decisiones y su motivo (cada una también en `adr/`) |
 | 16 | [Servidor en la nube](16-servidor-nube.md) | Docker, PostgreSQL, cambio entre local y nube, operación (T-15.03) |
+| — | [Términos de uso](legal/terminos-de-uso.md) y [Política de privacidad](legal/politica-de-privacidad.md) | Borradores para comercializar (T-15.04), no vigentes |
 | — | `../AGENTS.md` | Resumen para agentes, en la raíz del repositorio |
 
 ## 3. Por dónde empezar

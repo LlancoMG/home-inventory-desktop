@@ -230,7 +230,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 ### F15 · Futuro (sin estimar)
 
 - [x] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube; elegir y cambiar entre local y nube migrando los datos; en la nube el bot y los avisos corren siempre en el servidor · C · Claude (2026-12-11; ADR-026, documento 16. Falta la prueba contra un PostgreSQL real, a cargo del usuario)
-- [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C
+- [x] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C · Claude (2026-12-11; selector de hogar, aislamiento probado y borradores legales en `docs/legal/`, pendientes de revisión profesional; ajustes tras la revisión del usuario: eliminar hogares, bot propio por hogar, cerrar sesión, aviso al cerrar, pestañas y cierre ordenado)
 
 ## 6. Riesgos y mitigaciones
 

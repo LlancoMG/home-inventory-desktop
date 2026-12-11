@@ -112,6 +112,16 @@ Implementado en `T-14.08` (2026-12-08): `AssistantTextLoadPlanner` no interpreta
 
 Qué cambiaría: servidor en la nube con HTTPS propio y proveedor de identidad; PostgreSQL con cifrado y copias gestionadas; separación estricta entre hogares con pruebas dedicadas; términos de uso y política de privacidad; cumplimiento de la normativa de protección de datos personales aplicable (en Argentina, la Ley 25.326; consultar con un profesional); revisión de seguridad externa. El diseño actual evita reescrituras en estos puntos.
 
+**Implementado en T-15.04 (2026-12-11): multihogar y borradores legales.**
+
+- **Varios hogares por instalación:** la misma base (local o en la nube) guarda varios hogares. Un administrador crea uno nuevo desde «Seguridad y respaldo → Hogares»; nace vacío, con las categorías del sistema y con una copia de su cuenta como administradora (mismo usuario y hash de contraseña). Una persona «pertenece» a varios hogares cuando tiene una cuenta con el mismo usuario en cada uno; cada cuenta tiene su propio rol.
+- **Cambio de hogar:** en el inicio de sesión aparece un selector cuando hay más de un hogar; con la sesión abierta, el cambio reinicia la app y pide iniciar sesión de nuevo. Solo se ofrecen los hogares donde existe la cuenta. El hogar elegido se recuerda (`household.id` en local, `data-location.dpapi` en la nube).
+- **Aislamiento:** sigue el filtro de hogar de cada consulta (`AppDbContext`) y el `household_id` del índice de búsqueda. Las pruebas `HouseholdIsolationTests` verifican que un hogar no ve artículos, espacios, búsqueda, notificaciones, auditoría ni adjuntos de otro, en ambos sentidos.
+- **Bot por hogar:** cada hogar tiene su propio token, clave de Gemini, chats autorizados, código de vinculación y registro (en local, en `households/<hogar>/assistant/`; en la nube, con claves `household/<hogar>/` en `app_settings`). Ningún hogar ve la configuración de otro. En local corre el bot del hogar abierto; en la nube, el de todos los hogares. Al actualizar, los ajustes anteriores pasan al hogar original.
+- **Eliminar un hogar:** un administrador de ese hogar lo elimina desde «Hogares». Es un borrado lógico (queda en la base y en la auditoría) y no se permite con el último hogar; si era el abierto, la app abre otro y se reinicia.
+- **Sin datos de ejemplo:** la app ya no carga artículos de prueba, ni en la primera instalación ni en hogares nuevos.
+- **Legales:** borradores de [términos de uso](legal/terminos-de-uso.md) y [política de privacidad](legal/politica-de-privacidad.md) según la Ley 25.326. No están vigentes: requieren revisión profesional antes de comercializar.
+
 ## 7. Lista de verificación por cambio
 
 - [ ] No hay secretos ni datos reales en el código, pruebas o registros.

@@ -1,4 +1,4 @@
-# memory.md — Contexto del proyecto Inventario del Hogar
+﻿# memory.md — Contexto del proyecto Inventario del Hogar
 
 > Límite: 8.000 caracteres, excluido este encabezado. Mantener solo contexto vigente y verificable; registrar cambios significativos al final.
 
@@ -48,14 +48,15 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 - F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
 - F11 terminada (T-11.06 TOTP retirada). F5, F6 y F13 se retiraron (ADR-024).
-- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha, falta probarla con PostgreSQL real (sin Docker en esta PC); sigue T-15.04 (multihogar con selector, aislamiento y borradores legales).
+- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha, falta probarla con PostgreSQL real (sin Docker en esta PC); T-15.04 hecha (multihogar). Plan F15 completo; quedan T-12.05 (capturas del usuario) y la prueba real de la nube.
 
 ## 6. Historial de cambios
 
 | Fecha | Actualización |
 |---|---|
 | 2026-10-14–12-04 | Base del producto (dominio, casos de uso, interfaz, plano 2D/3D) y T-9.06. |
-| 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
+| 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06. |
 | 2026-12-10 | T-10.02, T-3.11, T-12.07, T-9.12, T-14.13; F11 (`PhotoCipher`, `MasterKeyRotation`, `BackupService`, roles, auditoría, Dependabot); T-14.07, T-10.05; T-12.01 a T-12.04 (Serilog, `Strings.resx`, Velopack ADR-025) y T-12.08. |
 | 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 (`UpdateUserProfileHandler`) y T-14.15 (lugar de cada artículo). |
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |
+| 2026-12-11 | T-15.04: multihogar (`HouseholdSwitchService`, selector en login, «Hogares», eliminar lógico), `HouseholdIsolationTests`, legales en `docs/legal/`. Ajustes: bot por hogar (`households/<id>/assistant`; nube `household/<id>/`, un bot por hogar en el servidor), sin datos de ejemplo, cerrar sesión, aviso al cerrar, pestañas, cierre ordenado (`OnExit` colgaba la UI). |

@@ -1,4 +1,4 @@
-<UserControl x:Class="HomeInventory.Desktop.Views.AccountPanel"
+﻿<UserControl x:Class="HomeInventory.Desktop.Views.AccountPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
@@ -51,5 +51,14 @@
             Style="{StaticResource PrimaryButton}"
             HorizontalAlignment="Stretch"
             Click="OnSaveClick" />
+
+    <!-- Cerrar sesión vuelve al inicio de sesión (la app se reinicia para no dejar nada de esta cuenta abierto) -->
+    <Button x:Name="LogoutButton"
+            Content="{res:Text AccountPanel_CerrarSesion}"
+            Style="{StaticResource BaseButton}"
+            HorizontalAlignment="Stretch"
+            Margin="0,12,0,0"
+            Visibility="Collapsed"
+            Click="OnLogoutClick" />
   </StackPanel>
 </UserControl>

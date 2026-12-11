@@ -1,4 +1,5 @@
-﻿using HomeInventory.Application.Assistant;
+﻿using System.IO;
+using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Common;
 using HomeInventory.Desktop.Data;
 using HomeInventory.Infrastructure.Assistant;
@@ -110,7 +111,15 @@ public sealed class DataLocationService
 
             summary = migrated.Value;
             progress?.Report("Copiando los ajustes del asistente…");
-            await CopyAssistantSettingsAsync(LocalSecrets(), LocalAccess(), CloudSecrets(cloud), CloudAccess(cloud), cancellation_token);
+            foreach (var assistant_household_id in LocalAssistantHouseholdIds())
+            {
+                await CopyAssistantSettingsAsync(
+                    LocalSecrets(assistant_household_id),
+                    LocalAccess(assistant_household_id),
+                    CloudSecrets(cloud, assistant_household_id),
+                    CloudAccess(cloud, assistant_household_id),
+                    cancellation_token);
+            }
         }
 
         await cloud.CreateSettingsStore().SetAsync(CloudSettingsStore.server_household_key, household_id.ToString("D"), cancellation_token);
@@ -137,7 +146,15 @@ public sealed class DataLocationService
         }
 
         progress?.Report("Copiando los ajustes del asistente…");
-        await CopyAssistantSettingsAsync(CloudSecrets(cloud), CloudAccess(cloud), LocalSecrets(), LocalAccess(), cancellation_token);
+        foreach (var assistant_household_id in await cloud.ListHouseholdIdsAsync(cancellation_token))
+        {
+            await CopyAssistantSettingsAsync(
+                CloudSecrets(cloud, assistant_household_id),
+                CloudAccess(cloud, assistant_household_id),
+                LocalSecrets(assistant_household_id),
+                LocalAccess(assistant_household_id),
+                cancellation_token);
+        }
         _database.SaveLocalHouseholdId(cloud.HouseholdId);
         _store.Save(new DataLocation(DataLocationMode.Local, cloud.Settings, cloud.HouseholdId));
         return migrated;
@@ -167,11 +184,31 @@ public sealed class DataLocationService
         await target_access.SaveAsync(await source_access.LoadAsync(cancellation_token), cancellation_token);
     }
 
-    private DpapiAssistantSecretStore LocalSecrets() => new(_database.DataDirectory);
+    /// <summary>Hogares con carpeta del asistente en esta PC (cada uno tiene su bot).</summary>
+    private IEnumerable<Guid> LocalAssistantHouseholdIds()
+    {
+        var households_directory = Path.Combine(_database.DataDirectory, AssistantSettingsPaths.households_folder);
+        if (!Directory.Exists(households_directory))
+        {
+            return [];
+        }
 
-    private JsonAssistantAccessStore LocalAccess() => new(_database.DataDirectory);
+        return Directory.EnumerateDirectories(households_directory)
+            .Select(Path.GetFileName)
+            .Select(name => Guid.TryParse(name, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToList();
+    }
 
-    private static CloudAssistantSecretStore CloudSecrets(CloudInventoryStore cloud) => new(cloud.CreateSettingsStore());
+    private DpapiAssistantSecretStore LocalSecrets(Guid household_id) =>
+        new(AssistantSettingsPaths.ForHousehold(_database.DataDirectory, household_id));
 
-    private static CloudAssistantAccessStore CloudAccess(CloudInventoryStore cloud) => new(cloud.CreateSettingsStore());
+    private JsonAssistantAccessStore LocalAccess(Guid household_id) =>
+        new(AssistantSettingsPaths.ForHousehold(_database.DataDirectory, household_id));
+
+    private static CloudAssistantSecretStore CloudSecrets(CloudInventoryStore cloud, Guid household_id) =>
+        new(cloud.CreateSettingsStore().ForHousehold(household_id));
+
+    private static CloudAssistantAccessStore CloudAccess(CloudInventoryStore cloud, Guid household_id) =>
+        new(cloud.CreateSettingsStore().ForHousehold(household_id));
 }

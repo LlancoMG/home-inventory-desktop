@@ -12,11 +12,20 @@ namespace HomeInventory.Desktop.Views;
 public partial class AccountPanel : UserControl, IPanelContent
 {
     private readonly SessionService _session;
+    private readonly Action? _logout;
 
-    public AccountPanel(SessionService session)
+    public AccountPanel(SessionService session, Action? logout = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _logout = logout;
         InitializeComponent();
+        LogoutButton.Visibility = logout is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnLogoutClick(object sender, RoutedEventArgs e)
+    {
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+        _logout?.Invoke();
     }
 
     public event EventHandler? CloseRequested;

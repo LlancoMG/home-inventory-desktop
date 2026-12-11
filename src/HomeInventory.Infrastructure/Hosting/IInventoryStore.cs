@@ -13,6 +13,9 @@ public interface IInventoryStore
     /// <summary>Carpeta local para registros y estado del asistente.</summary>
     string DataDirectory { get; }
 
+    /// <summary>Carpeta del asistente del hogar (token, chats, cursor de Telegram); cada hogar tiene su bot.</summary>
+    string AssistantDirectory { get; }
+
     Guid HouseholdId { get; }
 
     AppDbContext CreateContext(Guid? current_user_id = null);

@@ -1,4 +1,5 @@
 ﻿using HomeInventory.Application.Common;
+using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Hosting;
 using HomeInventory.Infrastructure.Persistence;
 using HomeInventory.Infrastructure.Storage;
@@ -35,6 +36,8 @@ public sealed class CloudInventoryStore : IInventoryStore
 
     public Guid HouseholdId { get; }
 
+    public string AssistantDirectory => AssistantSettingsPaths.ForHousehold(DataDirectory, HouseholdId);
+
     public AppDbContext CreateContext(Guid? current_user_id = null) =>
         new PostgresAppDbContext(_options, HouseholdId, current_user_id);
 
@@ -69,9 +72,14 @@ public sealed class CloudInventoryStore : IInventoryStore
                 await db_context.Database.MigrateAsync(cancellation_token);
             }
 
-            return await CreateSettingsStore().VerifyOrInitializeKeyAsync(cancellation_token)
-                ? Result.Success()
-                : Result.Failure(CloudErrors.WrongDataKey);
+            var settings = CreateSettingsStore();
+            if (!await settings.VerifyOrInitializeKeyAsync(cancellation_token))
+            {
+                return Result.Failure(CloudErrors.WrongDataKey);
+            }
+
+            await settings.MoveLegacyAssistantSettingsAsync(cancellation_token);
+            return Result.Success();
         }
         catch (Exception exception) when (exception is NpgsqlException or TimeoutException or InvalidOperationException)
         {
