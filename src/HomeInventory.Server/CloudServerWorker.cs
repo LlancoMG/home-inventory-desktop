@@ -1,5 +1,4 @@
-﻿using HomeInventory.Application.Assistant;
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Notifications;
 using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Cloud;
@@ -8,20 +7,20 @@ using HomeInventory.Infrastructure.Hosting;
 namespace HomeInventory.Server;
 
 /// <summary>
-/// Ciclo de vida del servidor: espera a la base, aplica migraciones, espera a
-/// que la PC elija el hogar (al migrar a la nube), arranca alertas y bot, y
-/// sincroniza Ajustes cada pocos segundos. Si la PC cambia el hogar del bot,
-/// el proceso termina y Docker lo reinicia con el nuevo.
+/// Ciclo de vida del servidor: espera a la base, aplica migraciones, arranca las
+/// alertas de todos los hogares y un bot por hogar (T-15.04), y sincroniza Ajustes
+/// cada pocos segundos. Los hogares nuevos suman su bot y los eliminados lo apagan
+/// sin reiniciar el proceso.
 /// </summary>
 public sealed class CloudServerWorker : BackgroundService
 {
     public static readonly TimeSpan sync_interval = TimeSpan.FromSeconds(5);
-    public static readonly TimeSpan wait_interval = TimeSpan.FromSeconds(30);
     public const string heartbeat_file_name = "heartbeat";
 
     private readonly CloudServerOptions _options;
     private readonly ILogger<CloudServerWorker> _logger;
     private readonly IHostApplicationLifetime _lifetime;
+    private readonly Dictionary<Guid, HouseholdAssistantRunner> _runners = [];
 
     public CloudServerWorker(CloudServerOptions options, ILogger<CloudServerWorker> logger, IHostApplicationLifetime lifetime)
     {
@@ -35,64 +34,84 @@ public sealed class CloudServerWorker : BackgroundService
         Directory.CreateDirectory(_options.DataDirectory);
         var root = new CloudInventoryStore(_options.Connection, _options.DataDirectory, Guid.Empty);
         await WaitForDatabaseAsync(root, stopping_token);
-
-        var settings = root.CreateSettingsStore();
-        var household_id = await WaitForHouseholdAsync(settings, stopping_token);
-        var store = root.ForHousehold(household_id);
-        _logger.LogInformation("Hogar del asistente: {HouseholdId}.", household_id);
+        await MoveLegacyAssistantFilesAsync(root, stopping_token);
 
         await using var alerts = new AlertEvaluationService(
             cancellation_token => EvaluateAllHouseholdsAsync(root, cancellation_token),
             on_error: exception => _logger.LogError(exception, "Falló la evaluación de alertas."));
         alerts.Start();
 
-        var access = new AssistantAccessService(new CloudAssistantAccessStore(settings));
-        var pairing = new AssistantPairingService();
-        var pairing_store = new CloudAssistantPairingStore(settings);
-        pairing.CodeChanged += (_, _) => _ = PublishPairingAsync(pairing_store, pairing.Export());
-        await using var host = new AssistantHostService(
-            store,
-            new CloudAssistantSecretStore(settings),
-            access,
-            pairing,
-            new AssistantRateLimiter(),
-            new FileAssistantAuditLog(_options.DataDirectory));
-        host.StatusChanged += (_, _) => _logger.LogInformation("Asistente: {State}. {Message}", host.Status.State, host.Status.Message);
+        try
+        {
+            using var timer = new PeriodicTimer(sync_interval);
+            do
+            {
+                try
+                {
+                    await File.WriteAllTextAsync(Path.Combine(_options.DataDirectory, heartbeat_file_name), DateTimeOffset.UtcNow.ToString("O"), stopping_token);
+                    await SyncRunnersAsync(root, stopping_token);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    _logger.LogWarning(exception, "Falló la sincronización con la base; se reintenta.");
+                }
+            }
+            while (await WaitTickAsync(timer, stopping_token));
+        }
+        finally
+        {
+            foreach (var runner in _runners.Values)
+            {
+                await runner.DisposeAsync();
+            }
 
-        var sync = new CloudAssistantSync(settings, access, pairing, pairing_store);
-        await sync.SyncAsync(stopping_token);
-        await host.StartAsync(stopping_token);
+            _runners.Clear();
+        }
+    }
 
-        using var timer = new PeriodicTimer(sync_interval);
-        while (await WaitTickAsync(timer, stopping_token))
+    /// <summary>Arranca el bot de los hogares nuevos, apaga el de los eliminados y sincroniza el resto.</summary>
+    private async Task SyncRunnersAsync(CloudInventoryStore root, CancellationToken stopping_token)
+    {
+        var household_ids = await root.ListHouseholdIdsAsync(stopping_token);
+        foreach (var removed_id in _runners.Keys.Except(household_ids).ToList())
+        {
+            _logger.LogInformation("El hogar {HouseholdId} ya no está; se apaga su bot.", removed_id);
+            await _runners[removed_id].DisposeAsync();
+            _runners.Remove(removed_id);
+        }
+
+        foreach (var household_id in household_ids)
         {
             try
             {
-                await File.WriteAllTextAsync(Path.Combine(_options.DataDirectory, heartbeat_file_name), DateTimeOffset.UtcNow.ToString("O"), stopping_token);
-                if (await sync.SyncAsync(stopping_token))
+                if (_runners.TryGetValue(household_id, out var runner))
                 {
-                    _logger.LogInformation("Cambiaron los ajustes del asistente; se reinicia el bot.");
-                    await host.RestartAsync(stopping_token);
+                    await runner.SyncAsync(stopping_token);
+                    continue;
                 }
 
-                if (await settings.GetAsync(CloudSettingsStore.server_household_key, stopping_token) is { } current &&
-                    Guid.TryParse(current, out var current_id) && current_id != household_id)
-                {
-                    _logger.LogInformation("Cambió el hogar del asistente; el servidor se reinicia.");
-                    _lifetime.StopApplication();
-                    return;
-                }
-
-                // Si el bot quedó con error (por ejemplo, Telegram sin red), se reintenta.
-                if (host.Status.State == AssistantHostState.Error)
-                {
-                    await host.RestartAsync(stopping_token);
-                }
+                _logger.LogInformation("Arranca el bot del hogar {HouseholdId}.", household_id);
+                _runners[household_id] = await HouseholdAssistantRunner.StartAsync(root, household_id, _logger, stopping_token);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                _logger.LogWarning(exception, "Falló la sincronización con la base; se reintenta.");
+                // Un hogar con problemas no frena el bot de los demás.
+                _logger.LogWarning(exception, "Falló el bot del hogar {HouseholdId}; se reintenta.", household_id);
             }
+        }
+    }
+
+    /// <summary>
+    /// El registro y el cursor de Telegram del bot único de la versión anterior pasan
+    /// a la carpeta del hogar que lo usaba.
+    /// </summary>
+    private async Task MoveLegacyAssistantFilesAsync(CloudInventoryStore root, CancellationToken stopping_token)
+    {
+        var value = await root.CreateSettingsStore().GetAsync(CloudSettingsStore.server_household_key, stopping_token);
+        if (Guid.TryParse(value, out var household_id) &&
+            AssistantSettingsPaths.MoveLegacyFiles(_options.DataDirectory, household_id) > 0)
+        {
+            _logger.LogInformation("Los archivos del asistente anterior pasaron al hogar {HouseholdId}.", household_id);
         }
     }
 
@@ -132,21 +151,6 @@ public sealed class CloudServerWorker : BackgroundService
         }
     }
 
-    private async Task<Guid> WaitForHouseholdAsync(CloudSettingsStore settings, CancellationToken stopping_token)
-    {
-        while (true)
-        {
-            var value = await settings.GetAsync(CloudSettingsStore.server_household_key, stopping_token);
-            if (Guid.TryParse(value, out var household_id) && household_id != Guid.Empty)
-            {
-                return household_id;
-            }
-
-            _logger.LogInformation("Esperando a que la app de escritorio pase los datos a la nube.");
-            await Task.Delay(wait_interval, stopping_token);
-        }
-    }
-
     private static async Task<Result<AlertEvaluationResult>> EvaluateAllHouseholdsAsync(
         CloudInventoryStore root,
         CancellationToken cancellation_token)
@@ -169,17 +173,5 @@ public sealed class CloudServerWorker : BackgroundService
         }
 
         return Result<AlertEvaluationResult>.Success(total);
-    }
-
-    private async Task PublishPairingAsync(CloudAssistantPairingStore store, AssistantPairingSnapshot? snapshot)
-    {
-        try
-        {
-            await store.PublishAsync(snapshot);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "No se pudo publicar el estado del código de vinculación.");
-        }
     }
 }

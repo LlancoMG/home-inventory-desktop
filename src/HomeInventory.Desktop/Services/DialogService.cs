@@ -37,6 +37,8 @@ public sealed class DialogService : IDialogService
     /// <summary>Cambio entre esta PC y la nube (T-15.03); la raíz de composición lo asigna.</summary>
     public DataLocationService? DataLocation { get; init; }
 
+    public HouseholdSwitchService? Households { get; init; }
+
     public bool Confirm(string title, string message)
     {
         var owner = System.Windows.Application.Current?.MainWindow;
@@ -250,7 +252,8 @@ public sealed class DialogService : IDialogService
             return false;
         }
 
-        var panel = new AccountPanel(_session);
+        // Cerrar sesión reinicia la app de forma ordenada: la copia nueva abre el inicio de sesión.
+        var panel = new AccountPanel(_session, AppRestart.Restart);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.account, "Cuenta", FindGeometry("IconAccountGeometry"), panel, 360));
         return panel.PasswordChanged;
@@ -274,7 +277,7 @@ public sealed class DialogService : IDialogService
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, DataLocation);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, DataLocation, Households);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
     }

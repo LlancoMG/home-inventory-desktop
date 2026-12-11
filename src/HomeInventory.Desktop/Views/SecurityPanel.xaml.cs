@@ -25,7 +25,8 @@ public partial class SecurityPanel : UserControl, IPanelContent
         Action restart_application,
         Func<string, string?>? pick_backup_folder = null,
         SessionService? session = null,
-        DataLocationService? data_location = null)
+        DataLocationService? data_location = null,
+        HouseholdSwitchService? households = null)
     {
         _security = security ?? throw new ArgumentNullException(nameof(security));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
@@ -37,6 +38,12 @@ public partial class SecurityPanel : UserControl, IPanelContent
         // Se engancha aquí y no en el XAML: la prueba de humo carga el XAML sin code-behind.
         MembersList.SelectionChanged += OnMemberSelectionChanged;
 
+        if (households is not null)
+        {
+            SectionsPanel.Children.Insert(0, new HouseholdsSection(
+                households, dialogs, restart_application, can_create: session?.IsAdministrator == true));
+        }
+
         if (data_location is not null)
         {
             SectionsPanel.Children.Insert(0, new DataLocationSection(data_location, dialogs, restart_application));
@@ -46,8 +53,12 @@ public partial class SecurityPanel : UserControl, IPanelContent
                 // respaldos los hace el servidor (docker-compose, pg_dump diario).
                 KeySection.Visibility = Visibility.Collapsed;
                 BackupSection.Visibility = Visibility.Collapsed;
+                BackupTab.Visibility = Visibility.Collapsed;
             }
         }
+
+        DataTab.Visibility = SectionsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SectionTabs.SelectedItem = SectionTabs.Items.Cast<TabItem>().First(tab => tab.Visibility == Visibility.Visible);
     }
 
     public event EventHandler? CloseRequested;

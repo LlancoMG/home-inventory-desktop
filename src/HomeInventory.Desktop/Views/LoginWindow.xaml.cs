@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using HomeInventory.Desktop.Services;
 
 namespace HomeInventory.Desktop.Views;
@@ -7,16 +8,54 @@ namespace HomeInventory.Desktop.Views;
 public partial class LoginWindow : Window
 {
     private readonly SessionService _session;
+    private readonly HouseholdSwitchService? _households;
 
-    public LoginWindow(SessionService session)
+    public LoginWindow(SessionService session, HouseholdSwitchService? households = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _households = households;
         InitializeComponent();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         UsernameBox.Focus();
+        await LoadHouseholdsAsync();
+        await RefreshRegistrationAsync();
+    }
+
+    /// <summary>Con más de un hogar en la instalación, deja elegir en cuál entrar (T-15.04).</summary>
+    public async Task LoadHouseholdsAsync()
+    {
+        if (_households is null)
+        {
+            return;
+        }
+
+        var households = await _households.ListAllAsync();
+        HouseholdPanel.Visibility = households.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        HouseholdBox.SelectionChanged -= OnHouseholdSelectionChanged;
+        HouseholdBox.ItemsSource = households;
+        HouseholdBox.SelectedItem = households.FirstOrDefault(household => household.IsActive);
+        HouseholdBox.SelectionChanged += OnHouseholdSelectionChanged;
+    }
+
+    private async void OnHouseholdSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_households is null || HouseholdBox.SelectedItem is not HouseholdOption selected || selected.Id == _households.ActiveHouseholdId)
+        {
+            return;
+        }
+
+        ErrorText.Visibility = Visibility.Collapsed;
+        StatusText.Visibility = Visibility.Collapsed;
+        var result = await _households.SwitchToAsync(selected.Id);
+        if (!result.IsSuccess)
+        {
+            ShowError(result.Error!.Message);
+            return;
+        }
+
         await RefreshRegistrationAsync();
     }
 

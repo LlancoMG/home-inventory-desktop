@@ -54,6 +54,8 @@ docker compose logs -f server           # «Esperando a que la app de escritorio
 En modo nube:
 
 - **Ajustes › Asistente** sigue funcionando igual: token, clave, modelo, chats y código de vinculación se guardan en la base y el servidor los toma en unos 5 segundos.
+- **Un bot por hogar (T-15.04):** cada hogar configura su propio bot de Telegram (token de BotFather) y su clave de Gemini, y solo ve los suyos. El servidor corre a la vez el bot de cada hogar que tenga token, suma el de un hogar nuevo y apaga el de uno eliminado sin reiniciarse. Dos hogares no pueden compartir el mismo token: Telegram admite un solo lector por bot. Un mismo bot sí atiende a varias personas del hogar, cada una desde su celular, vinculándose con su código.
+- **Actualización desde la versión con un solo bot:** al arrancar, los ajustes del bot anterior pasan al hogar que lo usaba (`server.household_id`); sus registros, a `households/<hogar>/assistant/` dentro de la carpeta de datos.
 - La PC no evalúa alertas ni hace respaldos locales; lo hace el servidor.
 - Si la nube no responde al abrir la app, se puede reintentar, abrir la copia de la PC solo por esa vez o salir.
 

@@ -18,7 +18,26 @@ public static class AppRestart
     /// <summary>Cuánto espera la copia nueva a que la anterior termine al reiniciar.</summary>
     public static TimeSpan PreviousInstanceTimeout => previous_instance_timeout;
 
+    /// <summary>
+    /// Cierre ordenado que registra la app (detiene el asistente y los servicios sin
+    /// bloquear la interfaz). Si no hay ninguno, se arranca la copia nueva y se sale.
+    /// </summary>
+    public static Action? OrderlyRestart { get; set; }
+
     public static void Restart()
+    {
+        if (OrderlyRestart is { } orderly_restart)
+        {
+            orderly_restart();
+            return;
+        }
+
+        StartNewInstance();
+        System.Windows.Application.Current?.Shutdown(0);
+    }
+
+    /// <summary>Arranca la copia nueva, que espera a que esta termine antes de abrir la base.</summary>
+    public static void StartNewInstance()
     {
         if (Environment.ProcessPath is { Length: > 0 } process_path)
         {
@@ -27,8 +46,6 @@ public static class AppRestart
             start_info.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
             Process.Start(start_info);
         }
-
-        System.Windows.Application.Current?.Shutdown(0);
     }
 
     /// <summary>

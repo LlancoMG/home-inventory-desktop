@@ -25,6 +25,8 @@ public partial class App : System.Windows.Application
     private bool _assistant_error_shown;
     private bool _is_exiting;
 
+    private static readonly TimeSpan shutdown_timeout = TimeSpan.FromSeconds(10);
+
     private readonly UnhandledErrorPolicy _error_policy = new();
 
     public App()
@@ -94,7 +96,8 @@ public partial class App : System.Windows.Application
                         : MessageBoxImage.Warning);
             }
 
-            var login_window = new LoginWindow(session);
+            var households = new HouseholdSwitchService(database, session);
+            var login_window = new LoginWindow(session, households);
             login_window.ContentRendered += (_, _) => AppWindowIcon.Apply(login_window);
             if (login_window.ShowDialog() != true)
             {
@@ -111,13 +114,15 @@ public partial class App : System.Windows.Application
             }
 
             // En modo nube los ajustes del asistente viven en la base compartida y
-            // el bot corre en el servidor; la PC solo los edita (T-15.03).
-            var cloud_settings = database.Cloud?.CreateSettingsStore();
+            // el bot corre en el servidor; la PC solo los edita (T-15.03). Cada hogar
+            // tiene su propio bot: solo se ven y se editan los del hogar abierto (T-15.04).
+            var cloud_settings = database.Cloud?.CreateSettingsStore().ForHousehold(database.HouseholdId);
+            var assistant_directory = database.AssistantDirectory;
             IAssistantSecretStore assistant_secrets = cloud_settings is null
-                ? new DpapiAssistantSecretStore(database.DataDirectory)
+                ? new DpapiAssistantSecretStore(assistant_directory)
                 : new CloudAssistantSecretStore(cloud_settings);
             var assistant_access = new AssistantAccessService(cloud_settings is null
-                ? new JsonAssistantAccessStore(database.DataDirectory)
+                ? new JsonAssistantAccessStore(assistant_directory)
                 : new CloudAssistantAccessStore(cloud_settings));
             var assistant_pairing = new AssistantPairingService();
             if (cloud_settings is not null)
@@ -135,7 +140,7 @@ public partial class App : System.Windows.Application
                 assistant_access,
                 assistant_pairing,
                 new AssistantRateLimiter(),
-                new FileAssistantAuditLog(database.DataDirectory),
+                new FileAssistantAuditLog(assistant_directory),
                 session_user_id: session.UserId,
                 runs_remotely: database.IsCloud);
 
@@ -149,7 +154,8 @@ public partial class App : System.Windows.Application
                     _assistant_host,
                     security)
                 {
-                    DataLocation = new DataLocationService(database)
+                    DataLocation = new DataLocationService(database),
+                    Households = households
                 },
                 theme_service);
             _main_view_model = view_model;
@@ -158,6 +164,14 @@ public partial class App : System.Windows.Application
             _main_window = window;
             MainWindow = window;
             window.HiddenToTray += OnHiddenToTray;
+            window.ChooseOnClose = () =>
+            {
+                var choice_window = new CloseChoiceWindow { Owner = window };
+                return choice_window.ShowDialog() == true ? choice_window.Choice : CloseChoice.Cancel;
+            };
+            window.LogoutRequested += (_, _) => ExitApplication(restart: true);
+            window.ExitRequested += (_, _) => ExitApplication();
+            AppRestart.OrderlyRestart = () => ExitApplication(restart: true);
             window.ContentRendered += (_, _) => AppWindowIcon.Apply(window);
             window.Show();
 
@@ -178,7 +192,7 @@ public partial class App : System.Windows.Application
 
             try
             {
-                _tray_icon = new TrayIconService(ShowMainWindow, ExitApplication);
+                _tray_icon = new TrayIconService(ShowMainWindow, () => ExitApplication());
             }
             catch (Exception exception)
             {
@@ -269,7 +283,7 @@ public partial class App : System.Windows.Application
             _main_view_model = null;
             try
             {
-                _assistant_host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                RunOffUiThread(_assistant_host.DisposeAsync);
             }
             catch (Exception exception)
             {
@@ -283,7 +297,7 @@ public partial class App : System.Windows.Application
         {
             try
             {
-                _alert_evaluation.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                RunOffUiThread(_alert_evaluation.DisposeAsync);
             }
             catch (Exception exception)
             {
@@ -299,6 +313,19 @@ public partial class App : System.Windows.Application
         AppLog.Close();
     }
 
+    /// <summary>
+    /// Espera un apagado asíncrono desde OnExit. Se corre fuera del hilo de la interfaz:
+    /// esperarlo con GetResult en ese hilo trababa el cierre (sus continuaciones
+    /// volvían al mismo hilo bloqueado) y el proceso quedaba vivo sin ventana.
+    /// </summary>
+    private static void RunOffUiThread(Func<ValueTask> dispose)
+    {
+        if (!Task.Run(async () => await dispose()).Wait(shutdown_timeout))
+        {
+            AppLog.Information("App", "Un servicio no terminó a tiempo al cerrar; se sale igual.");
+        }
+    }
+
     // Un respaldo en curso se cancela: el archivo .partial no queda como respaldo.
     private void StopBackupScheduler()
     {
@@ -309,7 +336,7 @@ public partial class App : System.Windows.Application
 
         try
         {
-            _backup_scheduler.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            RunOffUiThread(_backup_scheduler.DisposeAsync);
         }
         catch (Exception exception)
         {
@@ -395,7 +422,8 @@ public partial class App : System.Windows.Application
         _assistant_error_shown = false;
     }
 
-    private async void ExitApplication()
+    /// <param name="restart">Al terminar arranca una copia nueva (cambio de hogar, cierre de sesión, mantenimiento).</param>
+    private async void ExitApplication(bool restart = false)
     {
         if (_is_exiting)
         {
@@ -438,6 +466,11 @@ public partial class App : System.Windows.Application
         }
 
         StopBackupScheduler();
+        if (restart)
+        {
+            AppRestart.StartNewInstance();
+        }
+
         Shutdown(0);
     }
 
