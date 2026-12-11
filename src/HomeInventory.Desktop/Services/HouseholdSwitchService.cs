@@ -142,6 +142,64 @@ public sealed class HouseholdSwitchService
         return Result.Success();
     }
 
+    /// <summary>
+    /// Elimina un hogar (borrado lógico: deja de aparecer, los datos quedan en la base).
+    /// Solo puede hacerlo quien es administrador en ese hogar y nunca el último hogar.
+    /// Si era el hogar activo, deja elegido otro de la cuenta.
+    /// </summary>
+    /// <returns><c>true</c> si cambió el hogar activo y hay que reiniciar la app.</returns>
+    public async Task<Result<bool>> DeleteAsync(Guid household_id, CancellationToken cancellation_token = default)
+    {
+        var account = await LoadCurrentAccountAsync(cancellation_token);
+        if (account is null)
+        {
+            return Result<bool>.Failure(new Error(
+                "Household.NoSession", "Inicia sesión para eliminar un hogar.", ErrorType.Validation));
+        }
+
+        var mine = await ListForCurrentUserAsync(cancellation_token);
+        if (mine.All(household => household.Id != household_id))
+        {
+            return Result<bool>.Failure(new Error(
+                "Household.NotAvailable", "Ese hogar no existe o tu cuenta no pertenece a él.", ErrorType.NotFound));
+        }
+
+        if ((await ListAllAsync(cancellation_token)).Count <= 1)
+        {
+            return Result<bool>.Failure(new Error(
+                "Household.LastOne", "No se puede eliminar el único hogar.", ErrorType.Conflict));
+        }
+
+        await using (var db_context = _database.CreateContextForHousehold(household_id))
+        {
+            var target_account = await db_context.UserAccounts
+                .SingleOrDefaultAsync(user => user.NormalizedUsername == account.NormalizedUsername, cancellation_token);
+            if (target_account?.Role != UserRole.Administrator)
+            {
+                return Result<bool>.Failure(new Error(
+                    "Household.AdministratorRequired",
+                    "Solo un administrador de ese hogar puede eliminarlo.",
+                    ErrorType.Unauthorized));
+            }
+
+            // El borrado queda en la auditoría de ese hogar con su propia cuenta.
+            await using var admin_context = _database.CreateContextForHousehold(household_id, target_account.Id);
+            var household = await admin_context.Households.SingleAsync(cancellation_token);
+            household.Delete(_clock.UtcNow);
+            await admin_context.SaveChangesAsync(cancellation_token);
+        }
+
+        if (household_id != ActiveHouseholdId)
+        {
+            return Result<bool>.Success(false);
+        }
+
+        var replacement = mine.FirstOrDefault(household => household.Id != household_id)
+            ?? (await ListAllAsync(cancellation_token)).First();
+        _database.SwitchHousehold(replacement.Id);
+        return Result<bool>.Success(true);
+    }
+
     private async Task<UserAccount?> LoadCurrentAccountAsync(CancellationToken cancellation_token)
     {
         if (_session?.CurrentUser is not { } current_user)

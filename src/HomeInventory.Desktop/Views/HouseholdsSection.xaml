@@ -24,6 +24,14 @@
                   AutomationProperties.Name="{res:Text Households_Lista}" />
       </DockPanel>
 
+      <Button x:Name="DeleteButton"
+              Content="{res:Text Households_Eliminar}"
+              Style="{StaticResource DangerButton}"
+              HorizontalAlignment="Left"
+              Margin="0,0,0,12"
+              IsEnabled="False"
+              Click="OnDeleteClick" />
+
       <StackPanel x:Name="CreatePanel">
         <TextBlock Text="{res:Text Households_NombreNuevo}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
         <DockPanel Margin="0,0,0,8">

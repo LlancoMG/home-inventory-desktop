@@ -1,210 +1,238 @@
-<UserControl x:Class="HomeInventory.Desktop.Views.SecurityPanel"
+﻿<UserControl x:Class="HomeInventory.Desktop.Views.SecurityPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
              Loaded="OnLoaded">
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel x:Name="SectionsPanel" Margin="18,14,18,18">
-      <!-- Clave de cifrado: exportar la de recuperación y rotarla -->
-      <Border x:Name="KeySection" Style="{StaticResource DetailSection}" Margin="0,0,0,14">
-        <StackPanel>
-          <TextBlock Text="{res:Text SecurityPanel_ClaveDeCifrado}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_LaBaseYLasFotosSe}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,10" />
-          <WrapPanel>
-            <Button x:Name="ExportKeyButton"
-                    Content="{res:Text SecurityPanel_ExportarClaveDeRecuperacion}"
-                    Style="{StaticResource BaseButton}"
-                    Margin="0,0,8,8"
-                    Click="OnExportKeyClick" />
-            <Button x:Name="RotateKeyButton"
-                    Content="{res:Text SecurityPanel_CambiarClave}"
-                    Style="{StaticResource BaseButton}"
-                    Margin="0,0,8,8"
-                    Click="OnRotateKeyClick" />
-            <Button x:Name="CancelRotationButton"
-                    Content="{res:Text SecurityPanel_CancelarCambioPendiente}"
-                    Style="{StaticResource GhostButton}"
-                    Margin="0,0,8,8"
-                    Visibility="Collapsed"
-                    Click="OnCancelRotationClick" />
-          </WrapPanel>
-          <TextBlock x:Name="RotationStatusText"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Visibility="Collapsed" />
-        </StackPanel>
-      </Border>
+  <!-- Pestañas para encontrar rápido cada función (los datos, la clave y los respaldos, las cuentas) -->
+  <Grid Margin="18,8,18,18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TabControl x:Name="SectionTabs">
+      <!-- Ubicación de los datos y hogares: las secciones se agregan desde el código -->
+      <TabItem x:Name="DataTab" Header="{res:Text SecurityPanel_PestanaDatos}" Visibility="Collapsed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="SectionsPanel" Margin="0,12,0,0" />
+        </ScrollViewer>
+      </TabItem>
 
-      <!-- Respaldos: carpeta, automático diario, lista, verificar y restaurar -->
-      <Border x:Name="BackupSection" Style="{StaticResource DetailSection}" Margin="0,0,0,14">
-        <StackPanel>
-          <TextBlock Text="{res:Text SecurityPanel_Respaldos}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_CopiaLaBaseYLasFotos}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,10" />
-          <TextBlock Text="{res:Text SecurityPanel_Carpeta}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <DockPanel Margin="0,0,0,8">
-            <Button x:Name="ChangeFolderButton"
-                    DockPanel.Dock="Right"
-                    Content="{res:Text SecurityPanel_Cambiar}"
-                    Style="{StaticResource BaseButton}"
-                    Margin="8,0,0,0"
-                    Click="OnChangeFolderClick" />
-            <TextBox x:Name="DestinationText"
-                     IsReadOnly="True"
-                     AutomationProperties.Name="{res:Text SecurityPanel_CarpetaDeRespaldos}" />
-          </DockPanel>
-          <CheckBox x:Name="AutomaticBox"
-                    Content="{res:Text SecurityPanel_RespaldoAutomaticoDiario}"
-                    Margin="0,0,0,6"
-                    Click="OnAutomaticClick" />
-          <TextBlock x:Name="LastBackupText"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,10" />
-          <WrapPanel>
-            <Button x:Name="BackupNowButton"
-                    Content="{res:Text SecurityPanel_RespaldarAhora}"
-                    Style="{StaticResource PrimaryButton}"
-                    Margin="0,0,8,8"
-                    Click="OnBackupNowClick" />
-            <Button x:Name="VerifyButton"
-                    Content="{res:Text SecurityPanel_Verificar}"
-                    Style="{StaticResource BaseButton}"
-                    Margin="0,0,8,8"
-                    Click="OnVerifyClick" />
-            <Button x:Name="RestoreButton"
-                    Content="{res:Text SecurityPanel_Restaurar}"
-                    Style="{StaticResource DangerButton}"
-                    Margin="0,0,8,8"
-                    Click="OnRestoreClick" />
-            <Button x:Name="CancelRestoreButton"
-                    Content="{res:Text SecurityPanel_CancelarRestauracionPendiente}"
-                    Style="{StaticResource GhostButton}"
-                    Margin="0,0,8,8"
-                    Visibility="Collapsed"
-                    Click="OnCancelRestoreClick" />
-          </WrapPanel>
-          <ListBox x:Name="BackupsList"
-                   Height="170"
-                   AutomationProperties.Name="{res:Text SecurityPanel_RespaldosDisponibles}">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Margin="0,2">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <TextBlock x:Name="EmptyBackupsText"
-                     Text="{res:Text SecurityPanel_TodaviaNoHayRespaldosEnEsta}"
-                     Style="{StaticResource MutedText}"
-                     Visibility="Collapsed"
-                     Margin="0,6,0,0" />
-        </StackPanel>
-      </Border>
+      <TabItem x:Name="BackupTab" Header="{res:Text SecurityPanel_PestanaRespaldos}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,12,0,0">
+          <!-- Clave de cifrado: exportar la de recuperación y rotarla -->
+          <Border x:Name="KeySection" Style="{StaticResource DetailSection}" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="{res:Text SecurityPanel_ClaveDeCifrado}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+              <TextBlock Text="{res:Text SecurityPanel_LaBaseYLasFotosSe}"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,10" />
+              <WrapPanel>
+                <Button x:Name="ExportKeyButton"
+                        Content="{res:Text SecurityPanel_ExportarClaveDeRecuperacion}"
+                        Style="{StaticResource BaseButton}"
+                        Margin="0,0,8,8"
+                        Click="OnExportKeyClick" />
+                <Button x:Name="RotateKeyButton"
+                        Content="{res:Text SecurityPanel_CambiarClave}"
+                        Style="{StaticResource BaseButton}"
+                        Margin="0,0,8,8"
+                        Click="OnRotateKeyClick" />
+                <Button x:Name="CancelRotationButton"
+                        Content="{res:Text SecurityPanel_CancelarCambioPendiente}"
+                        Style="{StaticResource GhostButton}"
+                        Margin="0,0,8,8"
+                        Visibility="Collapsed"
+                        Click="OnCancelRotationClick" />
+              </WrapPanel>
+              <TextBlock x:Name="RotationStatusText"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
 
-      <!-- Cuentas y roles del hogar -->
-      <Border x:Name="UsersSection"
-              Style="{StaticResource DetailSection}"
-              Margin="0,0,0,14"
-              Visibility="Collapsed">
-        <StackPanel>
-          <TextBlock Text="{res:Text SecurityPanel_CuentasYRoles}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_AdministradorTodoIncluidasCuentasRespaldosClave}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,10" />
-          <ListBox x:Name="MembersList"
-                   Height="140"
-                   Margin="0,0,0,8"
-                   AutomationProperties.Name="{res:Text SecurityPanel_CuentasDelHogar}">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Margin="0,2">
-                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <DockPanel>
-            <Button x:Name="ChangeRoleButton"
-                    DockPanel.Dock="Right"
-                    Content="{res:Text SecurityPanel_CambiarRol}"
-                    Style="{StaticResource BaseButton}"
-                    Margin="8,0,0,0"
-                    Click="OnChangeRoleClick" />
-            <ComboBox x:Name="RoleBox"
-                      DisplayMemberPath="Label"
-                      SelectedValuePath="Value"
-                      AutomationProperties.Name="{res:Text SecurityPanel_RolNuevo}" />
-          </DockPanel>
+          <!-- Respaldos: carpeta, automático diario, lista, verificar y restaurar -->
+          <Border x:Name="BackupSection" Style="{StaticResource DetailSection}" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="{res:Text SecurityPanel_Respaldos}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+              <TextBlock Text="{res:Text SecurityPanel_CopiaLaBaseYLasFotos}"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,10" />
+              <TextBlock Text="{res:Text SecurityPanel_Carpeta}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <DockPanel Margin="0,0,0,8">
+                <Button x:Name="ChangeFolderButton"
+                        DockPanel.Dock="Right"
+                        Content="{res:Text SecurityPanel_Cambiar}"
+                        Style="{StaticResource BaseButton}"
+                        Margin="8,0,0,0"
+                        Click="OnChangeFolderClick" />
+                <TextBox x:Name="DestinationText"
+                         IsReadOnly="True"
+                         AutomationProperties.Name="{res:Text SecurityPanel_CarpetaDeRespaldos}" />
+              </DockPanel>
+              <CheckBox x:Name="AutomaticBox"
+                        Content="{res:Text SecurityPanel_RespaldoAutomaticoDiario}"
+                        Margin="0,0,0,6"
+                        Click="OnAutomaticClick" />
+              <TextBlock x:Name="LastBackupText"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,10" />
+              <WrapPanel>
+                <Button x:Name="BackupNowButton"
+                        Content="{res:Text SecurityPanel_RespaldarAhora}"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="0,0,8,8"
+                        Click="OnBackupNowClick" />
+                <Button x:Name="VerifyButton"
+                        Content="{res:Text SecurityPanel_Verificar}"
+                        Style="{StaticResource BaseButton}"
+                        Margin="0,0,8,8"
+                        Click="OnVerifyClick" />
+                <Button x:Name="RestoreButton"
+                        Content="{res:Text SecurityPanel_Restaurar}"
+                        Style="{StaticResource DangerButton}"
+                        Margin="0,0,8,8"
+                        Click="OnRestoreClick" />
+                <Button x:Name="CancelRestoreButton"
+                        Content="{res:Text SecurityPanel_CancelarRestauracionPendiente}"
+                        Style="{StaticResource GhostButton}"
+                        Margin="0,0,8,8"
+                        Visibility="Collapsed"
+                        Click="OnCancelRestoreClick" />
+              </WrapPanel>
+              <ListBox x:Name="BackupsList"
+                       Height="170"
+                       AutomationProperties.Name="{res:Text SecurityPanel_RespaldosDisponibles}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,2">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="EmptyBackupsText"
+                         Text="{res:Text SecurityPanel_TodaviaNoHayRespaldosEnEsta}"
+                         Style="{StaticResource MutedText}"
+                         Visibility="Collapsed"
+                         Margin="0,6,0,0" />
+            </StackPanel>
+          </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
 
-          <TextBlock Text="{res:Text SecurityPanel_EditarPerfil}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_EditarPerfilAyuda}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,8" />
-          <TextBlock Text="{res:Text SecurityPanel_NombreVisible}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <TextBox x:Name="EditDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_NombreVisibleDeLaCuentaSeleccionada}" />
-          <TextBlock Text="{res:Text SecurityPanel_ContrasenaNuevaOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <PasswordBox x:Name="ResetPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_ContrasenaNuevaDeLaCuentaSeleccionada}" />
-          <TextBlock Text="{res:Text SecurityPanel_RepetirContrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <PasswordBox x:Name="ResetPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="{res:Text SecurityPanel_RepetirLaContrasenaNuevaDeLaCuenta}" />
-          <TextBlock x:Name="OwnPasswordHintText"
-                     Text="{res:Text SecurityPanel_TuPropiaContrasenaSeCambiaEnTuCuenta}"
-                     Style="{StaticResource MutedText}"
-                     FontSize="11"
-                     TextWrapping="Wrap"
-                     Visibility="Collapsed"
-                     Margin="0,0,0,4" />
-          <Button x:Name="SaveProfileButton"
-                  HorizontalAlignment="Right"
-                  Content="{res:Text SecurityPanel_GuardarPerfil}"
-                  Style="{StaticResource BaseButton}"
-                  Margin="0,4,0,0"
-                  Click="OnSaveProfileClick" />
+      <TabItem x:Name="AccountsTab"
+               Header="{res:Text SecurityPanel_PestanaCuentas}"
+               Visibility="{Binding Visibility, ElementName=UsersSection}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,12,0,0">
+          <!-- Cuentas y roles del hogar -->
+          <Border x:Name="UsersSection"
+                  Style="{StaticResource DetailSection}"
+                  Margin="0,0,0,14"
+                  Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock Text="{res:Text SecurityPanel_CuentasYRoles}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+              <TextBlock Text="{res:Text SecurityPanel_AdministradorTodoIncluidasCuentasRespaldosClave}"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,10" />
+              <ListBox x:Name="MembersList"
+                       Height="140"
+                       Margin="0,0,0,8"
+                       AutomationProperties.Name="{res:Text SecurityPanel_CuentasDelHogar}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,2">
+                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <DockPanel>
+                <Button x:Name="ChangeRoleButton"
+                        DockPanel.Dock="Right"
+                        Content="{res:Text SecurityPanel_CambiarRol}"
+                        Style="{StaticResource BaseButton}"
+                        Margin="8,0,0,0"
+                        Click="OnChangeRoleClick" />
+                <ComboBox x:Name="RoleBox"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          AutomationProperties.Name="{res:Text SecurityPanel_RolNuevo}" />
+              </DockPanel>
 
-          <TextBlock Text="{res:Text SecurityPanel_NuevaCuenta}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_CreaLaCuentaDeOtraPersona}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,8" />
-          <TextBlock Text="{res:Text SecurityPanel_Usuario}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <TextBox x:Name="NewUsernameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_UsuarioDeLaCuentaNueva}" />
-          <TextBlock Text="{res:Text SecurityPanel_NombreVisibleOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <TextBox x:Name="NewDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_NombreVisibleDeLaCuentaNueva}" />
-          <TextBlock Text="{res:Text SecurityPanel_Contrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <PasswordBox x:Name="NewPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_ContrasenaDeLaCuentaNueva}" />
-          <TextBlock Text="{res:Text SecurityPanel_RepetirContrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <PasswordBox x:Name="NewPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="{res:Text SecurityPanel_RepetirLaContrasenaDeLaCuenta}" />
-          <TextBlock Text="{res:Text SecurityPanel_Minimo8CaracteresConAlMenos}"
-                     Style="{StaticResource MutedText}"
-                     FontSize="11"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,8" />
-          <TextBlock Text="{res:Text SecurityPanel_Rol}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <DockPanel>
-            <Button x:Name="CreateAccountButton"
-                    DockPanel.Dock="Right"
-                    Content="{res:Text SecurityPanel_CrearCuenta}"
-                    Style="{StaticResource PrimaryButton}"
-                    Margin="8,0,0,0"
-                    Click="OnCreateAccountClick" />
-            <ComboBox x:Name="NewRoleBox"
-                      DisplayMemberPath="Label"
-                      SelectedValuePath="Value"
-                      AutomationProperties.Name="{res:Text SecurityPanel_RolDeLaCuentaNueva}" />
-          </DockPanel>
-        </StackPanel>
-      </Border>
+              <TextBlock Text="{res:Text SecurityPanel_EditarPerfil}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+              <TextBlock Text="{res:Text SecurityPanel_EditarPerfilAyuda}"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,8" />
+              <TextBlock Text="{res:Text SecurityPanel_NombreVisible}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox x:Name="EditDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_NombreVisibleDeLaCuentaSeleccionada}" />
+              <TextBlock Text="{res:Text SecurityPanel_ContrasenaNuevaOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <PasswordBox x:Name="ResetPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_ContrasenaNuevaDeLaCuentaSeleccionada}" />
+              <TextBlock Text="{res:Text SecurityPanel_RepetirContrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <PasswordBox x:Name="ResetPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="{res:Text SecurityPanel_RepetirLaContrasenaNuevaDeLaCuenta}" />
+              <TextBlock x:Name="OwnPasswordHintText"
+                         Text="{res:Text SecurityPanel_TuPropiaContrasenaSeCambiaEnTuCuenta}"
+                         Style="{StaticResource MutedText}"
+                         FontSize="11"
+                         TextWrapping="Wrap"
+                         Visibility="Collapsed"
+                         Margin="0,0,0,4" />
+              <Button x:Name="SaveProfileButton"
+                      HorizontalAlignment="Right"
+                      Content="{res:Text SecurityPanel_GuardarPerfil}"
+                      Style="{StaticResource BaseButton}"
+                      Margin="0,4,0,0"
+                      Click="OnSaveProfileClick" />
 
+              <TextBlock Text="{res:Text SecurityPanel_NuevaCuenta}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+              <TextBlock Text="{res:Text SecurityPanel_CreaLaCuentaDeOtraPersona}"
+                         Style="{StaticResource MutedText}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,8" />
+              <TextBlock Text="{res:Text SecurityPanel_Usuario}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox x:Name="NewUsernameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_UsuarioDeLaCuentaNueva}" />
+              <TextBlock Text="{res:Text SecurityPanel_NombreVisibleOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox x:Name="NewDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_NombreVisibleDeLaCuentaNueva}" />
+              <TextBlock Text="{res:Text SecurityPanel_Contrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <PasswordBox x:Name="NewPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_ContrasenaDeLaCuentaNueva}" />
+              <TextBlock Text="{res:Text SecurityPanel_RepetirContrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <PasswordBox x:Name="NewPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="{res:Text SecurityPanel_RepetirLaContrasenaDeLaCuenta}" />
+              <TextBlock Text="{res:Text SecurityPanel_Minimo8CaracteresConAlMenos}"
+                         Style="{StaticResource MutedText}"
+                         FontSize="11"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,8" />
+              <TextBlock Text="{res:Text SecurityPanel_Rol}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <DockPanel>
+                <Button x:Name="CreateAccountButton"
+                        DockPanel.Dock="Right"
+                        Content="{res:Text SecurityPanel_CrearCuenta}"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="8,0,0,0"
+                        Click="OnCreateAccountClick" />
+                <ComboBox x:Name="NewRoleBox"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          AutomationProperties.Name="{res:Text SecurityPanel_RolDeLaCuentaNueva}" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <StackPanel Grid.Row="1" Margin="0,8,0,0">
       <TextBlock x:Name="MessageText"
                  Style="{StaticResource SuccessText}"
                  TextWrapping="Wrap"
@@ -215,5 +243,5 @@
                  TextWrapping="Wrap"
                  Visibility="Collapsed" />
     </StackPanel>
-  </ScrollViewer>
+  </Grid>
 </UserControl>

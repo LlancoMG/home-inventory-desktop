@@ -53,8 +53,12 @@ public partial class SecurityPanel : UserControl, IPanelContent
                 // respaldos los hace el servidor (docker-compose, pg_dump diario).
                 KeySection.Visibility = Visibility.Collapsed;
                 BackupSection.Visibility = Visibility.Collapsed;
+                BackupTab.Visibility = Visibility.Collapsed;
             }
         }
+
+        DataTab.Visibility = SectionsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SectionTabs.SelectedItem = SectionTabs.Items.Cast<TabItem>().First(tab => tab.Visibility == Visibility.Visible);
     }
 
     public event EventHandler? CloseRequested;

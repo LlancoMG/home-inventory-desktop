@@ -2,6 +2,7 @@
 using System.IO;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Households;
+using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Backup;
 using HomeInventory.Infrastructure.Cloud;
 using HomeInventory.Infrastructure.Hosting;
@@ -51,6 +52,8 @@ public sealed class InventoryDatabase : IInventoryStore
 
     public Guid LocalHouseholdId { get; private set; }
 
+    public string AssistantDirectory => AssistantSettingsPaths.ForHousehold(DataDirectory, HouseholdId);
+
     /// <summary>Datos en PostgreSQL (T-15.03); <c>null</c> en modo local.</summary>
     public CloudInventoryStore? Cloud { get; private set; }
 
@@ -84,7 +87,7 @@ public sealed class InventoryDatabase : IInventoryStore
     /// <exception cref="CloudUnavailableException">La nube está elegida y no responde.</exception>
     public static async Task<InventoryDatabase> InitializeAsync(
         string? data_directory = null,
-        bool seed_demo_data = true,
+        bool seed_demo_data = false,
         CancellationToken cancellation_token = default,
         bool force_local = false)
     {
@@ -144,6 +147,8 @@ public sealed class InventoryDatabase : IInventoryStore
             {
                 throw new CloudUnavailableException(prepared.Error!.Message);
             }
+
+            await database.LeaveDeletedHouseholdAsync(local: false, cancellation_token);
         }
 
         return database;
@@ -247,8 +252,13 @@ public sealed class InventoryDatabase : IInventoryStore
 
     private async Task MigrateAndSeedAsync(bool seed_demo_data, CancellationToken cancellation_token)
     {
+        await using (var migration_context = CreateLocalContext())
+        {
+            await migration_context.Database.MigrateAsync(cancellation_token);
+        }
+
+        await LeaveDeletedHouseholdAsync(local: true, cancellation_token);
         await using var db_context = CreateLocalContext();
-        await db_context.Database.MigrateAsync(cancellation_token);
 
         var household = await db_context.Households.SingleOrDefaultAsync(cancellation_token);
         if (household is null)
@@ -262,6 +272,14 @@ public sealed class InventoryDatabase : IInventoryStore
             db_context.Households.Add(create_result.Value!);
             await db_context.SaveChangesAsync(cancellation_token);
         }
+
+        // Los ajustes del asistente de la versión sin hogares son del hogar más antiguo.
+        var households = await db_context.Households
+            .IgnoreQueryFilters()
+            .Select(candidate => new { candidate.Id, candidate.CreatedAtUtc })
+            .ToListAsync(cancellation_token);
+        var oldest_household = households.OrderBy(candidate => candidate.CreatedAtUtc).First();
+        AssistantSettingsPaths.MoveLegacyFiles(DataDirectory, oldest_household.Id);
 
         var seeder = new SystemCategorySeeder();
         await seeder.SeedAsync(db_context, cancellation_token);
@@ -284,6 +302,51 @@ public sealed class InventoryDatabase : IInventoryStore
             db_context,
             new TestDataOptions(ItemCount: 24, Seed: 20261028, IndexInFts: true),
             cancellation_token);
+    }
+
+    /// <summary>
+    /// Si el hogar recordado fue eliminado (T-15.04), abre el hogar activo más antiguo
+    /// en su lugar. Si no queda ninguno activo, empieza uno nuevo.
+    /// </summary>
+    private async Task LeaveDeletedHouseholdAsync(bool local, CancellationToken cancellation_token)
+    {
+        // La base local se prepara también en modo nube (antes de abrir la nube).
+        await using var db_context = local ? CreateLocalContext() : CreateContext();
+        var active_id = local ? LocalHouseholdId : HouseholdId;
+        var households = await db_context.Households
+            .IgnoreQueryFilters()
+            .Select(household => new { household.Id, household.CreatedAtUtc, household.DeletedAtUtc })
+            .ToListAsync(cancellation_token);
+        var active = households.SingleOrDefault(household => household.Id == active_id);
+        if (active is null || active.DeletedAtUtc is null)
+        {
+            return;
+        }
+
+        var replacement = households
+            .Where(household => household.DeletedAtUtc is null)
+            .OrderBy(household => household.CreatedAtUtc)
+            .FirstOrDefault();
+        if (replacement is not null)
+        {
+            SwitchActive(local, replacement.Id);
+            return;
+        }
+
+        // Ningún hogar activo: se empieza uno nuevo en lugar de reabrir el eliminado.
+        SwitchActive(local, Guid.CreateVersion7());
+    }
+
+    private void SwitchActive(bool local, Guid household_id)
+    {
+        if (local)
+        {
+            LocalHouseholdId = household_id;
+            SaveLocalHouseholdId(household_id);
+            return;
+        }
+
+        SwitchHousehold(household_id);
     }
 
     private static Guid LoadOrCreateHouseholdId(string data_directory)

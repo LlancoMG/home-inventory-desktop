@@ -252,7 +252,8 @@ public sealed class DialogService : IDialogService
             return false;
         }
 
-        var panel = new AccountPanel(_session);
+        // Cerrar sesión reinicia la app de forma ordenada: la copia nueva abre el inicio de sesión.
+        var panel = new AccountPanel(_session, AppRestart.Restart);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.account, "Cuenta", FindGeometry("IconAccountGeometry"), panel, 360));
         return panel.PasswordChanged;

@@ -1570,4 +1570,46 @@ imagen aquí</value>
   <data name="Households_Crear" xml:space="preserve">
     <value>Crear hogar</value>
   </data>
+  <data name="Households_Eliminar" xml:space="preserve">
+    <value>Eliminar este hogar</value>
+  </data>
+  <data name="CloseChoice_Titulo" xml:space="preserve">
+    <value>¿Cerrar Inventario del Hogar?</value>
+  </data>
+  <data name="CloseChoice_Explicacion" xml:space="preserve">
+    <value>En segundo plano la app queda en la bandeja del sistema: el asistente de Telegram y los avisos siguen funcionando.</value>
+  </data>
+  <data name="CloseChoice_SegundoPlano" xml:space="preserve">
+    <value>Dejar en segundo plano</value>
+  </data>
+  <data name="CloseChoice_CerrarSesion" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="CloseChoice_Salir" xml:space="preserve">
+    <value>Salir de la aplicación</value>
+  </data>
+  <data name="CloseChoice_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AccountPanel_CerrarSesion" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="SecurityPanel_PestanaDatos" xml:space="preserve">
+    <value>Datos y hogares</value>
+  </data>
+  <data name="SecurityPanel_PestanaRespaldos" xml:space="preserve">
+    <value>Clave y respaldos</value>
+  </data>
+  <data name="SecurityPanel_PestanaCuentas" xml:space="preserve">
+    <value>Cuentas</value>
+  </data>
+  <data name="PreferencesPanel_PestanaGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="PreferencesPanel_PestanaAsistente" xml:space="preserve">
+    <value>Asistente</value>
+  </data>
+  <data name="PreferencesPanel_PestanaRegistro" xml:space="preserve">
+    <value>Registro y versión</value>
+  </data>
 </root>

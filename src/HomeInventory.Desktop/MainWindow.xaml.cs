@@ -82,6 +82,18 @@ public partial class MainWindow : Window
     /// </summary>
     public event EventHandler? HiddenToTray;
 
+    /// <summary>Se eligió cerrar la sesión al cerrar la ventana.</summary>
+    public event EventHandler? LogoutRequested;
+
+    /// <summary>Se eligió salir de la aplicación al cerrar la ventana.</summary>
+    public event EventHandler? ExitRequested;
+
+    /// <summary>
+    /// Pregunta qué hacer al cerrar (salir, segundo plano o cerrar sesión). Sin
+    /// pregunta, la ventana pasa a la bandeja como antes.
+    /// </summary>
+    public Func<CloseChoice>? ChooseOnClose { get; set; }
+
     /// <summary>
     /// Si es <c>false</c> (por ejemplo, porque no se pudo crear el icono de la
     /// bandeja), cerrar la ventana termina la aplicación.
@@ -109,8 +121,22 @@ public partial class MainWindow : Window
         if (!_allow_close && HideOnClose)
         {
             e.Cancel = true;
-            Hide();
-            HiddenToTray?.Invoke(this, EventArgs.Empty);
+            var choice = ChooseOnClose?.Invoke() ?? CloseChoice.KeepInBackground;
+            switch (choice)
+            {
+                case CloseChoice.KeepInBackground:
+                    Hide();
+                    HiddenToTray?.Invoke(this, EventArgs.Empty);
+                    break;
+                case CloseChoice.Logout:
+                    // Fuera del evento de cierre: salir vuelve a cerrar esta ventana.
+                    Dispatcher.BeginInvoke(() => LogoutRequested?.Invoke(this, EventArgs.Empty));
+                    break;
+                case CloseChoice.Exit:
+                    Dispatcher.BeginInvoke(() => ExitRequested?.Invoke(this, EventArgs.Empty));
+                    break;
+            }
+
             return;
         }
 

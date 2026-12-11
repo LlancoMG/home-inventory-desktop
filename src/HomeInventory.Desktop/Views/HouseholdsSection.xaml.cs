@@ -26,6 +26,7 @@ public partial class HouseholdsSection : UserControl
         _restart_application = restart_application ?? throw new ArgumentNullException(nameof(restart_application));
         InitializeComponent();
         CreatePanel.Visibility = can_create ? Visibility.Visible : Visibility.Collapsed;
+        DeleteButton.Visibility = CreatePanel.Visibility;
         Loaded += async (_, _) => await RefreshAsync();
     }
 
@@ -36,8 +37,47 @@ public partial class HouseholdsSection : UserControl
         HouseholdBox.SelectedItem = households.FirstOrDefault(household => household.IsActive);
     }
 
-    private void OnHouseholdSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+    private void OnHouseholdSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
         SwitchButton.IsEnabled = HouseholdBox.SelectedItem is HouseholdOption { IsActive: false };
+        DeleteButton.IsEnabled = HouseholdBox.SelectedItem is HouseholdOption && HouseholdBox.Items.Count > 1;
+    }
+
+    private async void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (HouseholdBox.SelectedItem is not HouseholdOption selected)
+        {
+            return;
+        }
+
+        var consequence = selected.IsActive
+            ? " Es el hogar abierto: la app se reinicia y abre otro de tus hogares."
+            : string.Empty;
+        if (!_dialogs.Confirm(
+            "Eliminar hogar",
+            $"«{selected.Name}» deja de aparecer para todas sus cuentas. Sus datos quedan guardados en la base, pero ya no se pueden abrir desde la app.{consequence}"))
+        {
+            return;
+        }
+
+        DeleteButton.IsEnabled = false;
+        var deleted = await _service.DeleteAsync(selected.Id);
+        if (!deleted.IsSuccess)
+        {
+            ShowStatus(deleted.Error!.Message, is_error: true);
+            DeleteButton.IsEnabled = true;
+            return;
+        }
+
+        if (deleted.Value)
+        {
+            _restart_application();
+            return;
+        }
+
+        await RefreshAsync();
+        ShowStatus($"Hogar «{selected.Name}» eliminado.", is_error: false);
+    }
 
     private async void OnCreateClick(object sender, RoutedEventArgs e)
     {
