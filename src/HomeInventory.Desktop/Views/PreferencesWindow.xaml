@@ -1,7 +1,8 @@
 ﻿<Window x:Class="HomeInventory.Desktop.Views.PreferencesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Preferencias"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text PreferencesWindow_Preferencias}"
         Width="560"
         Height="760"
         WindowStartupLocation="CenterOwner"
@@ -17,33 +18,33 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Margin="0,0,0,18">
-      <TextBlock Text="Preferencias" Style="{StaticResource PageTitle}" />
-      <TextBlock Text="Personaliza la apariencia, los valores iniciales y el asistente opcional."
+      <TextBlock Text="{res:Text PreferencesWindow_Preferencias}" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="{res:Text PreferencesWindow_PersonalizaLaAparienciaLosValoresIniciales}"
                  Style="{StaticResource MutedText}"
                  Margin="0,6,0,0" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock Text="TEMA" Style="{StaticResource SectionTitle}" />
-        <ComboBox x:Name="ThemeBox"
+        <TextBlock Text="{res:Text PreferencesWindow_Tema}" Style="{StaticResource SectionTitle}" />
+        <ComboBox AutomationProperties.Name="{res:Text PreferencesWindow_Tema}" x:Name="ThemeBox"
                   DisplayMemberPath="Label"
                   SelectedValuePath="Value"
                   Margin="0,0,0,14" />
 
-        <TextBlock Text="IDIOMA" Style="{StaticResource SectionTitle}" />
-        <ComboBox x:Name="LanguageBox"
+        <TextBlock Text="{res:Text PreferencesWindow_Idioma}" Style="{StaticResource SectionTitle}" />
+        <ComboBox AutomationProperties.Name="{res:Text PreferencesWindow_Idioma}" x:Name="LanguageBox"
                   DisplayMemberPath="Label"
                   SelectedValuePath="Value"
                   Margin="0,0,0,14" />
 
-        <TextBlock Text="UNIDAD POR DEFECTO" Style="{StaticResource SectionTitle}" />
-        <ComboBox x:Name="UnitBox"
+        <TextBlock Text="{res:Text PreferencesWindow_UnidadPorDefecto}" Style="{StaticResource SectionTitle}" />
+        <ComboBox AutomationProperties.Name="{res:Text PreferencesWindow_UnidadPorDefecto}" x:Name="UnitBox"
                   DisplayMemberPath="Label"
                   SelectedValuePath="Value"
                   Margin="0,0,0,12" />
 
-        <TextBlock Text="La unidad se propone al crear artículos nuevos."
+        <TextBlock Text="{res:Text PreferencesWindow_LaUnidadSeProponeAlCrear}"
                    Style="{StaticResource MutedText}"
                    TextWrapping="Wrap"
                    Margin="0,0,0,10" />
@@ -55,63 +56,63 @@
                 BorderThickness="1"
                 CornerRadius="8">
           <StackPanel>
-            <TextBlock Text="ASISTENTE DE TELEGRAM (OPCIONAL)"
+            <TextBlock Text="{res:Text PreferencesWindow_AsistenteDeTelegramOpcional}"
                        Style="{StaticResource SectionTitle}" />
-            <TextBlock Text="Consulta el inventario y carga artículos por foto desde Telegram. Usa long polling: no abre puertos ni necesita webhooks. Las credenciales se guardan cifradas con DPAPI en este usuario de Windows."
+            <TextBlock Text="{res:Text PreferencesWindow_ConsultaElInventarioYCargaArticulos}"
                        Style="{StaticResource MutedText}"
                        TextWrapping="Wrap"
                        Margin="0,0,0,12" />
 
             <CheckBox x:Name="AssistantEnabledBox"
-                      Content="Activar asistente"
+                      Content="{res:Text PreferencesWindow_ActivarAsistente}"
                       Margin="0,0,0,6" />
             <TextBlock x:Name="AssistantStatusText"
                        Style="{StaticResource MutedText}"
                        TextWrapping="Wrap"
                        Margin="0,0,0,14" />
 
-            <TextBlock Text="TOKEN DEL BOT" Style="{StaticResource SectionTitle}" />
-            <PasswordBox x:Name="TelegramTokenBox" Margin="0,0,0,4" />
+            <TextBlock Text="{res:Text PreferencesWindow_TokenDelBot}" Style="{StaticResource SectionTitle}" />
+            <PasswordBox AutomationProperties.Name="{res:Text PreferencesWindow_TokenDelBot}" x:Name="TelegramTokenBox" Margin="0,0,0,4" />
             <TextBlock x:Name="TelegramTokenStateText"
                        Style="{StaticResource MutedText}"
                        TextWrapping="Wrap"
                        Margin="0,0,0,12" />
 
-            <TextBlock Text="CLAVE DE GEMINI" Style="{StaticResource SectionTitle}" />
-            <PasswordBox x:Name="GeminiKeyBox" Margin="0,0,0,4" />
+            <TextBlock Text="{res:Text PreferencesWindow_ClaveDeGemini}" Style="{StaticResource SectionTitle}" />
+            <PasswordBox AutomationProperties.Name="{res:Text PreferencesWindow_ClaveDeGemini}" x:Name="GeminiKeyBox" Margin="0,0,0,4" />
             <TextBlock x:Name="GeminiKeyStateText"
                        Style="{StaticResource MutedText}"
                        TextWrapping="Wrap"
                        Margin="0,0,0,12" />
 
-            <TextBlock Text="MODELO DE GEMINI" Style="{StaticResource SectionTitle}" />
-            <TextBox x:Name="ModelBox" Margin="0,0,0,12" />
+            <TextBlock Text="{res:Text PreferencesWindow_ModeloDeGemini}" Style="{StaticResource SectionTitle}" />
+            <TextBox AutomationProperties.Name="{res:Text PreferencesWindow_ModeloDeGemini}" x:Name="ModelBox" Margin="0,0,0,12" />
 
             <CheckBox x:Name="AllowGroupsBox"
-                      Content="Permitir grupos (solo cuando mencionan al bot)"
+                      Content="{res:Text PreferencesWindow_PermitirGruposSoloCuandoMencionanAl}"
                       Margin="0,0,0,12" />
 
             <WrapPanel Margin="0,0,0,12">
               <Button x:Name="TestConnectionButton"
-                      Content="Probar conexión"
+                      Content="{res:Text PreferencesWindow_ProbarConexion}"
                       Style="{StaticResource BaseButton}"
                       MinWidth="130"
                       Margin="0,0,8,8"
                       Click="OnTestConnectionClick" />
               <Button x:Name="DeleteTokenButton"
-                      Content="Borrar token"
+                      Content="{res:Text PreferencesWindow_BorrarToken}"
                       Style="{StaticResource BaseButton}"
                       MinWidth="110"
                       Margin="0,0,8,8"
                       Click="OnDeleteTokenClick" />
               <Button x:Name="DeleteKeyButton"
-                      Content="Borrar clave"
+                      Content="{res:Text PreferencesWindow_BorrarClave}"
                       Style="{StaticResource BaseButton}"
                       MinWidth="110"
                       Margin="0,0,8,8"
                       Click="OnDeleteKeyClick" />
               <Button x:Name="PairingCodeButton"
-                      Content="Generar código de vinculación"
+                      Content="{res:Text PreferencesWindow_GenerarCodigoDeVinculacion}"
                       Style="{StaticResource BaseButton}"
                       MinWidth="210"
                       Margin="0,0,8,8"
@@ -123,8 +124,8 @@
                        TextWrapping="Wrap"
                        Margin="0,0,0,12" />
 
-            <TextBlock Text="CHATS AUTORIZADOS" Style="{StaticResource SectionTitle}" />
-            <ListBox x:Name="ChatsList" Height="104" Margin="0,0,0,8">
+            <TextBlock Text="{res:Text PreferencesWindow_ChatsAutorizados}" Style="{StaticResource SectionTitle}" />
+            <ListBox AutomationProperties.Name="{res:Text PreferencesPanel_ChatsAutorizados}" x:Name="ChatsList" Height="104" Margin="0,0,0,8">
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Margin="0,2">
@@ -138,7 +139,7 @@
               </ListBox.ItemTemplate>
             </ListBox>
             <Button x:Name="RevokeChatButton"
-                    Content="Quitar acceso al chat seleccionado"
+                    Content="{res:Text PreferencesWindow_QuitarAccesoAlChatSeleccionado}"
                     Style="{StaticResource BaseButton}"
                     HorizontalAlignment="Left"
                     MinWidth="260"
@@ -152,13 +153,13 @@
           </StackPanel>
         </Border>
 
-        <TextBlock Text="REGISTRO DE ERRORES" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
-        <TextBlock Text="Si algo falla, el detalle técnico queda guardado en esta PC. Nunca incluye tokens, claves ni contraseñas."
+        <TextBlock Text="{res:Text PreferencesWindow_RegistroDeErrores}" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
+        <TextBlock Text="{res:Text PreferencesWindow_SiAlgoFallaElDetalleTecnico}"
                    Style="{StaticResource MutedText}"
                    TextWrapping="Wrap"
                    Margin="0,0,0,8" />
         <Button x:Name="ErrorLogButton"
-                Content="Ver registro de errores"
+                Content="{res:Text PreferencesWindow_VerRegistroDeErrores}"
                 Style="{StaticResource BaseButton}"
                 HorizontalAlignment="Left"
                 MinWidth="200"
@@ -177,12 +178,12 @@
                 HorizontalAlignment="Right"
                 Margin="0,18,0,0">
       <Button x:Name="CancelButton"
-              Content="Cancelar"
+              Content="{res:Text PreferencesWindow_Cancelar}"
               Style="{StaticResource BaseButton}"
               IsCancel="True"
               MinWidth="100" />
       <Button x:Name="SaveButton"
-              Content="Guardar"
+              Content="{res:Text PreferencesWindow_Guardar}"
               Style="{StaticResource PrimaryButton}"
               IsDefault="True"
               MinWidth="120"

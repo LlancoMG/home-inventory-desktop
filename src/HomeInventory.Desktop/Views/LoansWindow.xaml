@@ -1,7 +1,8 @@
 <Window x:Class="HomeInventory.Desktop.Views.LoansWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lo que presté"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text LoansWindow_LoQuePreste}"
         Width="980"
         Height="700"
         MinWidth="880"
@@ -18,14 +19,14 @@
 
     <Grid Grid.Row="0" Margin="0,0,0,16">
       <StackPanel>
-        <TextBlock Text="Lo que presté" Style="{StaticResource PageTitle}" />
-        <TextBlock Text="Consulta los préstamos, registra uno nuevo y devuelve los artículos a su espacio."
+        <TextBlock Text="{res:Text LoansWindow_LoQuePreste}" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="{res:Text LoansWindow_ConsultaLosPrestamosRegistraUnoNuevo}"
                    Style="{StaticResource MutedText}"
                    Margin="0,6,0,0" />
       </StackPanel>
       <Button HorizontalAlignment="Right"
               VerticalAlignment="Top"
-              Content="⟳ Actualizar"
+              Content="{res:Text LoansWindow_Actualizar}"
               Style="{StaticResource GhostButton}"
               Command="{Binding RefreshCommand}" />
     </Grid>
@@ -47,11 +48,11 @@
           </Grid.RowDefinitions>
 
           <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="PRÉSTAMOS"
+            <TextBlock Text="{res:Text LoansWindow_Prestamos}"
                        Style="{StaticResource SectionTitle}"
                        Margin="0"
                        VerticalAlignment="Center" />
-            <ComboBox Width="150"
+            <ComboBox AutomationProperties.Name="{res:Text LoansWindow_Prestamos}" Width="150"
                       Margin="16,0,0,0"
                       ItemsSource="{Binding Filters}"
                       DisplayMemberPath="Label"
@@ -62,7 +63,7 @@
                        Margin="12,0,0,0" />
           </StackPanel>
 
-          <ListView Grid.Row="1"
+          <ListView AutomationProperties.Name="{res:Text LoansWindow_ListaDePrestamos}" Grid.Row="1"
                     Background="Transparent"
                     BorderThickness="0"
                     ItemsSource="{Binding Loans}"
@@ -136,7 +137,7 @@
           </ListView>
 
           <TextBlock Grid.Row="1"
-                     Text="Todavía no hay préstamos registrados. Usa el formulario de la derecha para prestar un artículo."
+                     Text="{res:Text LoansWindow_TodaviaNoHayPrestamosRegistradosUsa}"
                      Style="{StaticResource MutedText}"
                      TextWrapping="Wrap"
                      TextAlignment="Center"
@@ -146,19 +147,19 @@
                      Visibility="{Binding IsLoansEmpty, Converter={StaticResource BoolToVisibility}}" />
 
           <StackPanel Grid.Row="2" Margin="0,12,0,0">
-            <TextBlock Text="DEVOLVER EN"
+            <TextBlock Text="{res:Text LoansWindow_DevolverEn}"
                        Style="{StaticResource SectionTitle}" />
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <ComboBox Grid.Column="0"
+              <ComboBox AutomationProperties.Name="{res:Text LoansWindow_DevolverEn}" Grid.Column="0"
                         ItemsSource="{Binding DestinationSpaces}"
                         SelectedItem="{Binding SelectedDestinationSpace}"
                         DisplayMemberPath="DisplayName" />
               <Button Grid.Column="1"
-                      Content="Devolver seleccionado"
+                      Content="{res:Text LoansWindow_DevolverSeleccionado}"
                       Style="{StaticResource PrimaryButton}"
                       Margin="8,0,0,0"
                       Command="{Binding ReturnSelectedCommand}" />
@@ -172,16 +173,16 @@
         <StackPanel>
           <Border Style="{StaticResource PanelBorder}" Margin="0,0,0,12">
             <StackPanel>
-              <TextBlock Text="NUEVO PRÉSTAMO" Style="{StaticResource SectionTitle}" />
+              <TextBlock Text="{res:Text LoansWindow_NuevoPrestamo}" Style="{StaticResource SectionTitle}" />
 
-              <TextBlock Text="Artículo" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-              <ComboBox ItemsSource="{Binding LendableLots}"
+              <TextBlock Text="{res:Text LoansWindow_Articulo}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <ComboBox AutomationProperties.Name="{res:Text LoansWindow_Articulo}" ItemsSource="{Binding LendableLots}"
                         SelectedItem="{Binding SelectedLot}"
                         DisplayMemberPath="DisplayName"
                         Margin="0,0,0,10" />
 
-              <TextBlock Text="Contacto" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-              <ComboBox ItemsSource="{Binding Contacts}"
+              <TextBlock Text="{res:Text LoansWindow_Contacto}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <ComboBox AutomationProperties.Name="{res:Text LoansWindow_Contacto}" ItemsSource="{Binding Contacts}"
                         SelectedItem="{Binding SelectedContact}"
                         DisplayMemberPath="Name"
                         Margin="0,0,0,10" />
@@ -193,24 +194,24 @@
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                  <TextBlock Text="Cantidad" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                  <TextBox Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{res:Text LoansWindow_Cantidad}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+                  <TextBox AutomationProperties.Name="{res:Text LoansWindow_Cantidad}" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                  <TextBlock Text="Devolver antes del" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                  <DatePicker SelectedDate="{Binding ExpectedReturnDate}" />
+                  <TextBlock Text="{res:Text LoansWindow_DevolverAntesDel}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+                  <DatePicker AutomationProperties.Name="{res:Text LoansWindow_DevolverAntesDel}" SelectedDate="{Binding ExpectedReturnDate}" />
                 </StackPanel>
               </Grid>
 
-              <TextBlock Text="Notas" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-              <TextBox Text="{Binding NotesText, UpdateSourceTrigger=PropertyChanged}"
+              <TextBlock Text="{res:Text LoansWindow_Notas}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox AutomationProperties.Name="{res:Text LoansWindow_Notas}" Text="{Binding NotesText, UpdateSourceTrigger=PropertyChanged}"
                        AcceptsReturn="True"
                        TextWrapping="Wrap"
                        MinHeight="60"
                        VerticalContentAlignment="Top"
                        Margin="0,0,0,10" />
 
-              <Button Content="Prestar"
+              <Button Content="{res:Text LoansWindow_Prestar}"
                       Style="{StaticResource PrimaryButton}"
                       HorizontalAlignment="Left"
                       Command="{Binding LendCommand}" />
@@ -219,18 +220,18 @@
 
           <Border Style="{StaticResource PanelBorder}">
             <StackPanel>
-              <TextBlock Text="NUEVO CONTACTO" Style="{StaticResource SectionTitle}" />
-              <TextBlock Text="Crea un contacto para asignarle préstamos."
+              <TextBlock Text="{res:Text LoansWindow_NuevoContacto}" Style="{StaticResource SectionTitle}" />
+              <TextBlock Text="{res:Text LoansWindow_CreaUnContactoParaAsignarlePrestamos}"
                          Style="{StaticResource MutedText}"
                          TextWrapping="Wrap"
                          Margin="0,0,0,8" />
-              <TextBlock Text="Nombre" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-              <TextBox Text="{Binding ContactNameText, UpdateSourceTrigger=PropertyChanged}"
+              <TextBlock Text="{res:Text LoansWindow_Nombre}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox AutomationProperties.Name="{res:Text LoansWindow_Nombre}" Text="{Binding ContactNameText, UpdateSourceTrigger=PropertyChanged}"
                        Margin="0,0,0,8" />
-              <TextBlock Text="Teléfono (opcional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-              <TextBox Text="{Binding ContactPhoneText, UpdateSourceTrigger=PropertyChanged}"
+              <TextBlock Text="{res:Text LoansWindow_TelefonoOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+              <TextBox AutomationProperties.Name="{res:Text LoansWindow_TelefonoOpcional}" Text="{Binding ContactPhoneText, UpdateSourceTrigger=PropertyChanged}"
                        Margin="0,0,0,10" />
-              <Button Content="Crear contacto"
+              <Button Content="{res:Text LoansWindow_CrearContacto}"
                       Style="{StaticResource BaseButton}"
                       HorizontalAlignment="Left"
                       Command="{Binding CreateContactCommand}" />
@@ -256,7 +257,7 @@
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
       </StackPanel>
       <Button Grid.Column="1"
-              Content="Cerrar"
+              Content="{res:Text LoansWindow_Cerrar}"
               Style="{StaticResource BaseButton}"
               MinWidth="100"
               IsCancel="True"

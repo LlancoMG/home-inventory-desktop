@@ -1,7 +1,8 @@
 ﻿<Window x:Class="HomeInventory.Desktop.Views.SpaceEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Espacio"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text SpaceEditorWindow_Espacio}"
         Width="560"
         Height="720"
         WindowStartupLocation="CenterOwner"
@@ -15,7 +16,7 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-      <TextBlock x:Name="HeaderText" Text="Nuevo espacio" Style="{StaticResource PageTitle}" />
+      <TextBlock x:Name="HeaderText" Text="{res:Text SpaceEditorWindow_NuevoEspacio}" Style="{StaticResource PageTitle}" />
       <TextBlock x:Name="ParentText"
                  Style="{StaticResource MutedText}"
                  Margin="0,4,0,0" />
@@ -23,30 +24,30 @@
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock Text="TIPO *" Style="{StaticResource SectionTitle}" />
-        <ComboBox x:Name="TypeCombo" DisplayMemberPath="Label" SelectedValuePath="Value" Margin="0,0,0,12" />
+        <TextBlock Text="{res:Text SpaceEditorWindow_Tipo}" Style="{StaticResource SectionTitle}" />
+        <ComboBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Tipo}" x:Name="TypeCombo" DisplayMemberPath="Label" SelectedValuePath="Value" Margin="0,0,0,12" />
 
         <StackPanel x:Name="MovePanel" Margin="0,0,0,12" Visibility="Collapsed">
-          <TextBlock Text="MOVER A" Style="{StaticResource SectionTitle}" />
-          <ComboBox x:Name="ParentCombo" DisplayMemberPath="DisplayName" />
-          <TextBlock Text="Elige el espacio que contendrá este elemento."
+          <TextBlock Text="{res:Text SpaceEditorWindow_MoverA}" Style="{StaticResource SectionTitle}" />
+          <ComboBox AutomationProperties.Name="{res:Text SpaceEditorWindow_MoverA}" x:Name="ParentCombo" DisplayMemberPath="DisplayName" />
+          <TextBlock Text="{res:Text SpaceEditorWindow_EligeElEspacioQueContendraEste}"
                      Style="{StaticResource MutedText}"
                      FontSize="11"
                      Margin="0,4,0,0" />
         </StackPanel>
 
-        <TextBlock Text="NOMBRE *" Style="{StaticResource SectionTitle}" />
-        <TextBox x:Name="NameBox" Margin="0,0,0,12" MaxLength="200" />
+        <TextBlock Text="{res:Text SpaceEditorWindow_Nombre}" Style="{StaticResource SectionTitle}" />
+        <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Nombre}" x:Name="NameBox" Margin="0,0,0,12" MaxLength="200" />
 
-        <TextBlock Text="DESCRIPCIÓN" Style="{StaticResource SectionTitle}" />
-        <TextBox x:Name="DescriptionBox"
+        <TextBlock Text="{res:Text SpaceEditorWindow_Descripcion}" Style="{StaticResource SectionTitle}" />
+        <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Descripcion}" x:Name="DescriptionBox"
                  Height="70"
                  Margin="0,0,0,12"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" />
 
-        <TextBlock Text="MEDIDAS EN CENTÍMETROS" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{res:Text SpaceEditorWindow_MedidasEnCentimetros}" Style="{StaticResource SectionTitle}" />
         <Grid Margin="0,0,0,12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -56,47 +57,47 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <StackPanel Grid.Column="0">
-            <TextBlock Text="Ancho" Style="{StaticResource MutedText}" />
-            <TextBox x:Name="WidthBox" Text="100" />
+            <TextBlock Text="{res:Text SpaceEditorWindow_Ancho}" Style="{StaticResource MutedText}" />
+            <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Ancho}" x:Name="WidthBox" Text="100" />
           </StackPanel>
           <StackPanel Grid.Column="2">
-            <TextBlock Text="Alto" Style="{StaticResource MutedText}" />
-            <TextBox x:Name="HeightBox" Text="100" />
+            <TextBlock Text="{res:Text SpaceEditorWindow_Alto}" Style="{StaticResource MutedText}" />
+            <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Alto}" x:Name="HeightBox" Text="100" />
           </StackPanel>
           <StackPanel Grid.Column="4">
-            <TextBlock Text="Profundidad" Style="{StaticResource MutedText}" />
-            <TextBox x:Name="DepthBox" Text="100" />
+            <TextBlock Text="{res:Text SpaceEditorWindow_Profundidad}" Style="{StaticResource MutedText}" />
+            <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_Profundidad}" x:Name="DepthBox" Text="100" />
           </StackPanel>
         </Grid>
 
-        <TextBlock Text="POSICIÓN EN EL PLANO (X / Z)" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{res:Text SpaceEditorWindow_PosicionEnElPlanoXZ}" Style="{StaticResource SectionTitle}" />
         <Grid Margin="0,0,0,12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="10" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
-          <TextBox x:Name="PositionXBox" Grid.Column="0" Text="0" />
-          <TextBox x:Name="PositionZBox" Grid.Column="2" Text="0" />
+          <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_PosicionX}" x:Name="PositionXBox" Grid.Column="0" Text="0" />
+          <TextBox AutomationProperties.Name="{res:Text SpaceEditorWindow_PosicionZ}" x:Name="PositionZBox" Grid.Column="2" Text="0" />
         </Grid>
 
         <CheckBox x:Name="AutoPlaceCheck"
-                  Content="Colocar automáticamente sin invadir otros espacios"
-                  ToolTip="Busca el primer hueco libre dentro del espacio elegido."
-                  AutomationProperties.Name="Colocar automáticamente"
+                  Content="{res:Text SpaceEditorWindow_ColocarAutomaticamenteSinInvadirOtrosEspacios}"
+                  ToolTip="{res:Text SpaceEditorWindow_BuscaElPrimerHuecoLibreDentro}"
+                  AutomationProperties.Name="{res:Text SpaceEditorWindow_ColocarAutomaticamente}"
                   Margin="0,-4,0,12"
                   Visibility="Collapsed"
                   Checked="OnAutoPlaceChanged"
                   Unchecked="OnAutoPlaceChanged" />
 
-        <TextBlock Text="FORMA EN EL PLANO" Style="{StaticResource SectionTitle}" />
-        <ComboBox x:Name="ShapeCombo"
+        <TextBlock Text="{res:Text SpaceEditorWindow_FormaEnElPlano}" Style="{StaticResource SectionTitle}" />
+        <ComboBox AutomationProperties.Name="{res:Text SpaceEditorWindow_FormaEnElPlano}" x:Name="ShapeCombo"
                   Margin="0,0,0,6"
                   SelectedValuePath="Tag"
                   SelectionChanged="OnShapeChanged">
-          <ComboBoxItem Content="Rectángulo" Tag="Rectangle" />
-          <ComboBoxItem Content="Óvalo" Tag="Ellipse" />
-          <ComboBoxItem Content="Polígono libre" Tag="Polygon" />
+          <ComboBoxItem Content="{res:Text SpaceEditorWindow_Rectangulo}" Tag="Rectangle" />
+          <ComboBoxItem Content="{res:Text SpaceEditorWindow_Ovalo}" Tag="Ellipse" />
+          <ComboBoxItem Content="{res:Text SpaceEditorWindow_PoligonoLibre}" Tag="Polygon" />
         </ComboBox>
 
         <StackPanel x:Name="PolygonPanel" Margin="0,0,0,12" Visibility="Collapsed">
@@ -111,10 +112,10 @@
                     SizeChanged="OnPolygonCanvasSizeChanged" />
           </Border>
           <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-            <Button Content="Quitar último punto"
+            <Button Content="{res:Text SpaceEditorWindow_QuitarUltimoPunto}"
                     Style="{StaticResource GhostButton}"
                     Click="OnPolygonUndoClick" />
-            <Button Content="Limpiar"
+            <Button Content="{res:Text SpaceEditorWindow_Limpiar}"
                     Style="{StaticResource GhostButton}"
                     Click="OnPolygonClearClick" />
             <TextBlock x:Name="PolygonHint"
@@ -125,7 +126,7 @@
           </StackPanel>
         </StackPanel>
 
-        <TextBlock Text="COLOR" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{res:Text SpaceEditorWindow_Color}" Style="{StaticResource SectionTitle}" />
         <ItemsControl x:Name="ColorPalette" Margin="0,0,0,8">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -155,7 +156,7 @@
                 CornerRadius="6"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
-                ToolTip="Color seleccionado" />
+                ToolTip="{res:Text SpaceEditorWindow_ColorSeleccionado}" />
       </StackPanel>
     </ScrollViewer>
 
@@ -163,11 +164,11 @@
                 Orientation="Horizontal"
                 HorizontalAlignment="Right"
                 Margin="0,16,0,0">
-      <Button Content="Cancelar"
+      <Button Content="{res:Text SpaceEditorWindow_Cancelar}"
               Style="{StaticResource BaseButton}"
               IsCancel="True"
               MinWidth="100" />
-      <Button Content="Guardar"
+      <Button Content="{res:Text SpaceEditorWindow_Guardar}"
               Style="{StaticResource PrimaryButton}"
               IsDefault="True"
               MinWidth="120"
