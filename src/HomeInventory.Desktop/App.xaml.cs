@@ -94,7 +94,8 @@ public partial class App : System.Windows.Application
                         : MessageBoxImage.Warning);
             }
 
-            var login_window = new LoginWindow(session);
+            var households = new HouseholdSwitchService(database, session);
+            var login_window = new LoginWindow(session, households);
             login_window.ContentRendered += (_, _) => AppWindowIcon.Apply(login_window);
             if (login_window.ShowDialog() != true)
             {
@@ -149,7 +150,8 @@ public partial class App : System.Windows.Application
                     _assistant_host,
                     security)
                 {
-                    DataLocation = new DataLocationService(database)
+                    DataLocation = new DataLocationService(database),
+                    Households = households
                 },
                 theme_service);
             _main_view_model = view_model;

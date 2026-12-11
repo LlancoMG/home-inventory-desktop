@@ -1549,4 +1549,25 @@ imagen aquí</value>
   <data name="DataLocation_SinCertificado" xml:space="preserve">
     <value>Sin certificado: la conexión se cifra, pero no se verifica la identidad del servidor.</value>
   </data>
+  <data name="LoginWindow_Hogar" xml:space="preserve">
+    <value>Hogar</value>
+  </data>
+  <data name="Households_Titulo" xml:space="preserve">
+    <value>HOGARES</value>
+  </data>
+  <data name="Households_Explicacion" xml:space="preserve">
+    <value>Cada hogar tiene su propio inventario y sus propias cuentas. Aquí ves los hogares donde existe tu usuario.</value>
+  </data>
+  <data name="Households_Lista" xml:space="preserve">
+    <value>Hogares de tu cuenta</value>
+  </data>
+  <data name="Households_Cambiar" xml:space="preserve">
+    <value>Cambiar a este hogar</value>
+  </data>
+  <data name="Households_NombreNuevo" xml:space="preserve">
+    <value>Nombre del hogar nuevo</value>
+  </data>
+  <data name="Households_Crear" xml:space="preserve">
+    <value>Crear hogar</value>
+  </data>
 </root>

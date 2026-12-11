@@ -1,0 +1,42 @@
+﻿<UserControl x:Class="HomeInventory.Desktop.Views.HouseholdsSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:HomeInventory.Desktop.Resources">
+  <!-- Hogares de esta instalación (T-15.04): cambiar de hogar y crear uno nuevo -->
+  <Border Style="{StaticResource DetailSection}" Margin="0,0,0,14">
+    <StackPanel>
+      <TextBlock Text="{res:Text Households_Titulo}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+      <TextBlock Text="{res:Text Households_Explicacion}"
+                 Style="{StaticResource MutedText}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,8" />
+      <DockPanel Margin="0,0,0,8">
+        <Button x:Name="SwitchButton"
+                DockPanel.Dock="Right"
+                Content="{res:Text Households_Cambiar}"
+                Style="{StaticResource BaseButton}"
+                Margin="8,0,0,0"
+                IsEnabled="False"
+                Click="OnSwitchClick" />
+        <ComboBox x:Name="HouseholdBox"
+                  DisplayMemberPath="Name"
+                  SelectionChanged="OnHouseholdSelectionChanged"
+                  AutomationProperties.Name="{res:Text Households_Lista}" />
+      </DockPanel>
+
+      <StackPanel x:Name="CreatePanel">
+        <TextBlock Text="{res:Text Households_NombreNuevo}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+        <DockPanel Margin="0,0,0,8">
+          <Button x:Name="CreateButton"
+                  DockPanel.Dock="Right"
+                  Content="{res:Text Households_Crear}"
+                  Style="{StaticResource PrimaryButton}"
+                  Margin="8,0,0,0"
+                  Click="OnCreateClick" />
+          <TextBox x:Name="NameBox" MaxLength="200" AutomationProperties.Name="{res:Text Households_NombreNuevo}" />
+        </DockPanel>
+      </StackPanel>
+      <TextBlock x:Name="StatusText" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+  </Border>
+</UserControl>

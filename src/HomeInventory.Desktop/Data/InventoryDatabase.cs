@@ -49,10 +49,10 @@ public sealed class InventoryDatabase : IInventoryStore
 
     public Guid HouseholdId => Cloud?.HouseholdId ?? LocalHouseholdId;
 
-    public Guid LocalHouseholdId { get; }
+    public Guid LocalHouseholdId { get; private set; }
 
     /// <summary>Datos en PostgreSQL (T-15.03); <c>null</c> en modo local.</summary>
-    public CloudInventoryStore? Cloud { get; private init; }
+    public CloudInventoryStore? Cloud { get; private set; }
 
     public bool IsCloud => Cloud is not null;
 
@@ -198,6 +198,33 @@ public sealed class InventoryDatabase : IInventoryStore
         }
 
         MoveDatabaseFiles(archived_path, DatabasePath);
+    }
+
+    /// <summary>Contexto sobre otro hogar de esta instalación (T-15.04), local o en la nube según el modo.</summary>
+    public AppDbContext CreateContextForHousehold(Guid household_id, Guid? current_user_id = null) =>
+        Cloud?.ForHousehold(household_id).CreateContext(current_user_id) ?? new AppDbContext(_options, household_id, current_user_id);
+
+    /// <summary>
+    /// Cambia el hogar activo y lo recuerda para el próximo inicio (T-15.04). Solo se
+    /// llama sin sesión abierta o justo antes de reiniciar: los servicios ya creados
+    /// siguen apuntando al hogar anterior.
+    /// </summary>
+    public void SwitchHousehold(Guid household_id)
+    {
+        if (household_id == Guid.Empty)
+        {
+            throw new ArgumentException("El hogar es obligatorio.", nameof(household_id));
+        }
+
+        if (Cloud is not null)
+        {
+            Cloud = Cloud.ForHousehold(household_id);
+            new DataLocationStore(DataDirectory).Save(new DataLocation(DataLocationMode.Cloud, Cloud.Settings, household_id));
+            return;
+        }
+
+        LocalHouseholdId = household_id;
+        SaveLocalHouseholdId(household_id);
     }
 
     public void SaveLocalHouseholdId(Guid household_id) =>

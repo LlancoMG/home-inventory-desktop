@@ -1,4 +1,4 @@
-<Window x:Class="HomeInventory.Desktop.Views.LoginWindow"
+﻿<Window x:Class="HomeInventory.Desktop.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
@@ -80,6 +80,15 @@
       </StackPanel>
 
       <StackPanel Grid.Row="1">
+        <!-- Selector de hogar (T-15.04): solo visible con más de un hogar en la instalación. -->
+        <StackPanel x:Name="HouseholdPanel" Visibility="Collapsed">
+          <TextBlock Text="{res:Text LoginWindow_Hogar}" Style="{StaticResource SectionTitle}" />
+          <ComboBox x:Name="HouseholdBox"
+                    Margin="0,0,0,16"
+                    DisplayMemberPath="Name"
+                    AutomationProperties.Name="{res:Text LoginWindow_Hogar}" />
+        </StackPanel>
+
         <TextBlock Text="{res:Text LoginWindow_Usuario}" Style="{StaticResource SectionTitle}" />
         <TextBox x:Name="UsernameBox"
                  Margin="0,0,0,16"

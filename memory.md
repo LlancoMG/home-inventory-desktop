@@ -1,4 +1,4 @@
-# memory.md — Contexto del proyecto Inventario del Hogar
+﻿# memory.md — Contexto del proyecto Inventario del Hogar
 
 > Límite: 8.000 caracteres, excluido este encabezado. Mantener solo contexto vigente y verificable; registrar cambios significativos al final.
 
@@ -48,7 +48,7 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 - F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
 - F11 terminada (T-11.06 TOTP retirada). F5, F6 y F13 se retiraron (ADR-024).
-- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha, falta probarla con PostgreSQL real (sin Docker en esta PC); sigue T-15.04 (multihogar con selector, aislamiento y borradores legales).
+- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha, falta probarla con PostgreSQL real (sin Docker en esta PC); T-15.04 hecha (multihogar). Plan F15 completo; quedan T-12.05 (capturas del usuario) y la prueba real de la nube.
 
 ## 6. Historial de cambios
 
@@ -59,3 +59,4 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 | 2026-12-10 | T-10.02, T-3.11, T-12.07, T-9.12, T-14.13; F11 (`PhotoCipher`, `MasterKeyRotation`, `BackupService`, roles, auditoría, Dependabot); T-14.07, T-10.05; T-12.01 a T-12.04 (Serilog, `Strings.resx`, Velopack ADR-025) y T-12.08. |
 | 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 (`UpdateUserProfileHandler`) y T-14.15 (lugar de cada artículo). |
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |
+| 2026-12-11 | T-15.04: varios hogares por instalación (`HouseholdSwitchService`, selector en el login, sección «Hogares»); `HouseholdIsolationTests`; borradores legales en `docs/legal/`. El bot atiende un solo hogar. |
