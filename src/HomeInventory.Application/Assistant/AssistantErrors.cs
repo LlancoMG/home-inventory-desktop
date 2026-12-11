@@ -124,6 +124,11 @@ public static class AssistantErrors
         "El nombre del modelo de Gemini no es válido.",
         ErrorType.Validation);
 
+    public static readonly Error InvalidNotificationSchedule = new(
+        "Assistant.InvalidNotificationSchedule",
+        "La frecuencia de los avisos no es válida.",
+        ErrorType.Validation);
+
     public static readonly Error MissingCredentials = new(
         "Assistant.MissingCredentials",
         "Cargá el token de Telegram y la clave de Gemini antes de probar la conexión.",

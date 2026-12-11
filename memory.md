@@ -57,6 +57,7 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 | 2026-10-14–12-04 | Base del producto (dominio, casos de uso, interfaz, plano 2D/3D) y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06. |
 | 2026-12-10 | T-10.02, T-3.11, T-12.07, T-9.12, T-14.13; F11 (`PhotoCipher`, `MasterKeyRotation`, `BackupService`, roles, auditoría, Dependabot); T-14.07, T-10.05; T-12.01 a T-12.04 (Serilog, `Strings.resx`, Velopack ADR-025) y T-12.08. |
-| 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 (`UpdateUserProfileHandler`) y T-14.15 (lugar de cada artículo). |
+| 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 y T-14.15. |
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |
 | 2026-12-11 | T-15.04: multihogar (`HouseholdSwitchService`, selector en login, «Hogares», eliminar lógico), `HouseholdIsolationTests`, legales en `docs/legal/`. Ajustes: bot por hogar (`households/<id>/assistant`; nube `household/<id>/`, un bot por hogar en el servidor), sin datos de ejemplo, cerrar sesión, aviso al cerrar, pestañas, cierre ordenado (`OnExit` colgaba la UI). |
+| 2026-12-11 | T-14.16: horario de avisos del bot (`AssistantNotificationSchedule`). |

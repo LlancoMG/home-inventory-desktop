@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Globalization;
+using System.Windows;
 using System.Windows.Controls;
 using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Users;
@@ -48,6 +49,16 @@ public partial class PreferencesPanel : UserControl, IPanelContent
         UnitBox.ItemsSource = Enum.GetValues<UnitOfMeasure>()
             .Select(unit => new UnitOption(unit, DisplayText.ForUnit(unit)))
             .ToList();
+
+        NotificationFrequencyBox.ItemsSource = Enum.GetValues<AssistantNotificationFrequency>()
+            .Select(frequency => new NotificationFrequencyOption(frequency, DescribeFrequency(frequency)))
+            .ToList();
+        NotificationTimeBox.ItemsSource = Enumerable.Range(0, 48)
+            .Select(half_hour => new TimeOnly(half_hour / 2, half_hour % 2 * 30))
+            .Select(time => new NotificationTimeOption(time, time.ToString("HH:mm", CultureInfo.InvariantCulture)))
+            .ToList();
+        NotificationFrequencyBox.SelectionChanged += OnNotificationScheduleChanged;
+        NotificationTimeBox.SelectionChanged += OnNotificationScheduleChanged;
 
         if (_assistant_settings is null)
         {
@@ -190,6 +201,12 @@ public partial class PreferencesPanel : UserControl, IPanelContent
             return model_result.Error!.Message;
         }
 
+        var schedule = await settings.SetNotificationScheduleAsync(SelectedNotificationSchedule());
+        if (schedule.IsFailure)
+        {
+            return schedule.Error!.Message;
+        }
+
         var groups = await settings.SetAllowGroupsAsync(
             AllowGroupsBox.IsChecked == true);
         if (groups.IsFailure)
@@ -219,6 +236,7 @@ public partial class PreferencesPanel : UserControl, IPanelContent
         AssistantEnabledBox.IsChecked = settings.Enabled;
         AllowGroupsBox.IsChecked = settings.AllowGroups;
         ModelBox.Text = settings.Model;
+        ShowNotificationSchedule(settings.NotificationSchedule);
         TelegramTokenStateText.Text = settings.HasTelegramToken
             ? $"Token guardado: {settings.TelegramTokenMask}"
             : "Sin token guardado.";
@@ -423,6 +441,8 @@ public partial class PreferencesPanel : UserControl, IPanelContent
         TelegramTokenBox.IsEnabled = !is_busy;
         GeminiKeyBox.IsEnabled = !is_busy;
         ModelBox.IsEnabled = !is_busy;
+        NotificationFrequencyBox.IsEnabled = !is_busy;
+        NotificationTimeBox.IsEnabled = !is_busy;
         TestConnectionButton.IsEnabled = !is_busy;
         DeleteTokenButton.IsEnabled = !is_busy;
         DeleteKeyButton.IsEnabled = !is_busy;
@@ -430,6 +450,53 @@ public partial class PreferencesPanel : UserControl, IPanelContent
         RevokeChatButton.IsEnabled = !is_busy;
         ChatsList.IsEnabled = !is_busy;
     }
+
+    private void ShowNotificationSchedule(AssistantNotificationSchedule schedule)
+    {
+        NotificationFrequencyBox.SelectedValue = schedule.Frequency;
+        // Una hora guardada fuera de la lista (por ejemplo 9:15) se agrega para no perderla.
+        if (NotificationTimeBox.ItemsSource is List<NotificationTimeOption> times &&
+            times.All(option => option.Value != schedule.StartTime))
+        {
+            times.Add(new NotificationTimeOption(
+                schedule.StartTime,
+                schedule.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture)));
+            times.Sort((left, right) => left.Value.CompareTo(right.Value));
+            NotificationTimeBox.Items.Refresh();
+        }
+
+        NotificationTimeBox.SelectedValue = schedule.StartTime;
+        UpdateNotificationScheduleText();
+    }
+
+    private AssistantNotificationSchedule SelectedNotificationSchedule() =>
+        new(
+            NotificationFrequencyBox.SelectedValue is AssistantNotificationFrequency frequency
+                ? frequency
+                : AssistantNotificationSchedule.Default.Frequency,
+            NotificationTimeBox.SelectedValue is TimeOnly start_time
+                ? start_time
+                : AssistantNotificationSchedule.default_start_time);
+
+    private void OnNotificationScheduleChanged(object sender, SelectionChangedEventArgs e) =>
+        UpdateNotificationScheduleText();
+
+    private void UpdateNotificationScheduleText()
+    {
+        var schedule = SelectedNotificationSchedule();
+        NotificationScheduleText.Text = schedule.Describe();
+        // Sin envíos la hora no se usa.
+        NotificationTimeBox.IsEnabled = !schedule.IsOff && NotificationFrequencyBox.IsEnabled;
+    }
+
+    internal static string DescribeFrequency(AssistantNotificationFrequency frequency) => frequency switch
+    {
+        AssistantNotificationFrequency.Off => "No enviar avisos",
+        AssistantNotificationFrequency.Instant => "Al instante (y resumen diario)",
+        AssistantNotificationFrequency.EveryHour => "Cada hora",
+        AssistantNotificationFrequency.Daily => "Una vez al día",
+        _ => $"Cada {new AssistantNotificationSchedule(frequency, default).IntervalHours} horas"
+    };
 
     private void ShowError(string message)
     {

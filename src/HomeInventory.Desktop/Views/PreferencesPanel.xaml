@@ -97,6 +97,34 @@
                           Content="{res:Text PreferencesPanel_PermitirGruposSoloCuandoMencionanAl}"
                           Margin="0,0,0,12" />
 
+                <!-- Horario de los avisos del bot (T-14.16): cada cuánto y desde qué hora -->
+                <TextBlock Text="{res:Text PreferencesPanel_AvisosPorTelegram}" Style="{StaticResource SectionTitle}" />
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="110" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="{res:Text PreferencesPanel_Frecuencia}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="NotificationFrequencyBox"
+                              DisplayMemberPath="Label"
+                              SelectedValuePath="Value"
+                              AutomationProperties.Name="{res:Text PreferencesPanel_Frecuencia}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="{res:Text PreferencesPanel_HoraDeInicio}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="NotificationTimeBox"
+                              DisplayMemberPath="Label"
+                              SelectedValuePath="Value"
+                              AutomationProperties.Name="{res:Text PreferencesPanel_HoraDeInicio}" />
+                  </StackPanel>
+                </Grid>
+                <TextBlock x:Name="NotificationScheduleText"
+                           Style="{StaticResource MutedText}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,12" />
+
                 <WrapPanel Margin="0,0,0,12">
                   <Button x:Name="TestConnectionButton"
                           Content="{res:Text PreferencesPanel_ProbarConexion}"

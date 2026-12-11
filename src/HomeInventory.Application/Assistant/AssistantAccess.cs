@@ -24,6 +24,9 @@ public sealed record AssistantChatAccess(
     /// reiniciar la aplicación.
     /// </summary>
     public DateTimeOffset? LastNotificationAtUtc { get; init; }
+
+    /// <summary>Último turno del horario de avisos ya enviado a este chat (hora local, T-14.16).</summary>
+    public DateTime? LastScheduledSendAt { get; init; }
 }
 
 public sealed record AssistantAccessSettings(
@@ -37,6 +40,9 @@ public sealed record AssistantAccessSettings(
 
     public static AssistantAccessSettings Default =>
         new(false, false, default_model, []);
+
+    /// <summary>Cuándo manda el bot los avisos (T-14.16). Si falta en un archivo viejo, rige el de siempre.</summary>
+    public AssistantNotificationSchedule NotificationSchedule { get; init; } = AssistantNotificationSchedule.Default;
 }
 
 /// <summary>
@@ -204,6 +210,39 @@ public sealed class AssistantAccessService
             },
             cancellation_token);
 
+    public AssistantNotificationSchedule NotificationSchedule => _settings.NotificationSchedule;
+
+    public async Task<Result> SetNotificationScheduleAsync(
+        AssistantNotificationSchedule schedule,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        if (!Enum.IsDefined(schedule.Frequency))
+        {
+            return Result.Failure(AssistantErrors.InvalidNotificationSchedule);
+        }
+
+        return await UpdateAsync(
+            settings => settings with { NotificationSchedule = AssistantNotificationSchedule.Normalize(schedule) },
+            cancellation_token);
+    }
+
+    /// <summary>Registra el último turno del horario enviado a un chat.</summary>
+    public async Task<Result> MarkScheduledSendAsync(
+        long chat_id,
+        DateTime slot_local,
+        CancellationToken cancellation_token = default) =>
+        await UpdateAsync(
+            settings => settings with
+            {
+                Chats = settings.Chats
+                    .Select(chat => chat.ChatId == chat_id
+                        ? chat with { LastScheduledSendAt = slot_local }
+                        : chat)
+                    .ToArray()
+            },
+            cancellation_token);
+
     /// <summary>Registra el envío del resumen diario para no repetirlo el mismo día.</summary>
     public async Task<Result> MarkSummarySentAsync(
         long chat_id,
@@ -293,6 +332,9 @@ public sealed class AssistantAccessService
             settings.Enabled,
             settings.AllowGroups,
             model,
-            chats);
+            chats)
+        {
+            NotificationSchedule = AssistantNotificationSchedule.Normalize(settings.NotificationSchedule)
+        };
     }
 }
