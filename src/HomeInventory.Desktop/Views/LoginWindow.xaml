@@ -148,7 +148,18 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <!-- Con la base vacía se crea la primera cuenta aquí; después las
+               crea un administrador desde «Cuentas y roles». -->
+          <TextBlock x:Name="AskAdministratorText"
+                     Text="{res:Text LoginWindow_SinCuentaPideselaAUnAdministrador}"
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center"
+                     Visibility="Collapsed" />
+          <StackPanel x:Name="RegisterPanel"
+                      Orientation="Horizontal"
+                      VerticalAlignment="Center"
+                      Visibility="Collapsed">
             <TextBlock Text="{res:Text LoginWindow_PrimeraVezAqui}"
                        Style="{StaticResource MutedText}"
                        VerticalAlignment="Center" />

@@ -121,6 +121,31 @@ public sealed class UserAccount : Entity
         return DomainResult<UserAccount>.Success(this);
     }
 
+    /// <summary>
+    /// Cambia el nombre visible. Vacío vuelve a mostrar el nombre de usuario,
+    /// como al crear la cuenta.
+    /// </summary>
+    public DomainResult<UserAccount> ChangeDisplayName(string? display_name, DateTimeOffset occurred_at_utc)
+    {
+        var final_display_name = string.IsNullOrWhiteSpace(display_name)
+            ? Username
+            : display_name.Trim();
+
+        if (final_display_name.Length > 200)
+        {
+            return DomainResult<UserAccount>.Failure("User.DisplayNameTooLong", "El nombre visible no puede superar los 200 caracteres.");
+        }
+
+        if (string.Equals(final_display_name, DisplayName, StringComparison.Ordinal))
+        {
+            return DomainResult<UserAccount>.Success(this);
+        }
+
+        DisplayName = final_display_name;
+        MarkUpdated(occurred_at_utc);
+        return DomainResult<UserAccount>.Success(this);
+    }
+
     public bool IsLockedOut(DateTimeOffset occurred_at_utc) =>
         LockoutEndUtc is DateTimeOffset lockout_end && lockout_end > occurred_at_utc;
 

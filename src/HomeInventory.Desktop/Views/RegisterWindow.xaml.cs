@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using HomeInventory.Desktop.Services;
 
@@ -6,6 +6,9 @@ namespace HomeInventory.Desktop.Views;
 
 public partial class RegisterWindow : Window
 {
+    public const string first_account_only_message =
+        "Ya hay cuentas en esta PC. Pide a un administrador que te cree una desde «Cuentas y roles».";
+
     private readonly SessionService _session;
 
     public RegisterWindow(SessionService session)
@@ -14,7 +17,10 @@ public partial class RegisterWindow : Window
         InitializeComponent();
     }
 
-    private async void OnCreateClick(object sender, RoutedEventArgs e)
+    private async void OnCreateClick(object sender, RoutedEventArgs e) => await CreateFirstAccountAsync();
+
+    /// <summary>Crea la primera cuenta del hogar con los datos del formulario.</summary>
+    public async Task CreateFirstAccountAsync()
     {
         ErrorText.Visibility = Visibility.Collapsed;
 
@@ -39,6 +45,15 @@ public partial class RegisterWindow : Window
         }
 
         SetBusy(true);
+        // Esta ventana solo crea la primera cuenta; si mientras tanto ya existe
+        // alguna, la siguiente la crea un administrador.
+        if (await _session.HasAccountsAsync())
+        {
+            SetBusy(false);
+            ShowError(first_account_only_message);
+            return;
+        }
+
         var result = await _session.RegisterAsync(
             UsernameBox.Text,
             DisplayNameBox.Text,

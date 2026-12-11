@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Automation;
 using HomeInventory.Desktop.Services;
 
@@ -17,7 +17,19 @@ public partial class LoginWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         UsernameBox.Focus();
-        if (!await _session.HasAccountsAsync())
+        await RefreshRegistrationAsync();
+    }
+
+    /// <summary>
+    /// Muestra «Crear cuenta» solo con la base vacía (primer uso). Si ya hay
+    /// cuentas, las nuevas las crea un administrador desde «Cuentas y roles».
+    /// </summary>
+    public async Task RefreshRegistrationAsync()
+    {
+        var has_accounts = await _session.HasAccountsAsync();
+        RegisterPanel.Visibility = has_accounts ? Visibility.Collapsed : Visibility.Visible;
+        AskAdministratorText.Visibility = has_accounts ? Visibility.Visible : Visibility.Collapsed;
+        if (!has_accounts)
         {
             StatusText.Text = "Todavía no hay cuentas. Crea la primera para empezar.";
             StatusText.Visibility = Visibility.Visible;

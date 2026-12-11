@@ -156,6 +156,26 @@ public sealed class SessionService : ICurrentUser
         return result;
     }
 
+    /// <summary>
+    /// Un administrador cambia el nombre visible o restablece la contraseña de
+    /// otra cuenta. El guardado queda en la auditoría a nombre del administrador.
+    /// </summary>
+    public async Task<Result<UserAccountDto>> UpdateProfileAsync(
+        Guid user_id,
+        string? display_name,
+        string? new_password,
+        CancellationToken cancellation_token = default)
+    {
+        if (_current_user is null)
+        {
+            return Result<UserAccountDto>.Failure(UserErrors.NotAuthenticated);
+        }
+
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new UpdateUserProfileHandler(db_context, this, _password_hasher, _clock)
+            .HandleAsync(new UpdateUserProfileCommand(user_id, display_name, new_password), cancellation_token);
+    }
+
     /// <summary>Registros de auditoría del hogar (solo administradores).</summary>
     public async Task<Result<IReadOnlyList<AuditEntryDto>>> ListAuditEntriesAsync(
         ListAuditEntriesQuery query,
