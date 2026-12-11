@@ -248,6 +248,9 @@ public partial class App : System.Windows.Application
         _backup_scheduler = null;
     }
 
+    /// <summary>Otra copia de la app pidió mostrar la ventana (ver <see cref="SingleInstanceGuard"/>).</summary>
+    internal void ShowFromOtherInstance() => ShowMainWindow();
+
     private void ShowMainWindow()
     {
         if (_main_window is null)
