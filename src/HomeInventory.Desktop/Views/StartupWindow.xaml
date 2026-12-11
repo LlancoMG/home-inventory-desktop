@@ -1,7 +1,8 @@
 <Window x:Class="HomeInventory.Desktop.Views.StartupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Inventario del Hogar"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text StartupWindow_InventarioDelHogar}"
         Width="420"
         Height="300"
         WindowStartupLocation="CenterScreen"
@@ -28,11 +29,11 @@
                Width="64"
                Height="64"
                Margin="0,0,0,16" />
-        <TextBlock Text="Inventario del Hogar"
+        <TextBlock Text="{res:Text StartupWindow_InventarioDelHogar}"
                    Style="{StaticResource PageTitle}"
                    FontSize="20"
                    HorizontalAlignment="Center" />
-        <TextBlock Text="Preparando tu inventario…"
+        <TextBlock Text="{res:Text StartupWindow_PreparandoTuInventario}"
                    Style="{StaticResource MutedText}"
                    FontSize="12"
                    Margin="0,6,0,0"
@@ -42,7 +43,7 @@
       <ProgressBar Grid.Row="1"
                    IsIndeterminate="True"
                    Margin="0,20,0,0"
-                   AutomationProperties.Name="Cargando" />
+                   AutomationProperties.Name="{res:Text StartupWindow_Cargando}" />
     </Grid>
   </Border>
 </Window>

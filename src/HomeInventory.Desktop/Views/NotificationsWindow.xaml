@@ -1,7 +1,8 @@
 ﻿<Window x:Class="HomeInventory.Desktop.Views.NotificationsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Notificaciones"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text NotificationsWindow_Notificaciones}"
         Width="900"
         Height="640"
         MinWidth="760"
@@ -18,7 +19,7 @@
 
     <Grid Grid.Row="0" Margin="0,0,0,16">
       <StackPanel>
-        <TextBlock Text="Notificaciones" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="{res:Text NotificationsWindow_Notificaciones}" Style="{StaticResource PageTitle}" />
         <TextBlock Text="{Binding CountLabel}"
                    Style="{StaticResource MutedText}"
                    Margin="0,6,0,0" />
@@ -26,10 +27,10 @@
       <StackPanel Orientation="Horizontal"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Top">
-        <Button Content="Marcar todas como leídas"
+        <Button Content="{res:Text NotificationsWindow_MarcarTodasComoLeidas}"
                 Style="{StaticResource BaseButton}"
                 Command="{Binding MarkAllReadCommand}" />
-        <Button Content="Actualizar"
+        <Button Content="{res:Text NotificationsWindow_Actualizar}"
                 Style="{StaticResource GhostButton}"
                 Command="{Binding RefreshCommand}"
                 Margin="8,0,0,0" />
@@ -46,7 +47,7 @@
       <!-- Lista de avisos -->
       <Border Grid.Column="0" Style="{StaticResource PanelBorder}">
         <Grid>
-          <ListView Background="Transparent"
+          <ListView AutomationProperties.Name="{res:Text NotificationsWindow_ListaDeNotificaciones}" Background="Transparent"
                     BorderThickness="0"
                     ItemsSource="{Binding Notifications}"
                     SelectedItem="{Binding SelectedNotification}"
@@ -136,7 +137,7 @@
                                 Margin="8,0,0,0"
                                 VerticalAlignment="Center"
                                 Visibility="{Binding IsUnread, Converter={StaticResource BoolToVisibility}}">
-                          <TextBlock Text="Sin leer" FontSize="10" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" />
+                          <TextBlock Text="{res:Text NotificationsWindow_SinLeer}" FontSize="10" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold" />
                         </Border>
                       </Grid>
                       <TextBlock Text="{Binding Message}"
@@ -185,7 +186,7 @@
             </ListView.ItemTemplate>
           </ListView>
 
-          <TextBlock Text="No hay notificaciones pendientes. Aquí aparecerán los vencimientos, el stock bajo y los préstamos."
+          <TextBlock Text="{res:Text NotificationsWindow_NoHayNotificacionesPendientesAquiApareceran}"
                      Style="{StaticResource MutedText}"
                      TextWrapping="Wrap"
                      TextAlignment="Center"
@@ -199,8 +200,8 @@
       <!-- Acciones sobre el aviso seleccionado -->
       <Border Grid.Column="2" Style="{StaticResource PanelBorder}" VerticalAlignment="Top">
         <StackPanel>
-          <TextBlock Text="ACCIONES" Style="{StaticResource SectionTitle}" />
-          <TextBlock Text="Selecciona un aviso de la lista para leerlo, posponerlo o descartarlo."
+          <TextBlock Text="{res:Text NotificationsWindow_Acciones}" Style="{StaticResource SectionTitle}" />
+          <TextBlock Text="{res:Text NotificationsWindow_SeleccionaUnAvisoDeLaLista}"
                      Style="{StaticResource MutedText}"
                      TextWrapping="Wrap"
                      FontSize="12"
@@ -218,22 +219,22 @@
                      TextWrapping="Wrap"
                      Margin="0,0,0,10" />
 
-          <Button Content="Marcar como leída"
+          <Button Content="{res:Text NotificationsWindow_MarcarComoLeida}"
                   Style="{StaticResource PrimaryButton}"
                   Command="{Binding MarkReadCommand}" />
 
-          <TextBlock Text="Posponer hasta"
+          <TextBlock Text="{res:Text NotificationsWindow_PosponerHasta}"
                      Style="{StaticResource MutedText}"
                      Margin="0,12,0,4" />
-          <ComboBox ItemsSource="{Binding SnoozeOptions}"
+          <ComboBox AutomationProperties.Name="{res:Text NotificationsWindow_PosponerHasta}" ItemsSource="{Binding SnoozeOptions}"
                     SelectedItem="{Binding SelectedSnoozeOption}"
                     DisplayMemberPath="Label" />
-          <Button Content="Posponer"
+          <Button Content="{res:Text NotificationsWindow_Posponer}"
                   Style="{StaticResource BaseButton}"
                   Command="{Binding SnoozeCommand}"
                   Margin="0,8,0,0" />
 
-          <Button Content="Descartar"
+          <Button Content="{res:Text NotificationsWindow_Descartar}"
                   Style="{StaticResource DangerButton}"
                   Command="{Binding DismissCommand}"
                   Margin="0,12,0,0" />
@@ -262,7 +263,7 @@
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
       </StackPanel>
       <Button Grid.Column="1"
-              Content="Cerrar"
+              Content="{res:Text NotificationsWindow_Cerrar}"
               Style="{StaticResource BaseButton}"
               MinWidth="100"
               IsCancel="True"

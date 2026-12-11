@@ -1,0 +1,1375 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de la interfaz (T-12.03). Idioma neutro: español. Las claves son Vista_TextoResumido. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AccountPanel_CambiarContrasena" xml:space="preserve">
+    <value>CAMBIAR CONTRASEÑA</value>
+  </data>
+  <data name="AccountPanel_CambiarContrasena2" xml:space="preserve">
+    <value>Cambiar contraseña</value>
+  </data>
+  <data name="AccountPanel_ContrasenaActual" xml:space="preserve">
+    <value>Contraseña actual</value>
+  </data>
+  <data name="AccountPanel_Minimo8CaracteresConAlMenos" xml:space="preserve">
+    <value>Mínimo 8 caracteres, con al menos una letra y un número.</value>
+  </data>
+  <data name="AccountPanel_NuevaContrasena" xml:space="preserve">
+    <value>Nueva contraseña</value>
+  </data>
+  <data name="AccountPanel_RepetirNuevaContrasena" xml:space="preserve">
+    <value>Repetir nueva contraseña</value>
+  </data>
+  <data name="AuditWindow_Accion" xml:space="preserve">
+    <value>Acción</value>
+  </data>
+  <data name="AuditWindow_Antes" xml:space="preserve">
+    <value>Antes: </value>
+  </data>
+  <data name="AuditWindow_Auditoria" xml:space="preserve">
+    <value>Auditoría</value>
+  </data>
+  <data name="AuditWindow_Buscar" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="AuditWindow_Cambios" xml:space="preserve">
+    <value>CAMBIOS</value>
+  </data>
+  <data name="AuditWindow_Campos" xml:space="preserve">
+    <value>Campos</value>
+  </data>
+  <data name="AuditWindow_Cerrar" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="AuditWindow_Cuando" xml:space="preserve">
+    <value>Cuándo</value>
+  </data>
+  <data name="AuditWindow_Desde" xml:space="preserve">
+    <value>Desde</value>
+  </data>
+  <data name="AuditWindow_Despues" xml:space="preserve">
+    <value>Después: </value>
+  </data>
+  <data name="AuditWindow_Detalle" xml:space="preserve">
+    <value>DETALLE</value>
+  </data>
+  <data name="AuditWindow_EligeUnCambioParaVerEl" xml:space="preserve">
+    <value>Elige un cambio para ver el detalle.</value>
+  </data>
+  <data name="AuditWindow_Hasta" xml:space="preserve">
+    <value>Hasta</value>
+  </data>
+  <data name="AuditWindow_Limpiar" xml:space="preserve">
+    <value>Limpiar</value>
+  </data>
+  <data name="AuditWindow_NoHayCambiosQueCoincidanCon" xml:space="preserve">
+    <value>No hay cambios que coincidan con los filtros.</value>
+  </data>
+  <data name="AuditWindow_Quien" xml:space="preserve">
+    <value>Quién</value>
+  </data>
+  <data name="AuditWindow_QuienCambioQueYCuandoLas" xml:space="preserve">
+    <value>Quién cambió qué y cuándo. Las contraseñas nunca se registran.</value>
+  </data>
+  <data name="AuditWindow_SinDetalleDeCampos" xml:space="preserve">
+    <value>Sin detalle de campos.</value>
+  </data>
+  <data name="AuditWindow_Texto" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="AuditWindow_Tipo" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="AuditWindow_Usuario" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="ChangePasswordWindow_CambiarContrasena" xml:space="preserve">
+    <value>Cambiar contraseña</value>
+  </data>
+  <data name="ChangePasswordWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ChangePasswordWindow_ContrasenaActual" xml:space="preserve">
+    <value>Contraseña actual *</value>
+  </data>
+  <data name="ChangePasswordWindow_Guardar" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="ChangePasswordWindow_Minimo8CaracteresConAlMenos" xml:space="preserve">
+    <value>Mínimo 8 caracteres, con al menos una letra y un número.</value>
+  </data>
+  <data name="ChangePasswordWindow_NuevaContrasena" xml:space="preserve">
+    <value>Nueva contraseña *</value>
+  </data>
+  <data name="ChangePasswordWindow_RepetirNuevaContrasena" xml:space="preserve">
+    <value>Repetir nueva contraseña *</value>
+  </data>
+  <data name="ChangePasswordWindow_SeCerraraElBloqueoPorIntentos" xml:space="preserve">
+    <value>Se cerrará el bloqueo por intentos al guardar.</value>
+  </data>
+  <data name="ConfirmWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ConfirmWindow_Confirmar" xml:space="preserve">
+    <value>Confirmar</value>
+  </data>
+  <data name="ConfirmWindow_ConfirmarAccion" xml:space="preserve">
+    <value>Confirmar acción</value>
+  </data>
+  <data name="ErrorLogWindow_AbrirCarpeta" xml:space="preserve">
+    <value>Abrir carpeta</value>
+  </data>
+  <data name="ErrorLogWindow_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="ErrorLogWindow_Cerrar" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="ErrorLogWindow_CopiarDetalle" xml:space="preserve">
+    <value>Copiar detalle</value>
+  </data>
+  <data name="ErrorLogWindow_Detalle" xml:space="preserve">
+    <value>DETALLE</value>
+  </data>
+  <data name="ErrorLogWindow_DetalleTecnicoDelError" xml:space="preserve">
+    <value>Detalle técnico del error</value>
+  </data>
+  <data name="ErrorLogWindow_EligeUnaEntradaParaVerEl" xml:space="preserve">
+    <value>Elige una entrada para ver el detalle.</value>
+  </data>
+  <data name="ErrorLogWindow_EntradasDelRegistro" xml:space="preserve">
+    <value>Entradas del registro</value>
+  </data>
+  <data name="ErrorLogWindow_LosTokensClavesYContrasenasNunca" xml:space="preserve">
+    <value>Los tokens, claves y contraseñas nunca se registran.</value>
+  </data>
+  <data name="ErrorLogWindow_MostrarSoloErrores" xml:space="preserve">
+    <value>Mostrar solo errores</value>
+  </data>
+  <data name="ErrorLogWindow_RegistroDeErrores" xml:space="preserve">
+    <value>Registro de errores</value>
+  </data>
+  <data name="ErrorLogWindow_SoloErrores" xml:space="preserve">
+    <value>Solo errores</value>
+  </data>
+  <data name="ItemEditorWindow_Articulo" xml:space="preserve">
+    <value>Artículo</value>
+  </data>
+  <data name="ItemEditorWindow_CamposDeLaCategoria" xml:space="preserve">
+    <value>CAMPOS DE LA CATEGORÍA</value>
+  </data>
+  <data name="ItemEditorWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ItemEditorWindow_CantidadInicial" xml:space="preserve">
+    <value>CANTIDAD INICIAL</value>
+  </data>
+  <data name="ItemEditorWindow_Categoria" xml:space="preserve">
+    <value>CATEGORÍA *</value>
+  </data>
+  <data name="ItemEditorWindow_CodigoDeBarras" xml:space="preserve">
+    <value>CÓDIGO DE BARRAS</value>
+  </data>
+  <data name="ItemEditorWindow_Descripcion" xml:space="preserve">
+    <value>DESCRIPCIÓN</value>
+  </data>
+  <data name="ItemEditorWindow_Espacio" xml:space="preserve">
+    <value>ESPACIO *</value>
+  </data>
+  <data name="ItemEditorWindow_Guardar" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="ItemEditorWindow_LosCamposMarcadosConSonObligatorios" xml:space="preserve">
+    <value>Los campos marcados con * son obligatorios.</value>
+  </data>
+  <data name="ItemEditorWindow_Marca" xml:space="preserve">
+    <value>MARCA</value>
+  </data>
+  <data name="ItemEditorWindow_Nombre" xml:space="preserve">
+    <value>NOMBRE *</value>
+  </data>
+  <data name="ItemEditorWindow_StockMinimo" xml:space="preserve">
+    <value>STOCK MÍNIMO</value>
+  </data>
+  <data name="ItemEditorWindow_Unidad" xml:space="preserve">
+    <value>UNIDAD *</value>
+  </data>
+  <data name="ItemEditorWindow_Vencimiento" xml:space="preserve">
+    <value>VENCIMIENTO</value>
+  </data>
+  <data name="LoansPanel_1Mes" xml:space="preserve">
+    <value>1 mes</value>
+  </data>
+  <data name="LoansPanel_1Semana" xml:space="preserve">
+    <value>1 semana</value>
+  </data>
+  <data name="LoansPanel_2Semanas" xml:space="preserve">
+    <value>2 semanas</value>
+  </data>
+  <data name="LoansPanel_AQuien" xml:space="preserve">
+    <value>A quién</value>
+  </data>
+  <data name="LoansPanel_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="LoansPanel_ActualizarPrestamos" xml:space="preserve">
+    <value>Actualizar préstamos</value>
+  </data>
+  <data name="LoansPanel_AgregarUnContactoNuevo" xml:space="preserve">
+    <value>Agregar un contacto nuevo</value>
+  </data>
+  <data name="LoansPanel_Articulo" xml:space="preserve">
+    <value>Artículo</value>
+  </data>
+  <data name="LoansPanel_ArticuloAPrestar" xml:space="preserve">
+    <value>Artículo a prestar</value>
+  </data>
+  <data name="LoansPanel_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="LoansPanel_Cantidad" xml:space="preserve">
+    <value>Cantidad</value>
+  </data>
+  <data name="LoansPanel_CerrarElFormulario" xml:space="preserve">
+    <value>Cerrar el formulario</value>
+  </data>
+  <data name="LoansPanel_CerrarElFormularioDePrestamo" xml:space="preserve">
+    <value>Cerrar el formulario de préstamo</value>
+  </data>
+  <data name="LoansPanel_ConfirmarDevolucion" xml:space="preserve">
+    <value>Confirmar devolución</value>
+  </data>
+  <data name="LoansPanel_Contacto" xml:space="preserve">
+    <value>Contacto</value>
+  </data>
+  <data name="LoansPanel_CrearContacto" xml:space="preserve">
+    <value>Crear contacto</value>
+  </data>
+  <data name="LoansPanel_De" xml:space="preserve">
+    <value>de</value>
+  </data>
+  <data name="LoansPanel_Devolver" xml:space="preserve">
+    <value>Devolver</value>
+  </data>
+  <data name="LoansPanel_DevolverAntesDel" xml:space="preserve">
+    <value>Devolver antes del</value>
+  </data>
+  <data name="LoansPanel_Devueltos" xml:space="preserve">
+    <value>Devueltos</value>
+  </data>
+  <data name="LoansPanel_EspacioDondeGuardarLaDevolucion" xml:space="preserve">
+    <value>Espacio donde guardar la devolución</value>
+  </data>
+  <data name="LoansPanel_FechaDeDevolucion" xml:space="preserve">
+    <value>Fecha de devolución</value>
+  </data>
+  <data name="LoansPanel_GuardarEn" xml:space="preserve">
+    <value>Guardar en</value>
+  </data>
+  <data name="LoansPanel_NoHayPrestamosEnEstaLista" xml:space="preserve">
+    <value>No hay préstamos en esta lista</value>
+  </data>
+  <data name="LoansPanel_Nombre" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="LoansPanel_NombreDelContacto" xml:space="preserve">
+    <value>Nombre del contacto</value>
+  </data>
+  <data name="LoansPanel_NotasDelPrestamo" xml:space="preserve">
+    <value>Notas del préstamo</value>
+  </data>
+  <data name="LoansPanel_NotasOpcional" xml:space="preserve">
+    <value>Notas (opcional)</value>
+  </data>
+  <data name="LoansPanel_Nuevo" xml:space="preserve">
+    <value>Nuevo</value>
+  </data>
+  <data name="LoansPanel_NuevoPrestamo" xml:space="preserve">
+    <value>NUEVO PRÉSTAMO</value>
+  </data>
+  <data name="LoansPanel_Prestamos" xml:space="preserve">
+    <value>Préstamos</value>
+  </data>
+  <data name="LoansPanel_PrestamosDevueltos" xml:space="preserve">
+    <value>Préstamos devueltos</value>
+  </data>
+  <data name="LoansPanel_PrestamosVencidos" xml:space="preserve">
+    <value>Préstamos vencidos</value>
+  </data>
+  <data name="LoansPanel_PrestamosVigentes" xml:space="preserve">
+    <value>Préstamos vigentes</value>
+  </data>
+  <data name="LoansPanel_Prestar" xml:space="preserve">
+    <value>Prestar</value>
+  </data>
+  <data name="LoansPanel_PrestarUnArticulo" xml:space="preserve">
+    <value>Prestar un artículo</value>
+  </data>
+  <data name="LoansPanel_RegistrarLaDevolucionYElegirDonde" xml:space="preserve">
+    <value>Registrar la devolución y elegir dónde guardarlo</value>
+  </data>
+  <data name="LoansPanel_TelefonoDelContacto" xml:space="preserve">
+    <value>Teléfono del contacto</value>
+  </data>
+  <data name="LoansPanel_TelefonoOpcional" xml:space="preserve">
+    <value>Teléfono (opcional)</value>
+  </data>
+  <data name="LoansPanel_Todos" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="LoansPanel_TodosLosPrestamos" xml:space="preserve">
+    <value>Todos los préstamos</value>
+  </data>
+  <data name="LoansPanel_UsaPrestarUnArticuloParaRegistrar" xml:space="preserve">
+    <value>Usa «Prestar un artículo» para registrar a quién le prestaste algo y hasta cuándo.</value>
+  </data>
+  <data name="LoansPanel_Vencidos" xml:space="preserve">
+    <value>Vencidos</value>
+  </data>
+  <data name="LoansPanel_Vigentes" xml:space="preserve">
+    <value>Vigentes</value>
+  </data>
+  <data name="LoansWindow_Actualizar" xml:space="preserve">
+    <value>⟳ Actualizar</value>
+  </data>
+  <data name="LoansWindow_Articulo" xml:space="preserve">
+    <value>Artículo</value>
+  </data>
+  <data name="LoansWindow_Cantidad" xml:space="preserve">
+    <value>Cantidad</value>
+  </data>
+  <data name="LoansWindow_Cerrar" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="LoansWindow_ConsultaLosPrestamosRegistraUnoNuevo" xml:space="preserve">
+    <value>Consulta los préstamos, registra uno nuevo y devuelve los artículos a su espacio.</value>
+  </data>
+  <data name="LoansWindow_Contacto" xml:space="preserve">
+    <value>Contacto</value>
+  </data>
+  <data name="LoansWindow_CreaUnContactoParaAsignarlePrestamos" xml:space="preserve">
+    <value>Crea un contacto para asignarle préstamos.</value>
+  </data>
+  <data name="LoansWindow_CrearContacto" xml:space="preserve">
+    <value>Crear contacto</value>
+  </data>
+  <data name="LoansWindow_DevolverAntesDel" xml:space="preserve">
+    <value>Devolver antes del</value>
+  </data>
+  <data name="LoansWindow_DevolverEn" xml:space="preserve">
+    <value>DEVOLVER EN</value>
+  </data>
+  <data name="LoansWindow_DevolverSeleccionado" xml:space="preserve">
+    <value>Devolver seleccionado</value>
+  </data>
+  <data name="LoansWindow_LoQuePreste" xml:space="preserve">
+    <value>Lo que presté</value>
+  </data>
+  <data name="LoansWindow_Nombre" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="LoansWindow_Notas" xml:space="preserve">
+    <value>Notas</value>
+  </data>
+  <data name="LoansWindow_NuevoContacto" xml:space="preserve">
+    <value>NUEVO CONTACTO</value>
+  </data>
+  <data name="LoansWindow_NuevoPrestamo" xml:space="preserve">
+    <value>NUEVO PRÉSTAMO</value>
+  </data>
+  <data name="LoansWindow_Prestamos" xml:space="preserve">
+    <value>PRÉSTAMOS</value>
+  </data>
+  <data name="LoansWindow_Prestar" xml:space="preserve">
+    <value>Prestar</value>
+  </data>
+  <data name="LoansWindow_TelefonoOpcional" xml:space="preserve">
+    <value>Teléfono (opcional)</value>
+  </data>
+  <data name="LoansWindow_TodaviaNoHayPrestamosRegistradosUsa" xml:space="preserve">
+    <value>Todavía no hay préstamos registrados. Usa el formulario de la derecha para prestar un artículo.</value>
+  </data>
+  <data name="LoginWindow_Contrasena" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="LoginWindow_ContrasenaVisible" xml:space="preserve">
+    <value>Contraseña visible</value>
+  </data>
+  <data name="LoginWindow_CrearCuenta" xml:space="preserve">
+    <value>Crear cuenta</value>
+  </data>
+  <data name="LoginWindow_EncuentraCualquierObjetoEnElPlano" xml:space="preserve">
+    <value>Encuentra cualquier objeto en el plano, controla vencimientos y préstamos, y consulta tu inventario desde Telegram.</value>
+  </data>
+  <data name="LoginWindow_IniciaSesionParaAccederATu" xml:space="preserve">
+    <value>Inicia sesión para acceder a tu hogar.</value>
+  </data>
+  <data name="LoginWindow_IniciarSesion" xml:space="preserve">
+    <value>Iniciar sesión</value>
+  </data>
+  <data name="LoginWindow_IniciarSesionInventarioDelHogar" xml:space="preserve">
+    <value>Iniciar sesión · Inventario del Hogar</value>
+  </data>
+  <data name="LoginWindow_InventarioDelHogar" xml:space="preserve">
+    <value>Inventario
+del Hogar</value>
+  </data>
+  <data name="LoginWindow_MostrarContrasena" xml:space="preserve">
+    <value>Mostrar contraseña</value>
+  </data>
+  <data name="LoginWindow_MostrarUOcultarContrasena" xml:space="preserve">
+    <value>Mostrar u ocultar contraseña</value>
+  </data>
+  <data name="LoginWindow_PrimeraVezAqui" xml:space="preserve">
+    <value>¿Primera vez aquí?</value>
+  </data>
+  <data name="LoginWindow_Salir" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="LoginWindow_TeDamosLaBienvenida" xml:space="preserve">
+    <value>Te damos la bienvenida</value>
+  </data>
+  <data name="LoginWindow_TodoLoDeTuCasaEn" xml:space="preserve">
+    <value>Todo lo de tu casa, en su lugar.</value>
+  </data>
+  <data name="LoginWindow_TusDatosSeGuardanCifradosEn" xml:space="preserve">
+    <value>🔒 Tus datos se guardan cifrados en este equipo.</value>
+  </data>
+  <data name="LoginWindow_Usuario" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="MainWindow_Abertura" xml:space="preserve">
+    <value>Abertura</value>
+  </data>
+  <data name="MainWindow_AbreUnHuecoDePasoDe" xml:space="preserve">
+    <value>Abre un hueco de paso de 210 cm de alto en una pared: un clic donde empieza y otro donde termina.</value>
+  </data>
+  <data name="MainWindow_Acercar" xml:space="preserve">
+    <value>Acercar</value>
+  </data>
+  <data name="MainWindow_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="MainWindow_ActualizarF5" xml:space="preserve">
+    <value>Actualizar (F5)</value>
+  </data>
+  <data name="MainWindow_AgregarArticulo" xml:space="preserve">
+    <value>Agregar artículo</value>
+  </data>
+  <data name="MainWindow_AgregarEspacioOvalado" xml:space="preserve">
+    <value>Agregar espacio ovalado</value>
+  </data>
+  <data name="MainWindow_AgregarEspacioPoligonal" xml:space="preserve">
+    <value>Agregar espacio poligonal</value>
+  </data>
+  <data name="MainWindow_AgregarEspacioRectangular" xml:space="preserve">
+    <value>Agregar espacio rectangular</value>
+  </data>
+  <data name="MainWindow_Ajustar" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="MainWindow_Alejar" xml:space="preserve">
+    <value>Alejar</value>
+  </data>
+  <data name="MainWindow_AlturaEnMilimetros" xml:space="preserve">
+    <value>Altura en milímetros</value>
+  </data>
+  <data name="MainWindow_AlturaMm" xml:space="preserve">
+    <value>ALTURA (mm)</value>
+  </data>
+  <data name="MainWindow_Ampliar" xml:space="preserve">
+    <value>Ampliar</value>
+  </data>
+  <data name="MainWindow_AnchoEnMilimetros" xml:space="preserve">
+    <value>Ancho en milímetros</value>
+  </data>
+  <data name="MainWindow_AnchoMm" xml:space="preserve">
+    <value>ANCHO (mm)</value>
+  </data>
+  <data name="MainWindow_ArrastraAlPlanoParaMoverEl" xml:space="preserve">
+    <value>Arrastra al plano para mover el artículo</value>
+  </data>
+  <data name="MainWindow_ArrastraParaCambiarElExtremoDe" xml:space="preserve">
+    <value>Arrastra para cambiar el extremo de la pared</value>
+  </data>
+  <data name="MainWindow_ArrastraParaRotarEnPasosDe" xml:space="preserve">
+    <value>Arrastra para rotar en pasos de 15°</value>
+  </data>
+  <data name="MainWindow_ArrastrarArticulo" xml:space="preserve">
+    <value>Arrastrar artículo</value>
+  </data>
+  <data name="MainWindow_Articulo" xml:space="preserve">
+    <value>＋ Artículo</value>
+  </data>
+  <data name="MainWindow_BloquearMovimiento" xml:space="preserve">
+    <value>Bloquear movimiento</value>
+  </data>
+  <data name="MainWindow_BuscarArticulos" xml:space="preserve">
+    <value>Buscar artículos</value>
+  </data>
+  <data name="MainWindow_BuscarArticulos2" xml:space="preserve">
+    <value>Buscar artículos...</value>
+  </data>
+  <data name="MainWindow_CambiarTema" xml:space="preserve">
+    <value>Cambiar tema</value>
+  </data>
+  <data name="MainWindow_Cantidad" xml:space="preserve">
+    <value>Cantidad</value>
+  </data>
+  <data name="MainWindow_CargandoInventario" xml:space="preserve">
+    <value>Cargando inventario...</value>
+  </data>
+  <data name="MainWindow_CerrarEsc" xml:space="preserve">
+    <value>Cerrar (Esc)</value>
+  </data>
+  <data name="MainWindow_CerrarPanel" xml:space="preserve">
+    <value>Cerrar panel</value>
+  </data>
+  <data name="MainWindow_ColocaUnaPuertaEnElBorde" xml:space="preserve">
+    <value>Coloca una puerta en el borde de una habitación, o quita una existente haciendo clic sobre ella. En rojo no se puede colocar.</value>
+  </data>
+  <data name="MainWindow_Configuracion" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="MainWindow_ContenidoDelEspacio" xml:space="preserve">
+    <value>Contenido del espacio</value>
+  </data>
+  <data name="MainWindow_CreaUnEspacioRedondoUOvalado" xml:space="preserve">
+    <value>Crea un espacio redondo u ovalado, como una mesa redonda: arrastra en el plano o haz clic en dos esquinas opuestas. Esc descarta el dibujo.</value>
+  </data>
+  <data name="MainWindow_CreaUnaHabitacionMuebleOZona" xml:space="preserve">
+    <value>Crea una habitación, mueble o zona rectangular: arrastra en el plano o haz clic en dos esquinas opuestas. Esc descarta el dibujo.</value>
+  </data>
+  <data name="MainWindow_CrearSubespacio" xml:space="preserve">
+    <value>Crear subespacio</value>
+  </data>
+  <data name="MainWindow_Cuenta" xml:space="preserve">
+    <value>Cuenta</value>
+  </data>
+  <data name="MainWindow_Descripcion" xml:space="preserve">
+    <value>Descripción</value>
+  </data>
+  <data name="MainWindow_DeshacerUltimoCambio" xml:space="preserve">
+    <value>Deshacer último cambio</value>
+  </data>
+  <data name="MainWindow_Detalle" xml:space="preserve">
+    <value>DETALLE</value>
+  </data>
+  <data name="MainWindow_DibujaParedesConUnClicEn" xml:space="preserve">
+    <value>Dibuja paredes con un clic en cada extremo. Se encadenan y se unen solas a las paredes cercanas; Esc termina.</value>
+  </data>
+  <data name="MainWindow_DibujaUnEspacioDeFormaLibre" xml:space="preserve">
+    <value>Dibuja un espacio de forma libre, como una habitación en L: un clic por vértice; doble clic o clic en el primero para cerrar.</value>
+  </data>
+  <data name="MainWindow_DistanciaAlSueloEnMilimetros" xml:space="preserve">
+    <value>Distancia al suelo en milímetros</value>
+  </data>
+  <data name="MainWindow_DistanciaAlSueloMm" xml:space="preserve">
+    <value>DISTANCIA AL SUELO (mm)</value>
+  </data>
+  <data name="MainWindow_DuplicarEspacio" xml:space="preserve">
+    <value>Duplicar espacio…</value>
+  </data>
+  <data name="MainWindow_Editar" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="MainWindow_EditarEspacio" xml:space="preserve">
+    <value>Editar espacio</value>
+  </data>
+  <data name="MainWindow_EditarMueble" xml:space="preserve">
+    <value>EDITAR MUEBLE</value>
+  </data>
+  <data name="MainWindow_Elemento" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="MainWindow_EligeUnEspacioParaVerSu" xml:space="preserve">
+    <value>Elige un espacio para ver su detalle, arrástralo para moverlo o selecciona una pared para editar sus extremos. Supr elimina lo seleccionado; WASD mueve la vista y Q/E la gira.</value>
+  </data>
+  <data name="MainWindow_Eliminar" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="MainWindow_EliminarElLoteCompleto" xml:space="preserve">
+    <value>Eliminar el lote completo</value>
+  </data>
+  <data name="MainWindow_EliminarEspacio" xml:space="preserve">
+    <value>Eliminar espacio</value>
+  </data>
+  <data name="MainWindow_EliminarLaParedSeleccionada" xml:space="preserve">
+    <value>Eliminar la pared seleccionada</value>
+  </data>
+  <data name="MainWindow_EliminarLote" xml:space="preserve">
+    <value>Eliminar lote</value>
+  </data>
+  <data name="MainWindow_EliminarPared" xml:space="preserve">
+    <value>Eliminar pared</value>
+  </data>
+  <data name="MainWindow_EliminarParedSeleccionada" xml:space="preserve">
+    <value>Eliminar pared seleccionada</value>
+  </data>
+  <data name="MainWindow_Encuadrar" xml:space="preserve">
+    <value>Encuadrar</value>
+  </data>
+  <data name="MainWindow_EncuadrarMuestraTodoElPlanoEn" xml:space="preserve">
+    <value>Encuadrar: muestra todo el plano en la ventana (F)</value>
+  </data>
+  <data name="MainWindow_EncuadrarPlanoF" xml:space="preserve">
+    <value>Encuadrar plano (F)</value>
+  </data>
+  <data name="MainWindow_Entrada" xml:space="preserve">
+    <value>＋ Entrada</value>
+  </data>
+  <data name="MainWindow_EscalarTodasLasDimensionesPorIgual" xml:space="preserve">
+    <value>Escalar todas las dimensiones por igual</value>
+  </data>
+  <data name="MainWindow_Espacio" xml:space="preserve">
+    <value>＋ Espacio</value>
+  </data>
+  <data name="MainWindow_Espacio2" xml:space="preserve">
+    <value>Espacio</value>
+  </data>
+  <data name="MainWindow_EspacioDeDestino" xml:space="preserve">
+    <value>Espacio de destino</value>
+  </data>
+  <data name="MainWindow_Espacios" xml:space="preserve">
+    <value>ESPACIOS</value>
+  </data>
+  <data name="MainWindow_Estado" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="MainWindow_Estructura" xml:space="preserve">
+    <value>Estructura</value>
+  </data>
+  <data name="MainWindow_Etiquetas" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="MainWindow_ExtremoDeParedArrastraParaEditar" xml:space="preserve">
+    <value>Extremo de pared; arrastra para editar</value>
+  </data>
+  <data name="MainWindow_FechaDeVencimiento" xml:space="preserve">
+    <value>Fecha de vencimiento</value>
+  </data>
+  <data name="MainWindow_FiltrarEspacios" xml:space="preserve">
+    <value>Filtrar espacios...</value>
+  </data>
+  <data name="MainWindow_FiltrarEspaciosPorNombre" xml:space="preserve">
+    <value>Filtrar espacios por nombre</value>
+  </data>
+  <data name="MainWindow_Foto" xml:space="preserve">
+    <value>Foto</value>
+  </data>
+  <data name="MainWindow_GirarElPlanoALaDerecha" xml:space="preserve">
+    <value>Girar el plano a la derecha (E)</value>
+  </data>
+  <data name="MainWindow_GirarElPlanoALaIzquierda" xml:space="preserve">
+    <value>Girar el plano a la izquierda (Q)</value>
+  </data>
+  <data name="MainWindow_GirarPlanoALaDerecha" xml:space="preserve">
+    <value>Girar plano a la derecha</value>
+  </data>
+  <data name="MainWindow_GirarPlanoALaIzquierda" xml:space="preserve">
+    <value>Girar plano a la izquierda</value>
+  </data>
+  <data name="MainWindow_GiroY" xml:space="preserve">
+    <value>GIRO Y (°)</value>
+  </data>
+  <data name="MainWindow_GiroYEnGrados" xml:space="preserve">
+    <value>Giro Y en grados</value>
+  </data>
+  <data name="MainWindow_HazClicParaAmpliarTambienPuedes" xml:space="preserve">
+    <value>Haz clic para ampliar. También puedes arrastrar una imagen aquí.</value>
+  </data>
+  <data name="MainWindow_Herramientas" xml:space="preserve">
+    <value>HERRAMIENTAS</value>
+  </data>
+  <data name="MainWindow_ImpideMoverElMuebleConEl" xml:space="preserve">
+    <value>Impide mover el mueble con el mouse o cambiar su altura</value>
+  </data>
+  <data name="MainWindow_InventarioDelHogar" xml:space="preserve">
+    <value>Inventario del Hogar</value>
+  </data>
+  <data name="MainWindow_LotesEnEsteEspacio" xml:space="preserve">
+    <value>Lotes en este espacio</value>
+  </data>
+  <data name="MainWindow_LotesYVencimientos" xml:space="preserve">
+    <value>Lotes y vencimientos</value>
+  </data>
+  <data name="MainWindow_MantenerProporciones" xml:space="preserve">
+    <value>Mantener proporciones</value>
+  </data>
+  <data name="MainWindow_MasInformacion" xml:space="preserve">
+    <value>Más información</value>
+  </data>
+  <data name="MainWindow_Mover" xml:space="preserve">
+    <value>Mover</value>
+  </data>
+  <data name="MainWindow_MoverAOtroEspacio" xml:space="preserve">
+    <value>Mover a otro espacio</value>
+  </data>
+  <data name="MainWindow_MovimientosDeStock" xml:space="preserve">
+    <value>Movimientos de stock</value>
+  </data>
+  <data name="MainWindow_Notas" xml:space="preserve">
+    <value>Notas</value>
+  </data>
+  <data name="MainWindow_Notificaciones" xml:space="preserve">
+    <value>Notificaciones</value>
+  </data>
+  <data name="MainWindow_NuevoArticuloCtrlN" xml:space="preserve">
+    <value>Nuevo artículo (Ctrl+N)</value>
+  </data>
+  <data name="MainWindow_NuevoEspacioCtrlShiftN" xml:space="preserve">
+    <value>Nuevo espacio (Ctrl+Shift+N)</value>
+  </data>
+  <data name="MainWindow_Ovalo" xml:space="preserve">
+    <value>Óvalo</value>
+  </data>
+  <data name="MainWindow_OvaloO" xml:space="preserve">
+    <value>Óvalo (O)</value>
+  </data>
+  <data name="MainWindow_OvaloO2" xml:space="preserve">
+    <value>Óvalo · O</value>
+  </data>
+  <data name="MainWindow_ParedSeleccionarParaEditarOEliminar" xml:space="preserve">
+    <value>Pared; seleccionar para editar o eliminar</value>
+  </data>
+  <data name="MainWindow_Paredes" xml:space="preserve">
+    <value>Paredes</value>
+  </data>
+  <data name="MainWindow_ParedesM" xml:space="preserve">
+    <value>Paredes (M)</value>
+  </data>
+  <data name="MainWindow_ParedesM2" xml:space="preserve">
+    <value>Paredes · M</value>
+  </data>
+  <data name="MainWindow_PermiteAtravesarParedesPeroNoBajar" xml:space="preserve">
+    <value>Permite atravesar paredes, pero no bajar del suelo</value>
+  </data>
+  <data name="MainWindow_Poligono" xml:space="preserve">
+    <value>Polígono</value>
+  </data>
+  <data name="MainWindow_PoligonoP" xml:space="preserve">
+    <value>Polígono (P)</value>
+  </data>
+  <data name="MainWindow_PoligonoP2" xml:space="preserve">
+    <value>Polígono · P</value>
+  </data>
+  <data name="MainWindow_Prestamos" xml:space="preserve">
+    <value>Préstamos</value>
+  </data>
+  <data name="MainWindow_ProfundidadEnMilimetros" xml:space="preserve">
+    <value>Profundidad en milímetros</value>
+  </data>
+  <data name="MainWindow_ProfundidadMm" xml:space="preserve">
+    <value>PROFUNDIDAD (mm)</value>
+  </data>
+  <data name="MainWindow_Puerta" xml:space="preserve">
+    <value>Puerta</value>
+  </data>
+  <data name="MainWindow_PuertaMayusP" xml:space="preserve">
+    <value>Puerta (Mayús+P)</value>
+  </data>
+  <data name="MainWindow_PuertaMayusP2" xml:space="preserve">
+    <value>Puerta · Mayús+P</value>
+  </data>
+  <data name="MainWindow_QuitarUnaUnidadDeEsteLote" xml:space="preserve">
+    <value>Quitar una unidad de este lote</value>
+  </data>
+  <data name="MainWindow_QuitarUnaUnidadDelLote" xml:space="preserve">
+    <value>Quitar una unidad del lote</value>
+  </data>
+  <data name="MainWindow_Rectangulo" xml:space="preserve">
+    <value>Rectángulo</value>
+  </data>
+  <data name="MainWindow_RectanguloR" xml:space="preserve">
+    <value>Rectángulo (R)</value>
+  </data>
+  <data name="MainWindow_RectanguloR2" xml:space="preserve">
+    <value>Rectángulo · R</value>
+  </data>
+  <data name="MainWindow_RehacerUltimoCambio" xml:space="preserve">
+    <value>Rehacer último cambio</value>
+  </data>
+  <data name="MainWindow_RestablecerZoomYOrientacion" xml:space="preserve">
+    <value>Restablecer zoom y orientación</value>
+  </data>
+  <data name="MainWindow_Salida" xml:space="preserve">
+    <value>− Salida</value>
+  </data>
+  <data name="MainWindow_SeguridadYRespaldo" xml:space="preserve">
+    <value>Seguridad y respaldo</value>
+  </data>
+  <data name="MainWindow_SeleccionaLaParedParaEditarSus" xml:space="preserve">
+    <value>Selecciona la pared para editar sus extremos; Supr la elimina</value>
+  </data>
+  <data name="MainWindow_SeleccionaUnEspacioEnElPlano" xml:space="preserve">
+    <value>Selecciona un espacio en el plano o en la vista 3D, o busca un artículo.</value>
+  </data>
+  <data name="MainWindow_Seleccionar" xml:space="preserve">
+    <value>Seleccionar</value>
+  </data>
+  <data name="MainWindow_SeleccionarV" xml:space="preserve">
+    <value>Seleccionar (V)</value>
+  </data>
+  <data name="MainWindow_SeleccionarV2" xml:space="preserve">
+    <value>Seleccionar · V</value>
+  </data>
+  <data name="MainWindow_SinFotoArrastraUnaImagenAqui" xml:space="preserve">
+    <value>Sin foto
+Arrastra una
+imagen aquí</value>
+  </data>
+  <data name="MainWindow_SoloLectura" xml:space="preserve">
+    <value>Solo lectura</value>
+  </data>
+  <data name="MainWindow_StockMinimo" xml:space="preserve">
+    <value>Stock mínimo</value>
+  </data>
+  <data name="MainWindow_StockTotal" xml:space="preserve">
+    <value>Stock total</value>
+  </data>
+  <data name="MainWindow_Subespacio" xml:space="preserve">
+    <value>＋ Subespacio</value>
+  </data>
+  <data name="MainWindow_SubirUnNivel" xml:space="preserve">
+    <value>Subir un nivel</value>
+  </data>
+  <data name="MainWindow_Tipo" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="MainWindow_TuCuentaPuedeConsultarElInventario" xml:space="preserve">
+    <value>Tu cuenta puede consultar el inventario pero no modificarlo.</value>
+  </data>
+  <data name="MainWindow_Ubicacion" xml:space="preserve">
+    <value>Ubicación</value>
+  </data>
+  <data name="MainWindow_VenceOpcional" xml:space="preserve">
+    <value>Vence (opcional)</value>
+  </data>
+  <data name="MainWindow_VerElPlano2d" xml:space="preserve">
+    <value>Ver el plano 2D</value>
+  </data>
+  <data name="MainWindow_VerLaCasaEn3d" xml:space="preserve">
+    <value>Ver la casa en 3D</value>
+  </data>
+  <data name="MainWindow_VerPlano2d" xml:space="preserve">
+    <value>Ver plano 2D</value>
+  </data>
+  <data name="MainWindow_VerVista3d" xml:space="preserve">
+    <value>Ver vista 3D</value>
+  </data>
+  <data name="NotificationsPanel_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="NotificationsPanel_ActualizarNotificaciones" xml:space="preserve">
+    <value>Actualizar notificaciones</value>
+  </data>
+  <data name="NotificationsPanel_AquiApareceranLosVencimientosElStock" xml:space="preserve">
+    <value>Aquí aparecerán los vencimientos, el stock bajo y los préstamos atrasados.</value>
+  </data>
+  <data name="NotificationsPanel_Avisos" xml:space="preserve">
+    <value>Avisos</value>
+  </data>
+  <data name="NotificationsPanel_Descartar" xml:space="preserve">
+    <value>Descartar</value>
+  </data>
+  <data name="NotificationsPanel_MarcarLeida" xml:space="preserve">
+    <value>Marcar leída</value>
+  </data>
+  <data name="NotificationsPanel_MarcarTodasComoLeidas" xml:space="preserve">
+    <value>Marcar todas como leídas</value>
+  </data>
+  <data name="NotificationsPanel_Nuevo" xml:space="preserve">
+    <value>Nuevo</value>
+  </data>
+  <data name="NotificationsPanel_Posponer" xml:space="preserve">
+    <value>Posponer</value>
+  </data>
+  <data name="NotificationsPanel_PosponerHasta" xml:space="preserve">
+    <value>Posponer hasta</value>
+  </data>
+  <data name="NotificationsPanel_TodoAlDia" xml:space="preserve">
+    <value>Todo al día</value>
+  </data>
+  <data name="NotificationsWindow_Acciones" xml:space="preserve">
+    <value>ACCIONES</value>
+  </data>
+  <data name="NotificationsWindow_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="NotificationsWindow_Cerrar" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="NotificationsWindow_Descartar" xml:space="preserve">
+    <value>Descartar</value>
+  </data>
+  <data name="NotificationsWindow_MarcarComoLeida" xml:space="preserve">
+    <value>Marcar como leída</value>
+  </data>
+  <data name="NotificationsWindow_MarcarTodasComoLeidas" xml:space="preserve">
+    <value>Marcar todas como leídas</value>
+  </data>
+  <data name="NotificationsWindow_NoHayNotificacionesPendientesAquiApareceran" xml:space="preserve">
+    <value>No hay notificaciones pendientes. Aquí aparecerán los vencimientos, el stock bajo y los préstamos.</value>
+  </data>
+  <data name="NotificationsWindow_Notificaciones" xml:space="preserve">
+    <value>Notificaciones</value>
+  </data>
+  <data name="NotificationsWindow_Posponer" xml:space="preserve">
+    <value>Posponer</value>
+  </data>
+  <data name="NotificationsWindow_PosponerHasta" xml:space="preserve">
+    <value>Posponer hasta</value>
+  </data>
+  <data name="NotificationsWindow_SeleccionaUnAvisoDeLaLista" xml:space="preserve">
+    <value>Selecciona un aviso de la lista para leerlo, posponerlo o descartarlo.</value>
+  </data>
+  <data name="NotificationsWindow_SinLeer" xml:space="preserve">
+    <value>Sin leer</value>
+  </data>
+  <data name="PhotoViewerWindow_Cerrar" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="PhotoViewerWindow_FotoDelArticulo" xml:space="preserve">
+    <value>Foto del artículo</value>
+  </data>
+  <data name="PhotoViewerWindow_PresionaEscOUsaCerrarPara" xml:space="preserve">
+    <value>Presiona Esc o usa Cerrar para volver al inventario.</value>
+  </data>
+  <data name="PreferencesPanel_ActivarAsistente" xml:space="preserve">
+    <value>Activar asistente</value>
+  </data>
+  <data name="PreferencesPanel_AsistenteDeTelegramOpcional" xml:space="preserve">
+    <value>ASISTENTE DE TELEGRAM (OPCIONAL)</value>
+  </data>
+  <data name="PreferencesPanel_BorrarClave" xml:space="preserve">
+    <value>Borrar clave</value>
+  </data>
+  <data name="PreferencesPanel_BorrarToken" xml:space="preserve">
+    <value>Borrar token</value>
+  </data>
+  <data name="PreferencesPanel_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="PreferencesPanel_ChatsAutorizados" xml:space="preserve">
+    <value>CHATS AUTORIZADOS</value>
+  </data>
+  <data name="PreferencesPanel_ClaveDeGemini" xml:space="preserve">
+    <value>CLAVE DE GEMINI</value>
+  </data>
+  <data name="PreferencesPanel_ConsultaElInventarioYCargaArticulos" xml:space="preserve">
+    <value>Consulta el inventario y carga artículos por foto desde Telegram. Usa long polling: no abre puertos ni necesita webhooks. Las credenciales se guardan cifradas con DPAPI en este usuario de Windows.</value>
+  </data>
+  <data name="PreferencesPanel_GenerarCodigoDeVinculacion" xml:space="preserve">
+    <value>Generar código de vinculación</value>
+  </data>
+  <data name="PreferencesPanel_Guardar" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="PreferencesPanel_Idioma" xml:space="preserve">
+    <value>IDIOMA</value>
+  </data>
+  <data name="PreferencesPanel_LaUnidadSeProponeAlCrear" xml:space="preserve">
+    <value>La unidad se propone al crear artículos nuevos.</value>
+  </data>
+  <data name="PreferencesPanel_ModeloDeGemini" xml:space="preserve">
+    <value>MODELO DE GEMINI</value>
+  </data>
+  <data name="PreferencesPanel_PermitirGruposSoloCuandoMencionanAl" xml:space="preserve">
+    <value>Permitir grupos (solo cuando mencionan al bot)</value>
+  </data>
+  <data name="PreferencesPanel_PersonalizaLaAparienciaLosValoresIniciales" xml:space="preserve">
+    <value>Personaliza la apariencia, los valores iniciales y el asistente opcional.</value>
+  </data>
+  <data name="PreferencesPanel_ProbarConexion" xml:space="preserve">
+    <value>Probar conexión</value>
+  </data>
+  <data name="PreferencesPanel_QuitarAccesoAlChatSeleccionado" xml:space="preserve">
+    <value>Quitar acceso al chat seleccionado</value>
+  </data>
+  <data name="PreferencesPanel_RegistroDeErrores" xml:space="preserve">
+    <value>REGISTRO DE ERRORES</value>
+  </data>
+  <data name="PreferencesPanel_SiAlgoFallaElDetalleTecnico" xml:space="preserve">
+    <value>Si algo falla, el detalle técnico queda guardado en esta PC. Nunca incluye tokens, claves ni contraseñas.</value>
+  </data>
+  <data name="PreferencesPanel_Tema" xml:space="preserve">
+    <value>TEMA</value>
+  </data>
+  <data name="PreferencesPanel_TokenDelBot" xml:space="preserve">
+    <value>TOKEN DEL BOT</value>
+  </data>
+  <data name="PreferencesPanel_UnidadPorDefecto" xml:space="preserve">
+    <value>UNIDAD POR DEFECTO</value>
+  </data>
+  <data name="PreferencesPanel_VerRegistroDeErrores" xml:space="preserve">
+    <value>Ver registro de errores</value>
+  </data>
+  <data name="PreferencesWindow_ActivarAsistente" xml:space="preserve">
+    <value>Activar asistente</value>
+  </data>
+  <data name="PreferencesWindow_AsistenteDeTelegramOpcional" xml:space="preserve">
+    <value>ASISTENTE DE TELEGRAM (OPCIONAL)</value>
+  </data>
+  <data name="PreferencesWindow_BorrarClave" xml:space="preserve">
+    <value>Borrar clave</value>
+  </data>
+  <data name="PreferencesWindow_BorrarToken" xml:space="preserve">
+    <value>Borrar token</value>
+  </data>
+  <data name="PreferencesWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="PreferencesWindow_ChatsAutorizados" xml:space="preserve">
+    <value>CHATS AUTORIZADOS</value>
+  </data>
+  <data name="PreferencesWindow_ClaveDeGemini" xml:space="preserve">
+    <value>CLAVE DE GEMINI</value>
+  </data>
+  <data name="PreferencesWindow_ConsultaElInventarioYCargaArticulos" xml:space="preserve">
+    <value>Consulta el inventario y carga artículos por foto desde Telegram. Usa long polling: no abre puertos ni necesita webhooks. Las credenciales se guardan cifradas con DPAPI en este usuario de Windows.</value>
+  </data>
+  <data name="PreferencesWindow_GenerarCodigoDeVinculacion" xml:space="preserve">
+    <value>Generar código de vinculación</value>
+  </data>
+  <data name="PreferencesWindow_Guardar" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="PreferencesWindow_Idioma" xml:space="preserve">
+    <value>IDIOMA</value>
+  </data>
+  <data name="PreferencesWindow_LaUnidadSeProponeAlCrear" xml:space="preserve">
+    <value>La unidad se propone al crear artículos nuevos.</value>
+  </data>
+  <data name="PreferencesWindow_ModeloDeGemini" xml:space="preserve">
+    <value>MODELO DE GEMINI</value>
+  </data>
+  <data name="PreferencesWindow_PermitirGruposSoloCuandoMencionanAl" xml:space="preserve">
+    <value>Permitir grupos (solo cuando mencionan al bot)</value>
+  </data>
+  <data name="PreferencesWindow_PersonalizaLaAparienciaLosValoresIniciales" xml:space="preserve">
+    <value>Personaliza la apariencia, los valores iniciales y el asistente opcional.</value>
+  </data>
+  <data name="PreferencesWindow_Preferencias" xml:space="preserve">
+    <value>Preferencias</value>
+  </data>
+  <data name="PreferencesWindow_ProbarConexion" xml:space="preserve">
+    <value>Probar conexión</value>
+  </data>
+  <data name="PreferencesWindow_QuitarAccesoAlChatSeleccionado" xml:space="preserve">
+    <value>Quitar acceso al chat seleccionado</value>
+  </data>
+  <data name="PreferencesWindow_RegistroDeErrores" xml:space="preserve">
+    <value>REGISTRO DE ERRORES</value>
+  </data>
+  <data name="PreferencesWindow_SiAlgoFallaElDetalleTecnico" xml:space="preserve">
+    <value>Si algo falla, el detalle técnico queda guardado en esta PC. Nunca incluye tokens, claves ni contraseñas.</value>
+  </data>
+  <data name="PreferencesWindow_Tema" xml:space="preserve">
+    <value>TEMA</value>
+  </data>
+  <data name="PreferencesWindow_TokenDelBot" xml:space="preserve">
+    <value>TOKEN DEL BOT</value>
+  </data>
+  <data name="PreferencesWindow_UnidadPorDefecto" xml:space="preserve">
+    <value>UNIDAD POR DEFECTO</value>
+  </data>
+  <data name="PreferencesWindow_VerRegistroDeErrores" xml:space="preserve">
+    <value>Ver registro de errores</value>
+  </data>
+  <data name="RegisterWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="RegisterWindow_Contrasena" xml:space="preserve">
+    <value>Contraseña *</value>
+  </data>
+  <data name="RegisterWindow_CrearCuenta" xml:space="preserve">
+    <value>Crear cuenta</value>
+  </data>
+  <data name="RegisterWindow_LaCuentaPerteneceAlHogarDe" xml:space="preserve">
+    <value>La cuenta pertenece al hogar de este equipo.</value>
+  </data>
+  <data name="RegisterWindow_Minimo8CaracteresConAlMenos" xml:space="preserve">
+    <value>Mínimo 8 caracteres, con al menos una letra y un número.</value>
+  </data>
+  <data name="RegisterWindow_MostrarConfirmacionDeContrasena" xml:space="preserve">
+    <value>Mostrar confirmación de contraseña</value>
+  </data>
+  <data name="RegisterWindow_MostrarContrasena" xml:space="preserve">
+    <value>Mostrar contraseña</value>
+  </data>
+  <data name="RegisterWindow_MostrarUOcultarContrasena" xml:space="preserve">
+    <value>Mostrar u ocultar contraseña</value>
+  </data>
+  <data name="RegisterWindow_NombreVisible" xml:space="preserve">
+    <value>Nombre visible</value>
+  </data>
+  <data name="RegisterWindow_RepetirContrasena" xml:space="preserve">
+    <value>Repetir contraseña *</value>
+  </data>
+  <data name="RegisterWindow_Usuario" xml:space="preserve">
+    <value>Usuario *</value>
+  </data>
+  <data name="Scene3DView_CentrarSeleccion" xml:space="preserve">
+    <value>Centrar selección</value>
+  </data>
+  <data name="Scene3DView_ClicSeleccionaElMuebleOtroClic" xml:space="preserve">
+    <value>Clic: selecciona el mueble; otro clic encima elige el sub mueble que contiene. Arrastra para moverlo (Mayús o la flecha para subir y bajar) y usa los puntos blancos de las esquinas para cambiar una medida. Clic derecho: artículo, sub espacio, editar, duplicar o eliminar. WASD mueve la cámara, Q/E la gira, la rueda acerca y el doble clic centra.</value>
+  </data>
+  <data name="Scene3DView_RestablecerVista" xml:space="preserve">
+    <value>Restablecer vista</value>
+  </data>
+  <data name="Scene3DWindow_Vista3d" xml:space="preserve">
+    <value>Vista 3D</value>
+  </data>
+  <data name="SecurityPanel_AdministradorTodoIncluidasCuentasRespaldosClave" xml:space="preserve">
+    <value>Administrador: todo, incluidas cuentas, respaldos, clave y auditoría. Editor: consulta y modifica el inventario. Solo lectura: solo consulta; puede cambiar su tema y su contraseña.</value>
+  </data>
+  <data name="SecurityPanel_Auditoria" xml:space="preserve">
+    <value>AUDITORÍA</value>
+  </data>
+  <data name="SecurityPanel_CadaCambioGuardadoQuedaRegistradoCon" xml:space="preserve">
+    <value>Cada cambio guardado queda registrado con quién lo hizo, qué cambió y cuándo. Las contraseñas nunca se registran.</value>
+  </data>
+  <data name="SecurityPanel_Cambiar" xml:space="preserve">
+    <value>Cambiar…</value>
+  </data>
+  <data name="SecurityPanel_CambiarClave" xml:space="preserve">
+    <value>Cambiar clave…</value>
+  </data>
+  <data name="SecurityPanel_CambiarRol" xml:space="preserve">
+    <value>Cambiar rol</value>
+  </data>
+  <data name="SecurityPanel_CancelarCambioPendiente" xml:space="preserve">
+    <value>Cancelar cambio pendiente</value>
+  </data>
+  <data name="SecurityPanel_CancelarRestauracionPendiente" xml:space="preserve">
+    <value>Cancelar restauración pendiente</value>
+  </data>
+  <data name="SecurityPanel_Carpeta" xml:space="preserve">
+    <value>Carpeta</value>
+  </data>
+  <data name="SecurityPanel_CarpetaDeRespaldos" xml:space="preserve">
+    <value>Carpeta de respaldos</value>
+  </data>
+  <data name="SecurityPanel_ClaveDeCifrado" xml:space="preserve">
+    <value>CLAVE DE CIFRADO</value>
+  </data>
+  <data name="SecurityPanel_Contrasena" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="SecurityPanel_ContrasenaDeLaCuentaNueva" xml:space="preserve">
+    <value>Contraseña de la cuenta nueva</value>
+  </data>
+  <data name="SecurityPanel_CopiaLaBaseYLasFotos" xml:space="preserve">
+    <value>Copia la base y las fotos, que ya van cifradas, en un .zip que se verifica al crearlo. Se guardan los 7 más recientes. Usa un disco externo o una carpeta sincronizada (por ejemplo OneDrive) para protegerte si falla o se pierde esta PC.</value>
+  </data>
+  <data name="SecurityPanel_CreaLaCuentaDeOtraPersona" xml:space="preserve">
+    <value>Crea la cuenta de otra persona con su rol. Después esa persona entra con su usuario y contraseña desde el inicio de sesión.</value>
+  </data>
+  <data name="SecurityPanel_CrearCuenta" xml:space="preserve">
+    <value>Crear cuenta</value>
+  </data>
+  <data name="SecurityPanel_CuentasDelHogar" xml:space="preserve">
+    <value>Cuentas del hogar</value>
+  </data>
+  <data name="SecurityPanel_CuentasYRoles" xml:space="preserve">
+    <value>CUENTAS Y ROLES</value>
+  </data>
+  <data name="SecurityPanel_ExportarClaveDeRecuperacion" xml:space="preserve">
+    <value>Exportar clave de recuperación…</value>
+  </data>
+  <data name="SecurityPanel_LaBaseYLasFotosSe" xml:space="preserve">
+    <value>La base y las fotos se cifran con una clave guardada con DPAPI en este usuario de Windows. Exporta la clave de recuperación para abrir los datos o un respaldo en otra PC.</value>
+  </data>
+  <data name="SecurityPanel_Minimo8CaracteresConAlMenos" xml:space="preserve">
+    <value>Mínimo 8 caracteres, con al menos una letra y un número.</value>
+  </data>
+  <data name="SecurityPanel_NombreVisibleDeLaCuentaNueva" xml:space="preserve">
+    <value>Nombre visible de la cuenta nueva</value>
+  </data>
+  <data name="SecurityPanel_NombreVisibleOpcional" xml:space="preserve">
+    <value>Nombre visible (opcional)</value>
+  </data>
+  <data name="SecurityPanel_NuevaCuenta" xml:space="preserve">
+    <value>NUEVA CUENTA</value>
+  </data>
+  <data name="SecurityPanel_RepetirContrasena" xml:space="preserve">
+    <value>Repetir contraseña</value>
+  </data>
+  <data name="SecurityPanel_RepetirLaContrasenaDeLaCuenta" xml:space="preserve">
+    <value>Repetir la contraseña de la cuenta nueva</value>
+  </data>
+  <data name="SecurityPanel_RespaldarAhora" xml:space="preserve">
+    <value>Respaldar ahora</value>
+  </data>
+  <data name="SecurityPanel_RespaldoAutomaticoDiario" xml:space="preserve">
+    <value>Respaldo automático diario</value>
+  </data>
+  <data name="SecurityPanel_Respaldos" xml:space="preserve">
+    <value>RESPALDOS</value>
+  </data>
+  <data name="SecurityPanel_RespaldosDisponibles" xml:space="preserve">
+    <value>Respaldos disponibles</value>
+  </data>
+  <data name="SecurityPanel_Restaurar" xml:space="preserve">
+    <value>Restaurar…</value>
+  </data>
+  <data name="SecurityPanel_Rol" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="SecurityPanel_RolDeLaCuentaNueva" xml:space="preserve">
+    <value>Rol de la cuenta nueva</value>
+  </data>
+  <data name="SecurityPanel_RolNuevo" xml:space="preserve">
+    <value>Rol nuevo</value>
+  </data>
+  <data name="SecurityPanel_TodaviaNoHayRespaldosEnEsta" xml:space="preserve">
+    <value>Todavía no hay respaldos en esta carpeta.</value>
+  </data>
+  <data name="SecurityPanel_Usuario" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="SecurityPanel_UsuarioDeLaCuentaNueva" xml:space="preserve">
+    <value>Usuario de la cuenta nueva</value>
+  </data>
+  <data name="SecurityPanel_VerAuditoria" xml:space="preserve">
+    <value>Ver auditoría</value>
+  </data>
+  <data name="SecurityPanel_Verificar" xml:space="preserve">
+    <value>Verificar</value>
+  </data>
+  <data name="SpaceEditorWindow_Alto" xml:space="preserve">
+    <value>Alto</value>
+  </data>
+  <data name="SpaceEditorWindow_Ancho" xml:space="preserve">
+    <value>Ancho</value>
+  </data>
+  <data name="SpaceEditorWindow_BuscaElPrimerHuecoLibreDentro" xml:space="preserve">
+    <value>Busca el primer hueco libre dentro del espacio elegido.</value>
+  </data>
+  <data name="SpaceEditorWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="SpaceEditorWindow_ColocarAutomaticamente" xml:space="preserve">
+    <value>Colocar automáticamente</value>
+  </data>
+  <data name="SpaceEditorWindow_ColocarAutomaticamenteSinInvadirOtrosEspacios" xml:space="preserve">
+    <value>Colocar automáticamente sin invadir otros espacios</value>
+  </data>
+  <data name="SpaceEditorWindow_Color" xml:space="preserve">
+    <value>COLOR</value>
+  </data>
+  <data name="SpaceEditorWindow_ColorSeleccionado" xml:space="preserve">
+    <value>Color seleccionado</value>
+  </data>
+  <data name="SpaceEditorWindow_Descripcion" xml:space="preserve">
+    <value>DESCRIPCIÓN</value>
+  </data>
+  <data name="SpaceEditorWindow_EligeElEspacioQueContendraEste" xml:space="preserve">
+    <value>Elige el espacio que contendrá este elemento.</value>
+  </data>
+  <data name="SpaceEditorWindow_Espacio" xml:space="preserve">
+    <value>Espacio</value>
+  </data>
+  <data name="SpaceEditorWindow_FormaEnElPlano" xml:space="preserve">
+    <value>FORMA EN EL PLANO</value>
+  </data>
+  <data name="SpaceEditorWindow_Guardar" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="SpaceEditorWindow_Limpiar" xml:space="preserve">
+    <value>Limpiar</value>
+  </data>
+  <data name="SpaceEditorWindow_MedidasEnCentimetros" xml:space="preserve">
+    <value>MEDIDAS EN CENTÍMETROS</value>
+  </data>
+  <data name="SpaceEditorWindow_MoverA" xml:space="preserve">
+    <value>MOVER A</value>
+  </data>
+  <data name="SpaceEditorWindow_Nombre" xml:space="preserve">
+    <value>NOMBRE *</value>
+  </data>
+  <data name="SpaceEditorWindow_NuevoEspacio" xml:space="preserve">
+    <value>Nuevo espacio</value>
+  </data>
+  <data name="SpaceEditorWindow_Ovalo" xml:space="preserve">
+    <value>Óvalo</value>
+  </data>
+  <data name="SpaceEditorWindow_PoligonoLibre" xml:space="preserve">
+    <value>Polígono libre</value>
+  </data>
+  <data name="SpaceEditorWindow_PosicionEnElPlanoXZ" xml:space="preserve">
+    <value>POSICIÓN EN EL PLANO (X / Z)</value>
+  </data>
+  <data name="SpaceEditorWindow_Profundidad" xml:space="preserve">
+    <value>Profundidad</value>
+  </data>
+  <data name="SpaceEditorWindow_QuitarUltimoPunto" xml:space="preserve">
+    <value>Quitar último punto</value>
+  </data>
+  <data name="SpaceEditorWindow_Rectangulo" xml:space="preserve">
+    <value>Rectángulo</value>
+  </data>
+  <data name="SpaceEditorWindow_Tipo" xml:space="preserve">
+    <value>TIPO *</value>
+  </data>
+  <data name="StartupWindow_Cargando" xml:space="preserve">
+    <value>Cargando</value>
+  </data>
+  <data name="StartupWindow_InventarioDelHogar" xml:space="preserve">
+    <value>Inventario del Hogar</value>
+  </data>
+  <data name="StartupWindow_PreparandoTuInventario" xml:space="preserve">
+    <value>Preparando tu inventario…</value>
+  </data>
+  <data name="TextPromptWindow_Aceptar" xml:space="preserve">
+    <value>Aceptar</value>
+  </data>
+  <data name="TextPromptWindow_Cancelar" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="TextPromptWindow_Nombre" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="AuditWindow_ListaDeRegistros" xml:space="preserve">
+    <value>Registros de auditoría</value>
+  </data>
+  <data name="LoansWindow_ListaDePrestamos" xml:space="preserve">
+    <value>Préstamos</value>
+  </data>
+  <data name="MainWindow_FiltroDeEstado" xml:space="preserve">
+    <value>Filtrar por estado</value>
+  </data>
+  <data name="MainWindow_ListaLotesDelArticulo" xml:space="preserve">
+    <value>Lotes del artículo</value>
+  </data>
+  <data name="MainWindow_ListaLotesDelEspacio" xml:space="preserve">
+    <value>Lotes del espacio</value>
+  </data>
+  <data name="MainWindow_ResultadosDeBusqueda" xml:space="preserve">
+    <value>Resultados de búsqueda</value>
+  </data>
+  <data name="NotificationsWindow_ListaDeNotificaciones" xml:space="preserve">
+    <value>Notificaciones</value>
+  </data>
+  <data name="SpaceEditorWindow_PosicionX" xml:space="preserve">
+    <value>Posición en el plano, eje X</value>
+  </data>
+  <data name="SpaceEditorWindow_PosicionZ" xml:space="preserve">
+    <value>Posición en el plano, eje Z</value>
+  </data>
+  <data name="Styles_ColumnHeaderToolTip" xml:space="preserve">
+    <value>Arrastra el borde para cambiar el ancho; doble clic para ajustarlo al contenido</value>
+  </data>
+</root>

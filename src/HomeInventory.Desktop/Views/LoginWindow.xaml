@@ -1,8 +1,9 @@
 <Window x:Class="HomeInventory.Desktop.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
         Icon="pack://application:,,,/HomeInventory.Desktop;component/Assets/AppIcon.ico"
-        Title="Iniciar sesión · Inventario del Hogar"
+        Title="{res:Text LoginWindow_IniciarSesionInventarioDelHogar}"
         Width="820"
         Height="540"
         WindowStartupLocation="CenterScreen"
@@ -26,7 +27,7 @@
 
         <StackPanel Orientation="Horizontal">
           <Image Source="{StaticResource AppLogoImage}" Width="40" Height="40" />
-          <TextBlock Text="Inventario&#10;del Hogar"
+          <TextBlock Text="{res:Text LoginWindow_InventarioDelHogar}"
                      Foreground="White"
                      FontFamily="{StaticResource AppDisplayFontFamily}"
                      FontSize="15"
@@ -37,14 +38,14 @@
         </StackPanel>
 
         <StackPanel Grid.Row="1" VerticalAlignment="Center">
-          <TextBlock Text="Todo lo de tu casa, en su lugar."
+          <TextBlock Text="{res:Text LoginWindow_TodoLoDeTuCasaEn}"
                      Foreground="White"
                      FontFamily="{StaticResource AppDisplayFontFamily}"
                      FontSize="24"
                      FontWeight="SemiBold"
                      TextWrapping="Wrap"
                      LineHeight="30" />
-          <TextBlock Text="Encuentra cualquier objeto en el plano, controla vencimientos y préstamos, y consulta tu inventario desde Telegram."
+          <TextBlock Text="{res:Text LoginWindow_EncuentraCualquierObjetoEnElPlano}"
                      Foreground="White"
                      Opacity="0.78"
                      FontSize="13"
@@ -54,7 +55,7 @@
         </StackPanel>
 
         <TextBlock Grid.Row="2"
-                   Text="🔒 Tus datos se guardan cifrados en este equipo."
+                   Text="{res:Text LoginWindow_TusDatosSeGuardanCifradosEn}"
                    Foreground="White"
                    Opacity="0.7"
                    FontSize="11"
@@ -71,37 +72,37 @@
       </Grid.RowDefinitions>
 
       <StackPanel Grid.Row="0" Margin="0,0,0,24">
-        <TextBlock Text="Te damos la bienvenida" Style="{StaticResource PageTitle}" />
-        <TextBlock Text="Inicia sesión para acceder a tu hogar."
+        <TextBlock Text="{res:Text LoginWindow_TeDamosLaBienvenida}" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="{res:Text LoginWindow_IniciaSesionParaAccederATu}"
                    Style="{StaticResource MutedText}"
                    FontSize="13"
                    Margin="0,4,0,0" />
       </StackPanel>
 
       <StackPanel Grid.Row="1">
-        <TextBlock Text="Usuario" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{res:Text LoginWindow_Usuario}" Style="{StaticResource SectionTitle}" />
         <TextBox x:Name="UsernameBox"
                  Margin="0,0,0,16"
                  MaxLength="100"
-                 AutomationProperties.Name="Usuario" />
+                 AutomationProperties.Name="{res:Text LoginWindow_Usuario}" />
 
-        <TextBlock Text="Contraseña" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{res:Text LoginWindow_Contrasena}" Style="{StaticResource SectionTitle}" />
         <Grid Margin="0,0,0,16">
           <PasswordBox x:Name="PasswordBox"
                        Padding="10,6,40,6"
                        PasswordChanged="OnPasswordChanged"
-                       AutomationProperties.Name="Contraseña" />
+                       AutomationProperties.Name="{res:Text LoginWindow_Contrasena}" />
           <TextBox x:Name="PasswordTextBox"
                    Padding="10,6,40,6"
                    Visibility="Collapsed"
                    TextChanged="OnPasswordTextChanged"
-                   AutomationProperties.Name="Contraseña visible" />
+                   AutomationProperties.Name="{res:Text LoginWindow_ContrasenaVisible}" />
           <Button x:Name="TogglePasswordButton"
                   Style="{StaticResource PasswordIconButton}"
                   HorizontalAlignment="Right"
                   Click="OnTogglePasswordClick"
-                  AutomationProperties.Name="Mostrar contraseña"
-                  ToolTip="Mostrar u ocultar contraseña">
+                  AutomationProperties.Name="{res:Text LoginWindow_MostrarContrasena}"
+                  ToolTip="{res:Text LoginWindow_MostrarUOcultarContrasena}">
             <Path Data="M 2,12 C 6,4 18,4 22,12 C 18,20 6,20 2,12 Z M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8"
                   Stroke="{DynamicResource MutedBrush}"
                   StrokeThickness="1.6"
@@ -135,7 +136,7 @@
       </StackPanel>
 
       <StackPanel Grid.Row="2">
-        <Button Content="Iniciar sesión"
+        <Button Content="{res:Text LoginWindow_IniciarSesion}"
                 Style="{StaticResource PrimaryButton}"
                 IsDefault="True"
                 MinHeight="40"
@@ -148,10 +149,10 @@
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="¿Primera vez aquí?"
+            <TextBlock Text="{res:Text LoginWindow_PrimeraVezAqui}"
                        Style="{StaticResource MutedText}"
                        VerticalAlignment="Center" />
-            <Button Content="Crear cuenta"
+            <Button Content="{res:Text LoginWindow_CrearCuenta}"
                     Style="{StaticResource GhostButton}"
                     Foreground="{DynamicResource AccentBrush}"
                     FontWeight="SemiBold"
@@ -160,7 +161,7 @@
                     Click="OnRegisterClick" />
           </StackPanel>
           <Button Grid.Column="1"
-                  Content="Salir"
+                  Content="{res:Text LoginWindow_Salir}"
                   Style="{StaticResource GhostButton}"
                   Margin="0"
                   IsCancel="True" />

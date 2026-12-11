@@ -1,7 +1,8 @@
 <Window x:Class="HomeInventory.Desktop.Views.AuditWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Auditoría"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text AuditWindow_Auditoria}"
         Width="1040"
         Height="700"
         MinWidth="880"
@@ -18,8 +19,8 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Margin="0,0,0,16">
-      <TextBlock Text="Auditoría" Style="{StaticResource PageTitle}" />
-      <TextBlock Text="Quién cambió qué y cuándo. Las contraseñas nunca se registran."
+      <TextBlock Text="{res:Text AuditWindow_Auditoria}" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="{res:Text AuditWindow_QuienCambioQueYCuandoLas}"
                  Style="{StaticResource MutedText}"
                  Margin="0,6,0,0" />
     </StackPanel>
@@ -37,32 +38,32 @@
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0" Margin="0,0,12,0">
-          <TextBlock Text="Desde" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <DatePicker x:Name="FromPicker" Width="130" SelectedDate="{Binding FromDate}" />
+          <TextBlock Text="{res:Text AuditWindow_Desde}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <DatePicker AutomationProperties.Name="{res:Text AuditWindow_Desde}" x:Name="FromPicker" Width="130" SelectedDate="{Binding FromDate}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Margin="0,0,12,0">
-          <TextBlock Text="Hasta" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <DatePicker x:Name="ToPicker" Width="130" SelectedDate="{Binding ToDate}" />
+          <TextBlock Text="{res:Text AuditWindow_Hasta}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <DatePicker AutomationProperties.Name="{res:Text AuditWindow_Hasta}" x:Name="ToPicker" Width="130" SelectedDate="{Binding ToDate}" />
         </StackPanel>
         <StackPanel Grid.Column="2" Margin="0,0,12,0">
-          <TextBlock Text="Tipo" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <ComboBox x:Name="EntityTypeBox"
+          <TextBlock Text="{res:Text AuditWindow_Tipo}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <ComboBox AutomationProperties.Name="{res:Text AuditWindow_Tipo}" x:Name="EntityTypeBox"
                     Width="170"
                     ItemsSource="{Binding EntityTypes}"
                     SelectedItem="{Binding SelectedEntityType}"
                     DisplayMemberPath="Label" />
         </StackPanel>
         <StackPanel Grid.Column="3" Margin="0,0,12,0">
-          <TextBlock Text="Usuario" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <ComboBox x:Name="UserBox"
+          <TextBlock Text="{res:Text AuditWindow_Usuario}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <ComboBox AutomationProperties.Name="{res:Text AuditWindow_Usuario}" x:Name="UserBox"
                     Width="150"
                     ItemsSource="{Binding Users}"
                     SelectedItem="{Binding SelectedUser}"
                     DisplayMemberPath="Label" />
         </StackPanel>
         <StackPanel Grid.Column="4" Margin="0,0,12,0">
-          <TextBlock Text="Texto" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-          <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+          <TextBlock Text="{res:Text AuditWindow_Texto}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox AutomationProperties.Name="{res:Text AuditWindow_Texto}" x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
             <TextBox.InputBindings>
               <KeyBinding Key="Enter" Command="{Binding RefreshCommand}" />
             </TextBox.InputBindings>
@@ -70,11 +71,11 @@
         </StackPanel>
         <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Bottom">
           <Button x:Name="SearchButton"
-                  Content="Buscar"
+                  Content="{res:Text AuditWindow_Buscar}"
                   Style="{StaticResource PrimaryButton}"
                   Command="{Binding RefreshCommand}" />
           <Button x:Name="ClearButton"
-                  Content="Limpiar"
+                  Content="{res:Text AuditWindow_Limpiar}"
                   Style="{StaticResource GhostButton}"
                   Margin="8,0,0,0"
                   Command="{Binding ClearFiltersCommand}" />
@@ -98,7 +99,7 @@
           </Grid.RowDefinitions>
 
           <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="CAMBIOS" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
+            <TextBlock Text="{res:Text AuditWindow_Cambios}" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
             <TextBlock x:Name="CountText"
                        Text="{Binding CountLabel}"
                        Style="{StaticResource MutedText}"
@@ -106,7 +107,7 @@
                        Margin="12,0,0,0" />
           </StackPanel>
 
-          <ListView x:Name="EntriesList"
+          <ListView AutomationProperties.Name="{res:Text AuditWindow_ListaDeRegistros}" x:Name="EntriesList"
                     Grid.Row="1"
                     Background="Transparent"
                     BorderThickness="0"
@@ -143,7 +144,7 @@
           </ListView>
 
           <TextBlock Grid.Row="1"
-                     Text="No hay cambios que coincidan con los filtros."
+                     Text="{res:Text AuditWindow_NoHayCambiosQueCoincidanCon}"
                      Style="{StaticResource MutedText}"
                      HorizontalAlignment="Center"
                      VerticalAlignment="Center"
@@ -157,38 +158,38 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto"
                         Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel DataContext="{Binding SelectedEntry}">
-              <TextBlock Text="DETALLE" Style="{StaticResource SectionTitle}" />
+              <TextBlock Text="{res:Text AuditWindow_Detalle}" Style="{StaticResource SectionTitle}" />
               <TextBlock Text="{Binding EntityLabel}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
-              <TextBlock Text="Acción" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
+              <TextBlock Text="{res:Text AuditWindow_Accion}" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
               <TextBlock Text="{Binding ActionName}" Style="{StaticResource DetailValue}" />
-              <TextBlock Text="Cuándo" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
+              <TextBlock Text="{res:Text AuditWindow_Cuando}" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
               <TextBlock Text="{Binding OccurredLabel}" Style="{StaticResource DetailValue}" />
-              <TextBlock Text="Quién" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
+              <TextBlock Text="{res:Text AuditWindow_Quien}" Style="{StaticResource DetailLabel}" Margin="0,10,0,0" />
               <TextBlock Text="{Binding UserName}" Style="{StaticResource DetailValue}" />
-              <TextBlock Text="Campos" Style="{StaticResource DetailLabel}" Margin="0,10,0,4" />
+              <TextBlock Text="{res:Text AuditWindow_Campos}" Style="{StaticResource DetailLabel}" Margin="0,10,0,4" />
               <ItemsControl x:Name="ChangesList" ItemsSource="{Binding Changes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <StackPanel Margin="0,0,0,8">
                       <TextBlock Text="{Binding Field}" FontWeight="SemiBold" />
                       <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap">
-                        <Run Text="Antes: " />
+                        <Run Text="{res:Text AuditWindow_Antes}" />
                         <Run Text="{Binding OldValue, Mode=OneWay}" />
                       </TextBlock>
                       <TextBlock TextWrapping="Wrap">
-                        <Run Text="Después: " />
+                        <Run Text="{res:Text AuditWindow_Despues}" />
                         <Run Text="{Binding NewValue, Mode=OneWay}" />
                       </TextBlock>
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="Sin detalle de campos."
+              <TextBlock Text="{res:Text AuditWindow_SinDetalleDeCampos}"
                          Style="{StaticResource MutedText}"
                          Visibility="{Binding HasChanges, Converter={StaticResource InverseBoolToVisibility}}" />
             </StackPanel>
           </ScrollViewer>
-          <TextBlock Text="Elige un cambio para ver el detalle."
+          <TextBlock Text="{res:Text AuditWindow_EligeUnCambioParaVerEl}"
                      Style="{StaticResource MutedText}"
                      HorizontalAlignment="Center"
                      VerticalAlignment="Center"
@@ -210,7 +211,7 @@
                  VerticalAlignment="Center"
                  Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
       <Button Grid.Column="1"
-              Content="Cerrar"
+              Content="{res:Text AuditWindow_Cerrar}"
               Style="{StaticResource BaseButton}"
               MinWidth="100"
               IsCancel="True" />

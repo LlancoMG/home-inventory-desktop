@@ -1,7 +1,8 @@
 ﻿<Window x:Class="HomeInventory.Desktop.Views.PhotoViewerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Foto del artículo"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text PhotoViewerWindow_FotoDelArticulo}"
         Width="920"
         Height="720"
         MinWidth="480"
@@ -26,12 +27,12 @@
     </Border>
 
     <DockPanel Grid.Row="1" Margin="0,12,0,0">
-      <Button Content="Cerrar"
+      <Button Content="{res:Text PhotoViewerWindow_Cerrar}"
               Style="{StaticResource BaseButton}"
               IsCancel="True"
               MinWidth="100"
               DockPanel.Dock="Right" />
-      <TextBlock Text="Presiona Esc o usa Cerrar para volver al inventario."
+      <TextBlock Text="{res:Text PhotoViewerWindow_PresionaEscOUsaCerrarPara}"
                  Style="{StaticResource MutedText}"
                  FontSize="11"
                  VerticalAlignment="Center" />

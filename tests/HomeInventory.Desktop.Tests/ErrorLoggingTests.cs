@@ -268,7 +268,8 @@ public sealed class ErrorLoggingTests : IDisposable
             Assert.Contains(_logs_directory, window.ViewModel.LogsDirectoryLabel);
             Assert.False(((System.Windows.Controls.ListView)window.FindName("EntriesList")).Items.IsEmpty);
             Assert.Contains("Falló el plano", ((System.Windows.Controls.TextBox)window.FindName("DetailText")).Text);
-            window.Close();
+            // Sin Close(): la ventana no se mostró y, si este hilo creó la Application
+            // compartida, cerrarla la apagaría para el resto de las pruebas WPF.
             return Task.CompletedTask;
         });
     }

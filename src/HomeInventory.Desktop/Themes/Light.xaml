@@ -10,7 +10,7 @@
 
   <!-- Texto y bordes. -->
   <SolidColorBrush x:Key="TextBrush" Color="#0F1B24" />
-  <SolidColorBrush x:Key="MutedBrush" Color="#5A6B78" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#4F5F6B" />
   <SolidColorBrush x:Key="BorderBrush" Color="#D8E0E7" />
   <SolidColorBrush x:Key="BorderStrongBrush" Color="#B9C5CF" />
 
@@ -24,15 +24,15 @@
   <!-- Estados de interacción. -->
   <SolidColorBrush x:Key="HoverBrush" Color="#E6EDF2" />
   <SolidColorBrush x:Key="PressedBrush" Color="#DAE3EA" />
-  <SolidColorBrush x:Key="SelectedBrush" Color="#D3EAF2" />
+  <SolidColorBrush x:Key="SelectedBrush" Color="#DDEFF5" />
 
   <!-- Semánticos. -->
-  <SolidColorBrush x:Key="DangerBrush" Color="#C93545" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#B32E3D" />
   <SolidColorBrush x:Key="DangerSoftBrush" Color="#FBE9EB" />
   <SolidColorBrush x:Key="DangerTextBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="SuccessBrush" Color="#2E8B57" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#1E6E43" />
   <SolidColorBrush x:Key="SuccessSoftBrush" Color="#E3F4EA" />
-  <SolidColorBrush x:Key="WarningBrush" Color="#B7791F" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#87560E" />
   <SolidColorBrush x:Key="WarningSoftBrush" Color="#FBF0DC" />
 
   <!-- Barras de desplazamiento discretas. -->

@@ -378,6 +378,7 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 - Estados vacíos útiles («Todavía no hay espacios: crea tu primera habitación»), mensajes de error entendibles y confirmación en acciones destructivas.
 - Accesibilidad: navegación con teclado, contraste suficiente, tamaños de letra escalables.
 - Todos los textos en archivos de recursos.
+- **Textos y accesibilidad (T-12.03):** los textos de las vistas XAML están en `Resources/Strings.resx` (español como idioma neutro; claves `Vista_Texto`) y se usan con `{res:Text Clave}` (`TextExtension`; desde código, `UiText.Get`). Otro idioma se agrega con un `Strings.xx.resx`, sin tocar las vistas. Una clave inexistente se ve como `[Clave]`. Los mensajes que arman los ViewModels siguen en código (tarea futura). Todos los campos, combos, fechas y listas tienen `AutomationProperties.Name` para lectores de pantalla. Los colores de texto de ambos temas cumplen contraste WCAG AA 4,5:1 sobre ventana, panel, tarjeta, campo, fila seleccionada y fila bajo el cursor. Ajustes: en claro, gris secundario `#4F5F6B`, peligro `#B32E3D`, éxito `#1E6E43`, aviso `#87560E` y fila seleccionada `#DDEFF5`; en oscuro, gris `#9AA8B4`, peligro `#F47D87` y texto oscuro sobre botones de peligro. `AccessibilityAndResourcesTests` vigila todo esto.
 
 ## 10. Rendimiento
 

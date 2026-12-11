@@ -10,7 +10,7 @@
 
   <!-- Texto y bordes. -->
   <SolidColorBrush x:Key="TextBrush" Color="#E6EDF3" />
-  <SolidColorBrush x:Key="MutedBrush" Color="#8D9BA8" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#9AA8B4" />
   <SolidColorBrush x:Key="BorderBrush" Color="#27323C" />
   <SolidColorBrush x:Key="BorderStrongBrush" Color="#3A4855" />
 
@@ -27,9 +27,9 @@
   <SolidColorBrush x:Key="SelectedBrush" Color="#1B3A47" />
 
   <!-- Semánticos. -->
-  <SolidColorBrush x:Key="DangerBrush" Color="#F0616D" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#F47D87" />
   <SolidColorBrush x:Key="DangerSoftBrush" Color="#3A1D23" />
-  <SolidColorBrush x:Key="DangerTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="DangerTextBrush" Color="#0E1318" />
   <SolidColorBrush x:Key="SuccessBrush" Color="#3FB97F" />
   <SolidColorBrush x:Key="SuccessSoftBrush" Color="#16352A" />
   <SolidColorBrush x:Key="WarningBrush" Color="#E3A948" />

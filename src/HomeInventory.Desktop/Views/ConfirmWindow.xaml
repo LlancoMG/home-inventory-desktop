@@ -1,7 +1,8 @@
 <Window x:Class="HomeInventory.Desktop.Views.ConfirmWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Confirmar acción"
+        xmlns:res="clr-namespace:HomeInventory.Desktop.Resources"
+        Title="{res:Text ConfirmWindow_ConfirmarAccion}"
         Width="460"
         SizeToContent="Height"
         MinHeight="220"
@@ -27,7 +28,7 @@
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center" />
       </Border>
-      <TextBlock Text="Confirmar acción"
+      <TextBlock Text="{res:Text ConfirmWindow_ConfirmarAccion}"
                  Style="{StaticResource PageTitle}"
                  FontSize="18"
                  VerticalAlignment="Center"
@@ -41,11 +42,11 @@
                LineHeight="22"
                Margin="0,0,0,24" />
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button Content="Cancelar"
+      <Button Content="{res:Text ConfirmWindow_Cancelar}"
               Style="{StaticResource BaseButton}"
               IsCancel="True"
               MinWidth="100" />
-      <Button Content="Confirmar"
+      <Button Content="{res:Text ConfirmWindow_Confirmar}"
               Style="{StaticResource DangerSolidButton}"
               IsDefault="True"
               MinWidth="110"

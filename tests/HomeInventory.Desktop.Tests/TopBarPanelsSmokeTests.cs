@@ -93,6 +93,11 @@ public sealed partial class TopBarPanelsSmokeTests
         var markup = File.ReadAllText(path);
         markup = ClassAttributePattern().Replace(markup, string.Empty);
         markup = EventAttributePattern().Replace(markup, string.Empty);
+        // T-12.03: sin x:Class el lector no conoce el ensamblado local de {res:Text}.
+        markup = markup.Replace(
+            "clr-namespace:HomeInventory.Desktop.Resources\"",
+            "clr-namespace:HomeInventory.Desktop.Resources;assembly=HomeInventory.Desktop\"",
+            StringComparison.Ordinal);
         var resources =
             "<UserControl.Resources><ResourceDictionary>" +
             "<ResourceDictionary.MergedDictionaries>" +
