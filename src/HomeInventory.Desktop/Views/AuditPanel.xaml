@@ -14,6 +14,7 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
     <!-- Filtros -->
@@ -234,8 +235,17 @@
                  Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 
+    <Button x:Name="LoadMoreButton"
+            Grid.Row="3"
+            Content="{res:Text AuditPanel_CargarCambiosMasViejos}"
+            Style="{StaticResource BaseButton}"
+            HorizontalAlignment="Stretch"
+            Margin="0,4,0,0"
+            Command="{Binding LoadMoreCommand}"
+            Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}" />
+
     <TextBlock x:Name="ErrorMessageText"
-               Grid.Row="3"
+               Grid.Row="4"
                Text="{Binding ErrorMessage}"
                Style="{StaticResource ErrorText}"
                TextWrapping="Wrap"

@@ -175,7 +175,7 @@ public sealed class DialogService : IDialogService
             return false;
         }
 
-        var panel = new LoansPanel(_inventory_service);
+        var panel = new LoansPanel(_inventory_service, confirm: Confirm);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.loans, "Préstamos", FindGeometry("IconLoanGeometry"), panel, 560, FullHeight: true));
         return panel.HasChanges;

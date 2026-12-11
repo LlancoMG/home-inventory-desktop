@@ -202,6 +202,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="ErrorMessageText"
                  Grid.Column="0"
@@ -211,6 +212,13 @@
                  VerticalAlignment="Center"
                  Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
       <Button Grid.Column="1"
+              x:Name="LoadMoreButton"
+              Content="{res:Text AuditPanel_CargarCambiosMasViejos}"
+              Style="{StaticResource BaseButton}"
+              Margin="0,0,8,0"
+              Command="{Binding LoadMoreCommand}"
+              Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}" />
+      <Button Grid.Column="2"
               Content="{res:Text AuditWindow_Cerrar}"
               Style="{StaticResource BaseButton}"
               MinWidth="100"

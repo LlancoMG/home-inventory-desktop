@@ -36,7 +36,7 @@ dotnet test HomeInventory.sln
 dotnet format HomeInventory.sln --verify-no-changes
 ```
 
-Última validación registrada (2026-12-10, T-12.08): .NET SDK 10.0.402; 1.896 pruebas correctas (1.063 Domain, 833 Desktop), en `Release` con `-m:1`. Las pruebas Desktop corren en serie (`TestAssemblySettings.cs`) porque las vistas WPF/Helix en paralelo fallaban de forma intermitente. Esa ejecución no recopiló cobertura.
+Última validación registrada (2026-12-11, T-12.09): .NET SDK 10.0.402; 1.901 pruebas correctas (1.063 Domain, 838 Desktop), en `Release` con `-m:1`. Las pruebas Desktop corren en serie (`TestAssemblySettings.cs`) porque las vistas WPF/Helix en paralelo fallaban de forma intermitente. Esa ejecución no recopiló cobertura.
 
 ## Reglas esenciales
 

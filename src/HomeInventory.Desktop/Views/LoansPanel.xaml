@@ -20,6 +20,20 @@
     <!-- Filtros con cantidades -->
     <DockPanel Grid.Row="0" Margin="0,0,0,6">
       <Button DockPanel.Dock="Right"
+              Style="{StaticResource GhostButton}"
+              Padding="8,4"
+              Margin="4,0,0,6"
+              VerticalAlignment="Top"
+              Command="{Binding DeleteAllReturnedCommand}"
+              Visibility="{Binding CanDeleteAllReturned, Converter={StaticResource BoolToVisibility}}"
+              ToolTip="{res:Text LoansPanel_QuitarDeLaListaTodosLosDevueltos}"
+              AutomationProperties.Name="{res:Text LoansPanel_BorrarDevueltos}">
+        <StackPanel Orientation="Horizontal">
+          <Path Data="{StaticResource IconTrashGeometry}" Style="{StaticResource IconGlyph}" Width="13" Height="13" Margin="0,0,5,0" />
+          <TextBlock Text="{res:Text LoansPanel_BorrarDevueltos}" />
+        </StackPanel>
+      </Button>
+      <Button DockPanel.Dock="Right"
               Style="{StaticResource IconButton}"
               Width="30"
               Height="30"
@@ -255,11 +269,9 @@
                              Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
-                <Button Grid.Column="2"
-                        Style="{StaticResource BaseButton}"
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,10,10,0">
+                <Button Style="{StaticResource BaseButton}"
                         Padding="10,4"
-                        Margin="0,10,10,0"
-                        VerticalAlignment="Top"
                         Command="{Binding DataContext.BeginReturnCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         CommandParameter="{Binding}"
                         Visibility="{Binding CanReturn, Converter={StaticResource BoolToVisibility}}"
@@ -270,6 +282,19 @@
                     <TextBlock Text="{res:Text LoansPanel_Devolver}" />
                   </StackPanel>
                 </Button>
+                <!-- Solo los devueltos se pueden borrar de la lista. -->
+                <Button Style="{StaticResource IconButton}"
+                        Width="30"
+                        Height="30"
+                        Margin="0"
+                        Command="{Binding DataContext.DeleteLoanCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}"
+                        Visibility="{Binding IsReturned, Converter={StaticResource BoolToVisibility}}"
+                        ToolTip="{res:Text LoansPanel_BorrarEstePrestamoDevuelto}"
+                        AutomationProperties.Name="{res:Text LoansPanel_BorrarPrestamo}">
+                  <Path Data="{StaticResource IconTrashGeometry}" Style="{StaticResource IconGlyph}" Width="15" Height="15" />
+                </Button>
+                </StackPanel>
               </Grid>
             </Border>
             <DataTemplate.Triggers>

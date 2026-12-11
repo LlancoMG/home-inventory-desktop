@@ -131,6 +131,11 @@ public interface IInventoryService
         ReturnLoanCommand command,
         CancellationToken cancellation_token = default);
 
+    /// <summary>Borra de la lista un préstamo ya devuelto.</summary>
+    Task<Result> DeleteLoanAsync(
+        DeleteLoanCommand command,
+        CancellationToken cancellation_token = default);
+
     Task<Result<IReadOnlyList<NotificationDto>>> GetNotificationsAsync(
         bool only_unread = false,
         CancellationToken cancellation_token = default);

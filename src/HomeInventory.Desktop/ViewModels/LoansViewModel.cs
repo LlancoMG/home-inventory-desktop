@@ -22,6 +22,7 @@ public sealed class LoansViewModel : ObservableObject
     private readonly List<RelayCommandBase> _commands = [];
 
     private IReadOnlyList<LoanDto> _all_loans = [];
+    private readonly Func<string, string, bool> _confirm;
     private LoanFilterOption? _selected_filter;
     private LoanRowViewModel? _selected_loan;
     private LendableLotOption? _selected_lot;
@@ -45,10 +46,12 @@ public sealed class LoansViewModel : ObservableObject
 
     public LoansViewModel(
         IInventoryService inventory_service,
-        IClock? clock = null)
+        IClock? clock = null,
+        Func<string, string, bool>? confirm = null)
     {
         _inventory_service = inventory_service ?? throw new ArgumentNullException(nameof(inventory_service));
         _clock = clock ?? new SystemClock();
+        _confirm = confirm ?? ((_, _) => true);
 
         Filters =
         [
@@ -83,6 +86,14 @@ public sealed class LoansViewModel : ObservableObject
             HandleCommandError));
         CancelReturnCommand = Register(new RelayCommand(() => IsReturnOpen = false));
         SetReturnInDaysCommand = Register(new RelayCommand<string>(SetReturnInDays));
+        DeleteLoanCommand = Register(new AsyncRelayCommand<LoanRowViewModel>(
+            DeleteLoanAsync,
+            loan => !IsBusy && loan is { IsReturned: true },
+            HandleCommandError));
+        DeleteAllReturnedCommand = Register(new AsyncRelayCommand(
+            DeleteAllReturnedAsync,
+            () => !IsBusy && ReturnedCount > 0,
+            HandleCommandError));
     }
 
     public ObservableCollection<LoanRowViewModel> Loans { get; } = [];
@@ -116,6 +127,12 @@ public sealed class LoansViewModel : ObservableObject
 
     /// <summary>Atajos de fecha de devolución (parámetro: días desde hoy).</summary>
     public RelayCommand<string> SetReturnInDaysCommand { get; }
+
+    /// <summary>Papelera de una tarjeta devuelta: la quita de la lista, con confirmación.</summary>
+    public AsyncRelayCommand<LoanRowViewModel> DeleteLoanCommand { get; }
+
+    /// <summary>«Borrar devueltos»: quita todos los préstamos ya devueltos, con confirmación.</summary>
+    public AsyncRelayCommand DeleteAllReturnedCommand { get; }
 
     public bool IsLendFormOpen
     {
@@ -163,6 +180,12 @@ public sealed class LoansViewModel : ObservableObject
     }
 
     public int AllCount => _all_loans.Count;
+
+    /// <summary>Hay préstamos devueltos que se pueden borrar.</summary>
+    public bool HasReturned => ReturnedCount > 0;
+
+    /// <summary>Con el filtro «Devueltos» y algo para borrar se muestra «Borrar devueltos».</summary>
+    public bool CanDeleteAllReturned => IsReturnedFilter && HasReturned;
 
     public bool HasOverdue => OverdueCount > 0;
 
@@ -249,6 +272,7 @@ public sealed class LoansViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsOpenFilter));
                 OnPropertyChanged(nameof(IsOverdueFilter));
                 OnPropertyChanged(nameof(IsReturnedFilter));
+                OnPropertyChanged(nameof(CanDeleteAllReturned));
             }
         }
     }
@@ -514,6 +538,94 @@ public sealed class LoansViewModel : ObservableObject
         IsReturnOpen = false;
     }
 
+    public async Task DeleteLoanAsync(LoanRowViewModel loan)
+    {
+        ErrorMessage = string.Empty;
+        if (loan is not { IsReturned: true })
+        {
+            SetError("Solo se pueden borrar préstamos devueltos.");
+            return;
+        }
+
+        if (!_confirm(
+            "Borrar préstamo",
+            $"¿Borrar el préstamo de «{loan.ItemName}» a {loan.ContactName}? Ya fue devuelto; el stock no cambia."))
+        {
+            return;
+        }
+
+        if (await DeleteLoansAsync([loan.Id]))
+        {
+            StatusMessage = $"Préstamo borrado: {loan.ItemName} ({loan.ContactName}).";
+        }
+    }
+
+    public async Task DeleteAllReturnedAsync()
+    {
+        ErrorMessage = string.Empty;
+        var today = DateOnly.FromDateTime(_clock.UtcNow.UtcDateTime);
+        var returned_ids = _all_loans
+            .Where(loan => ResolveStatus(loan, today) == LoanStatus.Returned)
+            .Select(loan => loan.Id)
+            .ToList();
+        if (returned_ids.Count == 0)
+        {
+            return;
+        }
+
+        var label = returned_ids.Count == 1 ? "el préstamo devuelto" : $"los {returned_ids.Count} préstamos devueltos";
+        if (!_confirm("Borrar devueltos", $"¿Borrar {label}? Los préstamos vigentes no se tocan y el stock no cambia."))
+        {
+            return;
+        }
+
+        if (await DeleteLoansAsync(returned_ids))
+        {
+            StatusMessage = returned_ids.Count == 1
+                ? "Se borró 1 préstamo devuelto."
+                : $"Se borraron {returned_ids.Count} préstamos devueltos.";
+        }
+    }
+
+    private async Task<bool> DeleteLoansAsync(IReadOnlyList<Guid> loan_ids)
+    {
+        var deleted_count = 0;
+        var error_message = string.Empty;
+        IsBusy = true;
+        try
+        {
+            foreach (var loan_id in loan_ids)
+            {
+                var result = await _inventory_service.DeleteLoanAsync(new DeleteLoanCommand(loan_id));
+                if (result.IsFailure)
+                {
+                    error_message = result.Error!.Message;
+                    break;
+                }
+
+                deleted_count++;
+                HasChanges = true;
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (deleted_count > 0)
+        {
+            await RefreshAsync();
+        }
+
+        if (error_message.Length > 0)
+        {
+            SetError(error_message);
+            return false;
+        }
+
+        return true;
+    }
+
     public async Task CreateContactAsync()
     {
         ErrorMessage = string.Empty;
@@ -677,6 +789,8 @@ public sealed class LoansViewModel : ObservableObject
         OverdueCount = _all_loans.Count(loan => ResolveStatus(loan, today) == LoanStatus.Overdue);
         ReturnedCount = _all_loans.Count(loan => ResolveStatus(loan, today) == LoanStatus.Returned);
         OnPropertyChanged(nameof(AllCount));
+        OnPropertyChanged(nameof(HasReturned));
+        OnPropertyChanged(nameof(CanDeleteAllReturned));
     }
 
     private static LoanStatus ResolveStatus(LoanDto loan, DateOnly today)

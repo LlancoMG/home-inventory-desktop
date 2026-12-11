@@ -7,7 +7,8 @@ namespace HomeInventory.Application.Audit;
 
 /// <summary>
 /// Filtros del visor de auditoría. Las fechas son inclusivas; el texto busca
-/// en el nombre de la entidad y en los cambios.
+/// en el nombre de la entidad y en los cambios. <c>Offset</c> saltea los
+/// registros más nuevos ya mostrados, para pedir la página siguiente.
 /// </summary>
 public sealed record ListAuditEntriesQuery(
     DateTimeOffset? FromUtc = null,
@@ -15,7 +16,8 @@ public sealed record ListAuditEntriesQuery(
     string? EntityType = null,
     Guid? UserId = null,
     string? Text = null,
-    int Limit = ListAuditEntriesHandler.default_limit);
+    int Limit = ListAuditEntriesHandler.default_limit,
+    int Offset = 0);
 
 public sealed record AuditEntryDto(
     Guid Id,
@@ -98,6 +100,7 @@ public sealed class ListAuditEntriesHandler
         var rows = await entries
             .OrderByDescending(entry => entry.OccurredAtUtc)
             .ThenByDescending(entry => entry.Id)
+            .Skip(Math.Max(query.Offset, 0))
             .Take(limit)
             .ToListAsync(cancellation_token);
 

@@ -39,7 +39,7 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-12.08 (2026-12-10, Release): 1.896 pruebas (Domain 1.063, Desktop 833) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Resultado tras T-12.09 (2026-12-11, Release): 1.901 pruebas (Domain 1.063, Desktop 838) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
@@ -58,7 +58,8 @@ Resultado tras T-12.08 (2026-12-10, Release): 1.896 pruebas (Domain 1.063, Deskt
 | 2026-12-10 | T-12.07 (paneles desplegables), T-9.12 (pruebas integrales del editor; la vista 3D relee el diseño) y T-14.13 (préstamos desde el chat). |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
 | 2026-12-10 | T-14.07: `AssistantEndToEndTests` (14 pruebas sin red); presupuestos en doc 07 §11.12. F14 terminada. |
-| 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`, botones y estado «Deshecho: …»); solo se vacía al cambiar de nivel o eliminar un espacio. |
+| 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`). |
 | 2026-12-10 | T-12.01 (`PerformanceBudgetTests`, alertas 57,5 s → 1,3 s), T-12.02 (Serilog, «Registro de errores») y T-12.03 (`Strings.resx`, accesibilidad, contraste AA). |
 | 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025). Una sola copia de la app (`SingleInstanceGuard`). |
 | 2026-12-10 | T-12.08: barra por uso sin «+ Artículo»/«+ Espacio», panel «Artículos», `AuditPanel` fuera de Seguridad, icono en el buscador y recuadro 2D desde el clic. |
+| 2026-12-11 | T-12.09: `ThemedCalendar` en todos los `DatePicker`, auditoría de a 200 con «Cargar más» (`Offset`) y borrado de préstamos devueltos. |
