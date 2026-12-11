@@ -3,6 +3,7 @@ using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Common;
 using HomeInventory.Desktop.Services;
 using HomeInventory.Domain.Notifications;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace HomeInventory.Desktop.Tests;
@@ -266,13 +267,15 @@ public sealed class AssistantHostServiceTests
             NotificationType.WarrantyExpiring);
         var gateway = new FakeGateway();
         var access_store = new FakeAccessStore();
+        // Los avisos ya llegaron al chat por el envío inmediato (T-14.14); si no,
+        // ese envío sale primero y omite el resumen del día (ver la prueba siguiente).
         var host = CreateHost(
             context,
             enabled: true,
             gateway: gateway,
             model: new FakeModel(),
             access_store: access_store,
-            chats: [CreateChat(100, 200)]);
+            chats: [CreateChat(100, 200) with { LastNotificationAtUtc = await LatestNotificationAtAsync(context) }]);
         var local_now = test_now.ToLocalTime().DateTime;
         var expected_due = AssistantDailySummary.IsDue(local_now, null);
 
@@ -300,6 +303,37 @@ public sealed class AssistantHostServiceTests
         Assert.Equal(
             DateOnly.FromDateTime(local_now),
             access_store.Settings.Chats.Single().LastSummaryDate);
+    }
+
+    [Fact]
+    public async Task Running_PendingAlertsAtStart_SendsDigestAndSkipsTodaysSummary()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        await context.CreateNotificationAsync(
+            "Vence pronto: Leche",
+            "Vence el 08/12/2026 · Casa > Cocina > Heladera",
+            NotificationType.ExpiryApproaching);
+        var gateway = new FakeGateway();
+        var access_store = new FakeAccessStore();
+        var host = CreateHost(
+            context,
+            enabled: true,
+            gateway: gateway,
+            model: new FakeModel(),
+            access_store: access_store,
+            chats: [CreateChat(100, 200)]);
+        var today = DateOnly.FromDateTime(test_now.ToLocalTime().DateTime);
+
+        await host.StartAsync();
+        await WaitUntilAsync(() => access_store.Settings.Chats.Single().LastNotificationAtUtc is not null);
+        gateway.Enqueue(CreateMessage(1, 100, 200, "/ayuda"));
+        await WaitUntilAsync(() => gateway.Sent.Any(sent => sent.Reply.Text.Contains("¿Qué puedo hacer por vos?")));
+        await host.StopAsync();
+
+        var digest = Assert.Single(gateway.Sent, sent => sent.Reply.Text.Contains("Avisos nuevos"));
+        Assert.Contains("<b>Leche</b>", digest.Reply.Text);
+        Assert.DoesNotContain(gateway.Sent, sent => sent.Reply.Text.Contains("Resumen del día"));
+        Assert.Equal(today, access_store.Settings.Chats.Single().LastSummaryDate);
     }
 
     [Fact]
@@ -396,6 +430,16 @@ public sealed class AssistantHostServiceTests
             CallbackData: callback_data,
             UserName: "Usuario",
             CallbackQueryId: callback_query_id);
+
+    // Fecha del aviso más nuevo: como cursor deja los avisos existentes como ya enviados.
+    private static async Task<DateTimeOffset> LatestNotificationAtAsync(DesktopTestContext context)
+    {
+        await using var db_context = context.Database.CreateContext();
+        var created_dates = await db_context.Notifications
+            .Select(notification => notification.CreatedAtUtc)
+            .ToListAsync();
+        return created_dates.Max();
+    }
 
     private static AssistantChatAccess CreateChat(long chat_id, long user_id) =>
         new(
