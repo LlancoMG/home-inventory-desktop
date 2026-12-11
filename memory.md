@@ -39,7 +39,7 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-14.14 (2026-12-11, Release): 1.907 pruebas (Domain 1.068, Desktop 839) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Tras T-11.07 (2026-12-11, Release): 1.922 pruebas (Domain 1.078, Desktop 844) con `-m:1`; falla `Running_DailySummaryDue…` tras las 9:00 (T-14.14); Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
