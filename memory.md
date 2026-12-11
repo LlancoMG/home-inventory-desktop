@@ -54,7 +54,7 @@ Resultado tras T-14.07 (2026-12-10, Debug): 1.821 pruebas (Domain 1.058, Desktop
 |---|---|
 | 2026-10-14–12-04 | Dominio, casos de uso, interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas, movimiento 3D, plano único y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
-| 2026-12-10 | T-10.02 (asas, menú contextual, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`) y ajustes del plano 2D (dos clics, paneo, imanes de paredes, búsqueda en dorado). |
+| 2026-12-10 | T-10.02 (asas, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`) y plano 2D (paneo, imanes). Clic 2D: mueble principal primero y luego sub mueble, como 3D (`ResolvePlanClickTarget`). |
 | 2026-12-10 | T-12.07 (paneles desplegables), T-9.12 (pruebas integrales del editor; la vista 3D relee el diseño) y T-14.13 (préstamos desde el chat). |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
 | 2026-12-10 | T-14.07: `AssistantEndToEndTests` (14 pruebas sin red); presupuestos en doc 07 §11.12. F14 terminada. |

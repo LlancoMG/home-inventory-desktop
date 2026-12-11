@@ -1568,7 +1568,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void OnPlanPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    private async void OnPlanPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
         if (_is_plan_panning)
         {
@@ -1583,6 +1583,10 @@ public partial class MainWindow : Window
             && _plan_drag_element?.IsMouseDirectlyOver != true)
         {
             EndPlanDrag(null);
+            // Sin arrastre el MouseUp del espacio ya no hace nada: el detalle
+            // del espacio elegido (por ejemplo, el mueble cuando el clic cayó
+            // sobre uno de sus sub muebles) se carga acá para que se vea.
+            await _view_model.RefreshPlanSelectionContentsAsync();
         }
     }
 
