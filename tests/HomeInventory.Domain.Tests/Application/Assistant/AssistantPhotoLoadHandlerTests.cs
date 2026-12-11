@@ -620,6 +620,195 @@ public sealed class AssistantPhotoLoadHandlerTests
         Assert.False(handler.HasPendingOperation(100));
     }
 
+    [Theory]
+    [InlineData("Guardá leche, 2 arroces y fideos en la alacena", 3, "alacena")]
+    [InlineData("agregá yerba y azúcar", 2, null)]
+    [InlineData("guardá 2 leches en la heladera", 1, "heladera")]
+    public void Planner_ParseItems_SplitsListAndKeepsDestination(string text, int count, string? destination)
+    {
+        var requests = AssistantTextLoadPlanner.ParseItems(text);
+
+        Assert.Equal(count, requests.Count);
+        Assert.All(requests, request => Assert.Equal(destination, request.DestinationQuery));
+        if (count == 3)
+        {
+            Assert.Equal(["leche", "arroz", "fideos"], requests.Select(request => request.Name));
+            Assert.Equal(2m, requests[1].Quantity);
+        }
+    }
+
+    [Fact]
+    public void Planner_ParseCommandItems_SplitsCommandArgument()
+    {
+        var requests = AssistantTextLoadPlanner.ParseCommandItems("leche, arroz");
+
+        Assert.Equal(["leche", "arroz"], requests.Select(request => request.Name));
+    }
+
+    [Fact]
+    public async Task StartFromTextItemsAsync_AllTogether_SavesEveryItemInChosenPlace()
+    {
+        var alacena = CreateDestination("Alacena");
+        var inventory = new StubAssistantInventory { RecentDestinations = [alacena] };
+        var handler = CreateHandler(inventory, new StubAssistantModel());
+
+        var started = await handler.StartFromTextItemsAsync(100, AssistantTextLoadPlanner.ParseItems("guardá leche, arroz y fideos"));
+
+        Assert.True(started.IsSuccess);
+        var prompt = started.Value![^1];
+        Assert.Contains("Anoté 3 artículos", prompt.Text);
+        Assert.Contains("¿Dónde guardo todo junto?", prompt.Text);
+        Assert.Contains(prompt.Buttons, button => button.Label == AssistantText.each_place_label);
+
+        var preview = await handler.HandleCallbackAsync(100, prompt.Buttons.First(button => button.Label.Contains("Alacena")).CallbackData);
+        Assert.Contains("Destino: ", preview.Value![0].Text);
+        var saved = await handler.HandleCallbackAsync(100, preview.Value[0].Buttons.Single(button => button.Label == AssistantText.save_label).CallbackData);
+
+        Assert.True(saved.IsSuccess);
+        Assert.Equal(3, inventory.CreatedItems.Count);
+        Assert.All(inventory.CreatedItems, item => Assert.Equal(alacena.SpaceId, item.DestinationSpaceId));
+    }
+
+    [Fact]
+    public async Task StartFromTextItemsAsync_EachPlace_AsksPerItemAndSavesInEachPlace()
+    {
+        var alacena = CreateDestination("Alacena");
+        var heladera = CreateDestination("Heladera");
+        var inventory = new StubAssistantInventory
+        {
+            RecentDestinations = [alacena, heladera],
+            FindDestinationsHandler = query => query == "heladera" ? [heladera] : []
+        };
+        var handler = CreateHandler(inventory, new StubAssistantModel());
+
+        var started = await handler.StartFromTextItemsAsync(100, AssistantTextLoadPlanner.ParseItems("guardá leche y arroz"));
+        var each = await handler.HandleCallbackAsync(
+            100,
+            started.Value![^1].Buttons.Single(button => button.Label == AssistantText.each_place_label).CallbackData);
+
+        Assert.Contains("Lugar de cada artículo (1 de 2)", each.Value![0].Text);
+        Assert.Contains("<b>leche</b>", each.Value[0].Text);
+
+        // El primero se escribe; el segundo se elige con un botón.
+        var second = await handler.HandlePendingTextAsync(100, "heladera");
+        Assert.Contains("Lugar de cada artículo (2 de 2)", second.Value![0].Text);
+        var preview = await handler.HandleCallbackAsync(
+            100,
+            second.Value[0].Buttons.First(button => button.Label.Contains("Alacena")).CallbackData);
+
+        Assert.Contains("Cada uno en su lugar", preview.Value![0].Text);
+        await handler.HandleCallbackAsync(100, preview.Value[0].Buttons.Single(button => button.Label == AssistantText.save_label).CallbackData);
+
+        Assert.Equal(heladera.SpaceId, inventory.CreatedItems.Single(item => item.Name == "leche").DestinationSpaceId);
+        Assert.Equal(alacena.SpaceId, inventory.CreatedItems.Single(item => item.Name == "arroz").DestinationSpaceId);
+    }
+
+    [Fact]
+    public async Task StartFromTextItemsAsync_DuplicateAddedToExisting_GoesWithExistingByDefault()
+    {
+        var alacena = CreateDestination("Alacena");
+        var despensa_id = Guid.NewGuid();
+        var existing = new AssistantItemMatch(
+            Guid.NewGuid(),
+            "Leche",
+            "Comida",
+            "Casa › Cocina › Heladera",
+            2m,
+            UnitOfMeasure.Unit,
+            0m,
+            [new AssistantItemLot(Guid.NewGuid(), despensa_id, "Casa › Cocina › Heladera", 2m, null)]);
+        var inventory = new StubAssistantInventory
+        {
+            RecentDestinations = [alacena],
+            SearchHandler = query => query.Equals("leche", StringComparison.OrdinalIgnoreCase) ? [existing] : []
+        };
+        var handler = CreateHandler(inventory, new StubAssistantModel());
+
+        var started = await handler.StartFromTextItemsAsync(100, AssistantTextLoadPlanner.ParseItems("guardá leche y arroz"));
+        Assert.Contains("Lo que anotaste", started.Value![0].Text);
+        var after_duplicate = await handler.HandleCallbackAsync(
+            100,
+            started.Value[0].Buttons.Single(button => button.Label == AssistantText.add_to_existing_label).CallbackData);
+        Assert.Contains("queda junto a él", after_duplicate.Value![^1].Text);
+
+        var preview = await handler.HandleCallbackAsync(
+            100,
+            after_duplicate.Value[^1].Buttons.First(button => button.Label.Contains("Alacena")).CallbackData);
+        Assert.Contains("Cada uno en su lugar", preview.Value![0].Text);
+        await handler.HandleCallbackAsync(100, preview.Value[0].Buttons.Single(button => button.Label == AssistantText.save_label).CallbackData);
+
+        Assert.Equal(despensa_id, Assert.Single(inventory.StockAdditions).SpaceId);
+        Assert.Equal(alacena.SpaceId, Assert.Single(inventory.CreatedItems).DestinationSpaceId);
+    }
+
+    [Fact]
+    public async Task StartFromTextItemsAsync_OnlyAdditions_SkipsDestinationQuestion()
+    {
+        var space_id = Guid.NewGuid();
+        AssistantItemMatch Existing(string name) => new(
+            Guid.NewGuid(),
+            name,
+            "Comida",
+            "Casa › Alacena",
+            1m,
+            UnitOfMeasure.Unit,
+            0m,
+            [new AssistantItemLot(Guid.NewGuid(), space_id, "Casa › Alacena", 1m, null)]);
+        var inventory = new StubAssistantInventory { SearchHandler = query => [Existing(query)] };
+        var handler = CreateHandler(inventory, new StubAssistantModel());
+
+        var started = await handler.StartFromTextItemsAsync(100, AssistantTextLoadPlanner.ParseItems("guardá yerba y azúcar"));
+        var second = await handler.HandleCallbackAsync(
+            100,
+            started.Value![0].Buttons.Single(button => button.Label == AssistantText.add_to_existing_label).CallbackData);
+        var preview = await handler.HandleCallbackAsync(
+            100,
+            second.Value![0].Buttons.Single(button => button.Label == AssistantText.add_to_existing_label).CallbackData);
+
+        Assert.Contains("Revisá antes de guardar", preview.Value![0].Text);
+        Assert.Contains("Casa › Alacena", preview.Value[0].Text);
+    }
+
+    [Fact]
+    public async Task EachPlace_WithExistingButton_UsesExistingLocationForThatItem()
+    {
+        var alacena = CreateDestination("Alacena");
+        var heladera_id = Guid.NewGuid();
+        var existing = new AssistantItemMatch(
+            Guid.NewGuid(),
+            "Leche",
+            "Comida",
+            "Casa › Heladera",
+            2m,
+            UnitOfMeasure.Unit,
+            0m,
+            [new AssistantItemLot(Guid.NewGuid(), heladera_id, "Casa › Heladera", 2m, null)]);
+        var inventory = new StubAssistantInventory
+        {
+            RecentDestinations = [alacena],
+            SearchHandler = query => query.Equals("leche", StringComparison.OrdinalIgnoreCase) ? [existing] : []
+        };
+        var handler = CreateHandler(inventory, new StubAssistantModel());
+
+        var started = await handler.StartFromTextItemsAsync(100, AssistantTextLoadPlanner.ParseItems("guardá leche y arroz"));
+        var prompt = await handler.HandleCallbackAsync(
+            100,
+            started.Value![0].Buttons.Single(button => button.Label == AssistantText.add_to_existing_label).CallbackData);
+        var each = await handler.HandleCallbackAsync(
+            100,
+            prompt.Value![^1].Buttons.Single(button => button.Label == AssistantText.each_place_label).CallbackData);
+        var with_existing = each.Value![0].Buttons.Single(button => button.Label.StartsWith(AssistantText.with_existing_label, StringComparison.Ordinal));
+        var second = await handler.HandleCallbackAsync(100, with_existing.CallbackData);
+
+        Assert.Contains("(2 de 2)", second.Value![0].Text);
+        Assert.Contains("Heladera", second.Value[0].Text);
+        var cancelled = await handler.HandleCallbackAsync(
+            100,
+            second.Value[0].Buttons.Single(button => button.Label == AssistantText.cancel_label).CallbackData);
+        Assert.True(cancelled.IsSuccess);
+        Assert.Empty(inventory.StockAdditions);
+    }
+
     private static AssistantPhotoLoadHandler CreateHandler(
         StubAssistantInventory inventory,
         StubAssistantModel model) =>

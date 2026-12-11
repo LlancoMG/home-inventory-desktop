@@ -82,9 +82,9 @@ public sealed class AssistantInventoryAdapterTests
         Assert.True(duplicate_start.IsSuccess);
         Assert.Contains("Coincide por código de barras", duplicate_start.Value![0].Text);
         var add_button = duplicate_start.Value[0].Buttons.First(b => b.Label == AssistantText.add_to_existing_label);
-        var dup_dest_step = await handler.HandleCallbackAsync(500, add_button.CallbackData);
-        var dup_heladera_button = dup_dest_step.Value![0].Buttons.First(b => b.Label == "📍 Heladera");
-        var dup_preview = await handler.HandleCallbackAsync(500, dup_heladera_button.CallbackData);
+        // T-14.15: lo que se suma a un existente va junto a él sin preguntar el lugar.
+        var dup_preview = await handler.HandleCallbackAsync(500, add_button.CallbackData);
+        Assert.Contains("Destino: <b>Casa › Cocina › Heladera</b>", dup_preview.Value![0].Text);
         var dup_save = dup_preview.Value![0].Buttons.First(b => b.Label == AssistantText.save_label);
         var dup_confirmed = await handler.HandleCallbackAsync(500, dup_save.CallbackData);
         Assert.True(dup_confirmed.IsSuccess);

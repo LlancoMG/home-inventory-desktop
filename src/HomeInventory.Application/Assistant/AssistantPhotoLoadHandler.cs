@@ -28,6 +28,11 @@ public sealed class AssistantPhotoLoadHandler
     public const string rename_prefix = "rn:";
     public const string rename_item_prefix = "ri:";
     public const string rename_back_prefix = "rb:";
+    public const string item_destinations_prefix = "ia:";
+    public const string item_destination_pick_prefix = "ip:";
+    public const string item_destination_existing_prefix = "ie:";
+    public const string item_destination_search_prefix = "is:";
+    public const int maximum_item_destination_options = 5;
     public const string cropped_photo_note = "foto recortada";
     public const string whole_photo_note = "foto completa (no se detectó el recuadro)";
 
@@ -210,10 +215,10 @@ public sealed class AssistantPhotoLoadHandler
                 BuildDuplicatePrompt(pending, duplicate_index, include_intro: true));
         }
 
-        return await BuildDestinationPromptAsync(
+        return await ContinueToDestinationAsync(
             conversation,
             pending,
-            BuildDetectedSummary(pending.Items),
+            BuildDetectedSummary(pending),
             cancellation_token);
     }
 
@@ -248,7 +253,7 @@ public sealed class AssistantPhotoLoadHandler
             return ApplyRename(conversation, pending, text);
         }
 
-        if (pending.Step != AssistantPendingStep.ChooseDestination)
+        if (pending.Step is not (AssistantPendingStep.ChooseDestination or AssistantPendingStep.ChooseItemDestination))
         {
             return Result<IReadOnlyList<AssistantReply>>.Success([
                 new AssistantReply(AssistantText.Warning(
@@ -265,6 +270,139 @@ public sealed class AssistantPhotoLoadHandler
             ]);
         }
 
+        return await ResolveTypedDestinationAsync(conversation, pending, query, cancellation_token);
+    }
+
+    /// <summary>
+    /// Carga varios artículos escritos o dictados («guardá leche, arroz y
+    /// fideos en la alacena») con el mismo flujo que la foto: duplicados,
+    /// lugar común o de cada uno, vista previa y confirmación.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<AssistantReply>>> StartFromTextItemsAsync(
+        long chat_id,
+        IReadOnlyList<AssistantTextLoadRequest> requests,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        var conversation = _conversations.GetOrCreate(chat_id);
+        conversation.PruneExpired(_clock.UtcNow);
+        if (conversation.State != AssistantConversationState.Idle)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.OperationInProgress);
+        }
+
+        var categories_result = await _inventory.ListCategoriesAsync(cancellation_token);
+        if (categories_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(categories_result.Error!);
+        }
+
+        var category = AssistantTextLoadHandler.SelectDefaultCategory(categories_result.Value!);
+        if (category is null)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.NoCategoriesAvailable);
+        }
+
+        var drafts = requests
+            .Select(request => new AssistantDraftItem(
+                Shorten(request.Name.Trim(), AssistantTextLoadHandler.maximum_name_length),
+                category.Name,
+                request.Quantity ?? 1m,
+                request.Unit ?? UnitOfMeasure.Unit)
+            {
+                CategoryId = category.CategoryId,
+                QuantityProvided = request.HasQuantity
+            })
+            .ToArray();
+
+        var enriched_result = await AttachDuplicatesAsync(drafts, cancellation_token);
+        if (enriched_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(enriched_result.Error!);
+        }
+
+        var begin_result = conversation.BeginLoad(
+            enriched_result.Value!,
+            _clock.UtcNow,
+            destination_query: requests.Select(request => request.DestinationQuery).FirstOrDefault(query => query is not null),
+            is_written_list: true);
+        if (begin_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(begin_result.Error!);
+        }
+
+        var pending = begin_result.Value!;
+        if (pending.Step == AssistantPendingStep.ResolveDuplicates)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Success(
+                BuildDuplicatePrompt(pending, pending.NextDuplicateIndex()!.Value, include_intro: true));
+        }
+
+        return await ContinueToDestinationAsync(
+            conversation,
+            pending,
+            BuildDetectedSummary(pending),
+            cancellation_token);
+    }
+
+    /// <summary>
+    /// Después de los duplicados: si todo se suma a artículos con lugar, va
+    /// junto a ellos; si el pedido nombró un lugar, se busca; si no, se pregunta.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<AssistantReply>>> ContinueToDestinationAsync(
+        AssistantConversation conversation,
+        AssistantPendingOperation pending,
+        string prefix_message,
+        CancellationToken cancellation_token)
+    {
+        if (string.IsNullOrWhiteSpace(pending.DestinationQuery)
+            && AssistantConversation.CanUseExistingLocations(pending))
+        {
+            var existing_result = conversation.UseExistingLocations(pending.Token, _clock.UtcNow);
+            if (existing_result.IsFailure)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(existing_result.Error!);
+            }
+
+            return Result<IReadOnlyList<AssistantReply>>.Success(
+                BuildConfirmationPreview(existing_result.Value!));
+        }
+
+        if (!string.IsNullOrWhiteSpace(pending.DestinationQuery))
+        {
+            var replies = new List<AssistantReply> { new(prefix_message) };
+            var resolved = await ResolveTypedDestinationAsync(
+                conversation,
+                pending,
+                pending.DestinationQuery!,
+                cancellation_token);
+            if (resolved.IsFailure)
+            {
+                return resolved;
+            }
+
+            replies.AddRange(resolved.Value!);
+            return Result<IReadOnlyList<AssistantReply>>.Success(replies);
+        }
+
+        return await BuildDestinationPromptAsync(
+            conversation,
+            pending,
+            prefix_message,
+            cancellation_token);
+    }
+
+    /// <summary>
+    /// Busca el espacio escrito. Sirve tanto para el lugar común como para el
+    /// lugar del artículo que se está ubicando.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<AssistantReply>>> ResolveTypedDestinationAsync(
+        AssistantConversation conversation,
+        AssistantPendingOperation pending,
+        string query,
+        CancellationToken cancellation_token)
+    {
+        var for_item = pending.Step == AssistantPendingStep.ChooseItemDestination;
         var search_result = await _inventory.FindDestinationsAsync(query, cancellation_token);
         if (search_result.IsFailure)
         {
@@ -274,33 +412,29 @@ public sealed class AssistantPhotoLoadHandler
         var matches = search_result.Value!;
         if (matches.Count == 0)
         {
-            return await BuildDestinationPromptAsync(
-                conversation,
-                pending,
-                AssistantText.Warning(
-                    $"No encontré ningún espacio llamado «{query}». Los espacios nuevos se crean desde la app de escritorio."),
-                cancellation_token);
+            var warning = AssistantText.Warning(
+                $"No encontré ningún espacio llamado «{query}». Los espacios nuevos se crean desde la app de escritorio.");
+            return for_item
+                ? await BuildItemDestinationPromptAsync(conversation, pending, warning, cancellation_token)
+                : await BuildDestinationPromptAsync(conversation, pending, warning, cancellation_token);
         }
 
         if (matches.Count == 1)
         {
-            var choose_result = conversation.ChooseDestination(
-                pending.Token,
-                matches[0],
-                _clock.UtcNow);
-            if (choose_result.IsFailure)
+            if (for_item)
             {
-                return Result<IReadOnlyList<AssistantReply>>.Failure(choose_result.Error!);
+                return await ChooseItemDestinationAsync(conversation, pending.Token, matches[0], cancellation_token);
             }
 
-            return Result<IReadOnlyList<AssistantReply>>.Success(
-                BuildConfirmationPreview(choose_result.Value!));
+            var choose_result = conversation.ChooseDestination(pending.Token, matches[0], _clock.UtcNow);
+            return choose_result.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(choose_result.Error!)
+                : Result<IReadOnlyList<AssistantReply>>.Success(BuildConfirmationPreview(choose_result.Value!));
         }
 
-        var visible = matches.Take(maximum_destination_matches).ToArray();
         var options_result = conversation.SetDestinationOptions(
             pending.Token,
-            visible,
+            matches.Take(maximum_destination_matches).ToArray(),
             _clock.UtcNow);
         if (options_result.IsFailure)
         {
@@ -308,7 +442,121 @@ public sealed class AssistantPhotoLoadHandler
         }
 
         return Result<IReadOnlyList<AssistantReply>>.Success(
-            BuildAmbiguousDestinationsReply(options_result.Value!, query));
+            BuildAmbiguousDestinationsReply(
+                options_result.Value!,
+                query,
+                for_item ? item_destination_pick_prefix : destination_pick_prefix));
+    }
+
+    private async Task<Result<IReadOnlyList<AssistantReply>>> ChooseItemDestinationAsync(
+        AssistantConversation conversation,
+        string token,
+        AssistantDestination destination,
+        CancellationToken cancellation_token)
+    {
+        var item_index = conversation.Pending?.DestinationItemIndex;
+        var choose_result = conversation.ChooseItemDestination(token, destination, _clock.UtcNow);
+        if (choose_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(choose_result.Error!);
+        }
+
+        var updated = choose_result.Value!;
+        if (updated.Step != AssistantPendingStep.ChooseItemDestination)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Success(BuildConfirmationPreview(updated));
+        }
+
+        var item_name = item_index is { } index ? updated.Items[index].Name : string.Empty;
+        return await BuildItemDestinationPromptAsync(
+            conversation,
+            updated,
+            $"{AssistantText.icon_success} {AssistantText.Bold(item_name)} → {AssistantText.Path(destination.Path)}",
+            cancellation_token);
+    }
+
+    /// <summary>
+    /// Pregunta el lugar del artículo actual: junto al existente (si se suma a
+    /// uno), los lugares ya elegidos en esta carga, los últimos usados o buscar.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<AssistantReply>>> BuildItemDestinationPromptAsync(
+        AssistantConversation conversation,
+        AssistantPendingOperation pending,
+        string? prefix_message,
+        CancellationToken cancellation_token)
+    {
+        var recent_result = await _inventory.ListRecentDestinationsAsync(
+            maximum_recent_destinations,
+            cancellation_token);
+        if (recent_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(recent_result.Error!);
+        }
+
+        var index = pending.DestinationItemIndex!.Value;
+        var item = pending.Items[index];
+        var existing = item.IsAddition ? item.Duplicate!.Location : null;
+        var chosen = pending.Items
+            .Select(entry => entry.Destination)
+            .OfType<AssistantDestination>();
+        var options = chosen
+            .Concat(OrderDestinations(recent_result.Value!, conversation.LastDestinationId))
+            .Where(option => existing is null || option.SpaceId != existing.SpaceId)
+            .DistinctBy(option => option.SpaceId)
+            .Take(maximum_item_destination_options)
+            .ToArray();
+        var set_result = conversation.SetDestinationOptions(pending.Token, options, _clock.UtcNow);
+        if (set_result.IsFailure)
+        {
+            return Result<IReadOnlyList<AssistantReply>>.Failure(set_result.Error!);
+        }
+
+        var active = pending.ActiveItems;
+        var position = active.ToList().FindIndex(entry => ReferenceEquals(entry, item)) + 1;
+        var lines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(prefix_message))
+        {
+            lines.Add(prefix_message);
+            lines.Add(string.Empty);
+        }
+
+        lines.Add(AssistantText.Title(
+            AssistantText.icon_location,
+            $"Lugar de cada artículo ({position} de {active.Count})"));
+        lines.Add(
+            $"{AssistantText.icon_item} {AssistantText.Bold(item.Name)} — " +
+            AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit)));
+        if (existing is not null)
+        {
+            lines.Add(AssistantText.Hint($"Ya tenés «{item.Duplicate!.Name}» en {existing.Path}."));
+        }
+
+        lines.Add(AssistantText.Question("¿Dónde lo guardo?"));
+
+        var buttons = new List<AssistantButton>();
+        if (existing is not null)
+        {
+            buttons.Add(AssistantText.Action(
+                $"{AssistantText.with_existing_label}: {Shorten(existing.Name, 30)}",
+                item_destination_existing_prefix + pending.Token));
+        }
+
+        var labels = BuildDistinctDestinationLabels(options);
+        for (var option_index = 0; option_index < options.Length; option_index++)
+        {
+            buttons.Add(AssistantText.Option(
+                $"{AssistantText.icon_location} {labels[option_index]}",
+                $"{item_destination_pick_prefix}{pending.Token}:{option_index}"));
+        }
+
+        buttons.Add(AssistantText.Action(AssistantText.search_destination_label, item_destination_search_prefix + pending.Token));
+        buttons.Add(AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token));
+
+        return Result<IReadOnlyList<AssistantReply>>.Success(
+            AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', lines))
+            {
+                Buttons = buttons
+            }));
     }
 
     public async Task<Result<IReadOnlyList<AssistantReply>>> HandleCallbackAsync(
@@ -388,6 +636,46 @@ public sealed class AssistantPhotoLoadHandler
                 reopen_result.Value!,
                 prefix_message: null,
                 cancellation_token);
+        }
+
+        if (TryParseTokenCallback(callback_data, item_destinations_prefix, out var items_token))
+        {
+            var begin_items = conversation.BeginItemDestinations(items_token, now);
+            return begin_items.IsFailure
+                ? Result<IReadOnlyList<AssistantReply>>.Failure(begin_items.Error!)
+                : await BuildItemDestinationPromptAsync(conversation, begin_items.Value!, null, cancellation_token);
+        }
+
+        if (TryParseIndexedCallback(callback_data, item_destination_pick_prefix, out var item_pick_token, out var item_pick_index))
+        {
+            var current = conversation.Pending;
+            if (current is null || item_pick_index < 0 || item_pick_index >= current.DestinationOptions.Count)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            return await ChooseItemDestinationAsync(
+                conversation,
+                item_pick_token,
+                current.DestinationOptions[item_pick_index],
+                cancellation_token);
+        }
+
+        if (TryParseTokenCallback(callback_data, item_destination_existing_prefix, out var existing_token))
+        {
+            var current = conversation.Pending;
+            if (current?.DestinationItemIndex is not { } current_index
+                || current.Items[current_index].Duplicate?.Location is not { } existing_place)
+            {
+                return Result<IReadOnlyList<AssistantReply>>.Failure(AssistantErrors.InvalidToken);
+            }
+
+            return await ChooseItemDestinationAsync(conversation, existing_token, existing_place, cancellation_token);
+        }
+
+        if (TryParseTokenCallback(callback_data, item_destination_search_prefix, out var item_search_token))
+        {
+            return PromptForTypedDestination(conversation, item_search_token, now);
         }
 
         if (TryParseTokenCallback(callback_data, rename_prefix, out var rename_token))
@@ -501,7 +789,10 @@ public sealed class AssistantPhotoLoadHandler
                     barcode_match.LocationPath,
                     barcode_match.TotalQuantity,
                     barcode_match.Unit,
-                    "código de barras"));
+                    "código de barras")
+                {
+                    Location = ExistingLocation(barcode_match)
+                });
             }
         }
 
@@ -529,7 +820,10 @@ public sealed class AssistantPhotoLoadHandler
             name_match.LocationPath,
             name_match.TotalQuantity,
             name_match.Unit,
-            "nombre exacto"));
+            "nombre exacto")
+        {
+            Location = ExistingLocation(name_match)
+        });
     }
 
     private async Task<Result<IReadOnlyList<AssistantReply>>> ResolveDuplicateAsync(
@@ -562,10 +856,10 @@ public sealed class AssistantPhotoLoadHandler
                 BuildDuplicatePrompt(updated, next_index, include_intro: false));
         }
 
-        return await BuildDestinationPromptAsync(
+        return await ContinueToDestinationAsync(
             conversation,
             updated,
-            BuildDetectedSummary(updated.Items),
+            BuildDetectedSummary(updated),
             cancellation_token);
     }
 
@@ -622,7 +916,9 @@ public sealed class AssistantPhotoLoadHandler
 
         return Result<IReadOnlyList<AssistantReply>>.Success([
             new AssistantReply(
-                AssistantText.Question("¿En qué espacio lo guardo?") + "\n" +
+                AssistantText.Question(pending.DestinationItemIndex is { } item_index
+                    ? $"¿Dónde guardo «{pending.Items[item_index].Name}»?"
+                    : "¿En qué espacio lo guardo?") + "\n" +
                 "Escribí el nombre del espacio (por ejemplo: Heladera, Alacena o Estante 2).\n" +
                 AssistantText.Hint("Solo busco espacios que ya existen; no se crea ninguno nuevo."))
             {
@@ -663,10 +959,18 @@ public sealed class AssistantPhotoLoadHandler
         }
 
         var buttons = new List<AssistantButton>();
-        lines.Add(AssistantText.Question("¿En qué espacio lo guardo?"));
+        var active = pending.ActiveItems;
+        lines.Add(AssistantText.Question(active.Count > 1
+            ? "¿Dónde guardo todo junto?"
+            : "¿En qué espacio lo guardo?"));
+        if (active.Count > 1 && active.Any(item => item.IsAddition && item.Duplicate!.Location is not null))
+        {
+            lines.Add(AssistantText.Hint("Lo que se suma a un artículo que ya tenés queda junto a él."));
+        }
         if (options.Count == 0)
         {
             lines.Add("Escribí el nombre del espacio (por ejemplo: Heladera o Alacena).");
+            AddItemDestinationsButton(buttons, pending);
             buttons.Add(AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token));
         }
         else
@@ -681,6 +985,7 @@ public sealed class AssistantPhotoLoadHandler
             }
 
             buttons.Add(AssistantText.Action(AssistantText.search_destination_label, destination_other_prefix + pending.Token));
+            AddItemDestinationsButton(buttons, pending);
             buttons.Add(AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token));
         }
 
@@ -775,11 +1080,16 @@ public sealed class AssistantPhotoLoadHandler
         CancellationToken cancellation_token)
     {
         var saved = new List<(AssistantDraftItem Item, bool AddedToExisting)>();
+        var several_places = confirmed.Items
+            .Select(item => (item.Destination ?? confirmed.Destination).SpaceId)
+            .Distinct()
+            .Count() > 1;
         var failed = new List<(AssistantDraftItem Item, string Reason)>();
         var with_photo = new List<(AssistantDraftItem Item, string Note)>();
 
         foreach (var item in confirmed.Items)
         {
+            var place = item.Destination ?? confirmed.Destination;
             var is_addition = item.Duplicate is not null
                 && item.DuplicateAction == AssistantDuplicateAction.AddToExisting;
 
@@ -789,7 +1099,7 @@ public sealed class AssistantPhotoLoadHandler
                 operation_result = await _inventory.AddStockAsync(
                     new AssistantStockAddition(
                         item.Duplicate!.ItemId,
-                        confirmed.Destination.SpaceId,
+                        place.SpaceId,
                         item.Quantity,
                         item.ExpiryDate),
                     cancellation_token);
@@ -803,7 +1113,7 @@ public sealed class AssistantPhotoLoadHandler
                         string.Empty,
                         item.Unit,
                         0m,
-                        confirmed.Destination.SpaceId,
+                        place.SpaceId,
                         item.Quantity,
                         item.ExpiryDate,
                         item.Brand,
@@ -841,10 +1151,12 @@ public sealed class AssistantPhotoLoadHandler
             var success_lines = new List<string>
             {
                 AssistantText.Done($"Guardé {AssistantText.Count(saved.Count, "artículo", "artículos")}"),
-                $"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}",
+                several_places
+                    ? $"{AssistantText.icon_location} Cada uno en su lugar"
+                    : $"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}",
                 string.Empty
             };
-            AddSavedLines(success_lines, saved, with_photo);
+            AddSavedLines(success_lines, saved, with_photo, several_places ? confirmed.Destination : null);
 
             return Result<IReadOnlyList<AssistantReply>>.Success(
                 AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', success_lines))));
@@ -860,8 +1172,10 @@ public sealed class AssistantPhotoLoadHandler
         if (saved.Count > 0)
         {
             report_lines.Add(AssistantText.Done($"Guardé {AssistantText.Count(saved.Count, "artículo", "artículos")}"));
-            report_lines.Add($"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}");
-            AddSavedLines(report_lines, saved, with_photo);
+            report_lines.Add(several_places
+                ? $"{AssistantText.icon_location} Cada uno en su lugar"
+                : $"{AssistantText.icon_location} En {AssistantText.BoldPath(confirmed.Destination.Path)}");
+            AddSavedLines(report_lines, saved, with_photo, several_places ? confirmed.Destination : null);
             report_lines.Add(string.Empty);
         }
 
@@ -901,9 +1215,13 @@ public sealed class AssistantPhotoLoadHandler
         var lines = new List<string>();
         if (include_intro)
         {
-            lines.Add(AssistantText.Title(
-                AssistantText.icon_photo,
-                $"Detecté {AssistantText.Count(pending.Items.Count, "artículo", "artículos")} en la foto"));
+            lines.Add(pending.IsWrittenList
+                ? AssistantText.Title(
+                    AssistantText.icon_item,
+                    $"Anoté {AssistantText.Count(pending.Items.Count, "artículo", "artículos")}")
+                : AssistantText.Title(
+                    AssistantText.icon_photo,
+                    $"Detecté {AssistantText.Count(pending.Items.Count, "artículo", "artículos")} en la foto"));
             lines.Add(string.Empty);
         }
 
@@ -912,7 +1230,9 @@ public sealed class AssistantPhotoLoadHandler
         lines.Add(AssistantText.Hint($"Coincide por {duplicate.MatchedBy}."));
         lines.Add(string.Empty);
         lines.Add(
-            $"{AssistantText.icon_photo} En la foto: {AssistantText.Bold(item.Name)} — " +
+            (pending.IsWrittenList
+                ? $"{AssistantText.icon_new} Lo que anotaste: {AssistantText.Bold(item.Name)} — "
+                : $"{AssistantText.icon_photo} En la foto: {AssistantText.Bold(item.Name)} — ") +
             $"{AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit))}{estimated_note}");
         lines.Add(
             $"{AssistantText.icon_item} En el inventario: {AssistantText.Bold(duplicate.Name)} — " +
@@ -1040,7 +1360,8 @@ public sealed class AssistantPhotoLoadHandler
 
     private static IReadOnlyList<AssistantReply> BuildAmbiguousDestinationsReply(
         AssistantPendingOperation pending,
-        string query)
+        string query,
+        string pick_prefix)
     {
         var lines = new List<string>
         {
@@ -1062,10 +1383,12 @@ public sealed class AssistantPhotoLoadHandler
         {
             buttons.Add(AssistantText.Option(
                 $"{AssistantText.icon_location} {labels[index]}",
-                $"{destination_pick_prefix}{pending.Token}:{index}"));
+                $"{pick_prefix}{pending.Token}:{index}"));
         }
 
-        buttons.Add(AssistantText.Action(AssistantText.search_destination_label, destination_other_prefix + pending.Token));
+        buttons.Add(AssistantText.Action(
+            AssistantText.search_destination_label,
+            (pick_prefix == item_destination_pick_prefix ? item_destination_search_prefix : destination_other_prefix) + pending.Token));
         buttons.Add(AssistantText.Action(AssistantText.cancel_label, cancel_prefix + pending.Token));
 
         return AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', lines))
@@ -1080,10 +1403,17 @@ public sealed class AssistantPhotoLoadHandler
         var active_items = pending.Items
             .Where(item => item.DuplicateAction != AssistantDuplicateAction.Skip)
             .ToArray();
+        var several_places = active_items
+            .Select(item => (item.Destination ?? pending.Destination!).SpaceId)
+            .Distinct()
+            .Count() > 1;
+        var single_place = active_items.FirstOrDefault()?.Destination ?? pending.Destination!;
         var lines = new List<string>
         {
             AssistantText.Title(AssistantText.icon_item, "Revisá antes de guardar"),
-            $"{AssistantText.icon_location} Destino: {AssistantText.BoldPath(pending.Destination!.Path)}",
+            several_places
+                ? $"{AssistantText.icon_location} Cada uno en su lugar"
+                : $"{AssistantText.icon_location} Destino: {AssistantText.BoldPath(single_place.Path)}",
             string.Empty
         };
 
@@ -1099,6 +1429,11 @@ public sealed class AssistantPhotoLoadHandler
                 $"{index + 1}. {AssistantText.Bold(item.Name)} — " +
                 AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit)));
             lines.Add($"    {action_label}{AssistantText.Escape(estimated_note)}");
+            if (several_places)
+            {
+                lines.Add($"    {AssistantText.icon_location} {AssistantText.Path((item.Destination ?? pending.Destination!).Path)}");
+            }
+
             lines.Add($"    {AssistantText.icon_category} {AssistantText.Escape(item.CategoryName)}");
 
             if (!string.IsNullOrWhiteSpace(item.Brand))
@@ -1141,6 +1476,7 @@ public sealed class AssistantPhotoLoadHandler
         }
 
         buttons.Add(AssistantText.Option(AssistantText.change_destination_label, destination_change_prefix + pending.Token));
+        AddItemDestinationsButton(buttons, pending);
 
         return AssistantMessageChunker.Split(new AssistantReply(string.Join('\n', lines))
         {
@@ -1148,16 +1484,44 @@ public sealed class AssistantPhotoLoadHandler
         });
     }
 
-    private static string BuildDetectedSummary(IReadOnlyList<AssistantDraftItem> items)
+    /// <summary>
+    /// Con dos o más artículos se ofrece elegir el lugar de cada uno en lugar
+    /// de guardar todo junto.
+    /// </summary>
+    private static void AddItemDestinationsButton(List<AssistantButton> buttons, AssistantPendingOperation pending)
     {
-        var active = items
-            .Where(item => item.DuplicateAction != AssistantDuplicateAction.Skip)
-            .ToArray();
+        if (pending.ActiveItems.Count > 1)
+        {
+            buttons.Add(AssistantText.Option(AssistantText.each_place_label, item_destinations_prefix + pending.Token));
+        }
+    }
+
+    /// <summary>Ubicación del lote con más cantidad del artículo existente.</summary>
+    private static AssistantDestination? ExistingLocation(AssistantItemMatch match)
+    {
+        var lot = match.Lots
+            .Where(entry => entry.SpaceId != Guid.Empty)
+            .OrderByDescending(entry => entry.Quantity)
+            .FirstOrDefault();
+        if (lot is null)
+        {
+            return null;
+        }
+
+        var name = lot.SpacePath.Split('›').Last().Trim();
+        return new AssistantDestination(lot.SpaceId, name.Length == 0 ? lot.SpacePath : name, lot.SpacePath);
+    }
+
+    private static string BuildDetectedSummary(AssistantPendingOperation pending)
+    {
+        var active = pending.ActiveItems;
         var lines = new List<string>
         {
-            AssistantText.Title(
-                AssistantText.icon_photo,
-                $"Detecté {AssistantText.Count(active.Length, "artículo", "artículos")}")
+            pending.IsWrittenList
+                ? AssistantText.Title(AssistantText.icon_item, $"Anoté {AssistantText.Count(active.Count, "artículo", "artículos")}")
+                : AssistantText.Title(
+                    AssistantText.icon_photo,
+                    $"Detecté {AssistantText.Count(active.Count, "artículo", "artículos")}")
         };
         foreach (var item in active)
         {
@@ -1177,7 +1541,8 @@ public sealed class AssistantPhotoLoadHandler
     private static void AddSavedLines(
         List<string> lines,
         IEnumerable<(AssistantDraftItem Item, bool AddedToExisting)> saved,
-        IReadOnlyList<(AssistantDraftItem Item, string Note)> with_photo)
+        IReadOnlyList<(AssistantDraftItem Item, string Note)> with_photo,
+        AssistantDestination? shared_destination)
     {
         foreach (var (item, added) in saved)
         {
@@ -1188,9 +1553,12 @@ public sealed class AssistantPhotoLoadHandler
             var photo_note = photo.Note is null
                 ? string.Empty
                 : $" · {AssistantText.icon_photo} {photo.Note}";
+            var place_note = shared_destination is null
+                ? string.Empty
+                : $"\n    {AssistantText.icon_location} {AssistantText.Path((item.Destination ?? shared_destination).Path)}";
             lines.Add(
                 $"• {AssistantText.Bold(item.Name)} — " +
-                $"{AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit))} · {mode}{photo_note}");
+                $"{AssistantText.Escape(FormatQuantity(item.Quantity, item.Unit))} · {mode}{photo_note}{place_note}");
         }
     }
 

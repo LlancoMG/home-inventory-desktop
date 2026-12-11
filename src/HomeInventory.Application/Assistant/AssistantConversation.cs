@@ -25,7 +25,8 @@ public enum AssistantPendingStep
     ChooseDestination,
     ConfirmLoad,
     ConfirmTextLoad,
-    AskOptionalField
+    AskOptionalField,
+    ChooseItemDestination
 }
 
 /// <summary>
@@ -63,7 +64,11 @@ public sealed record AssistantDuplicateMatch(
     string LocationPath,
     decimal TotalQuantity,
     UnitOfMeasure Unit,
-    string MatchedBy);
+    string MatchedBy)
+{
+    /// <summary>Espacio donde ya está guardado el artículo existente, si tiene stock.</summary>
+    public AssistantDestination? Location { get; init; }
+}
 
 public sealed record AssistantDraftItem(
     string Name,
@@ -90,6 +95,14 @@ public sealed record AssistantDraftItem(
 
     /// <summary>Recuadro del artículo en la foto de la carga, si el modelo lo indicó.</summary>
     public AssistantBoundingBox? PhotoBox { get; init; }
+
+    /// <summary>
+    /// Lugar propio del artículo. Si es nulo se guarda en el destino común de
+    /// la carga.
+    /// </summary>
+    public AssistantDestination? Destination { get; init; }
+
+    public bool IsAddition => Duplicate is not null && DuplicateAction == AssistantDuplicateAction.AddToExisting;
 
     public bool NeedsDuplicateResolution => Duplicate is not null && DuplicateAction is null;
 }
@@ -132,6 +145,15 @@ public sealed record AssistantPendingOperation(
 
     /// <summary>Índice del artículo que espera un nombre nuevo escrito en el chat.</summary>
     public int? RenamingIndex { get; init; }
+
+    /// <summary>Artículo que espera su lugar cuando se elige el lugar de cada uno.</summary>
+    public int? DestinationItemIndex { get; init; }
+
+    /// <summary>La carga vino de una lista escrita o dictada, no de una foto.</summary>
+    public bool IsWrittenList { get; init; }
+
+    public IReadOnlyList<AssistantDraftItem> ActiveItems =>
+        [.. Items.Where(item => item.DuplicateAction != AssistantDuplicateAction.Skip)];
 
     public bool IsExpired(DateTimeOffset now) => now >= ExpiresAt;
 
@@ -221,7 +243,9 @@ public sealed class AssistantConversation
         IReadOnlyList<AssistantDraftItem> items,
         DateTimeOffset now,
         TimeSpan? lifetime = null,
-        AssistantPhotoContent? photo = null)
+        AssistantPhotoContent? photo = null,
+        string? destination_query = null,
+        bool is_written_list = false)
     {
         lock (_sync)
         {
@@ -260,7 +284,9 @@ public sealed class AssistantConversation
                 now.Add(effective_lifetime),
                 copied_items)
             {
-                Photo = photo
+                Photo = photo,
+                DestinationQuery = string.IsNullOrWhiteSpace(destination_query) ? null : destination_query.Trim(),
+                IsWrittenList = is_written_list
             };
 
             return Result<AssistantPendingOperation>.Success(_pending);
@@ -823,6 +849,8 @@ public sealed class AssistantConversation
             {
                 Step = AssistantPendingStep.ChooseDestination,
                 Destination = null,
+                Items = [.. _pending.Items.Select(item => item with { Destination = null })],
+                DestinationItemIndex = null,
                 RenamingIndex = null
             };
 
@@ -868,12 +896,190 @@ public sealed class AssistantConversation
                     ? AssistantPendingStep.ConfirmTextLoad
                     : AssistantPendingStep.ConfirmLoad,
                 Destination = destination,
+                Items = ApplySharedDestination(_pending.Items),
+                DestinationItemIndex = null,
                 DestinationOptions = [],
                 RenamingIndex = null
             };
 
             return Result<AssistantPendingOperation>.Success(_pending);
         }
+    }
+
+    /// <summary>
+    /// Si todo lo que queda se suma a artículos que ya tienen lugar, cada uno
+    /// va junto a su existente y no hace falta preguntar el destino.
+    /// </summary>
+    public static bool CanUseExistingLocations(AssistantPendingOperation pending)
+    {
+        var active = pending.ActiveItems;
+        return active.Count > 0
+            && active.All(item => item.IsAddition && item.Duplicate!.Location is not null);
+    }
+
+    public Result<AssistantPendingOperation> UseExistingLocations(string token, DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckDestinationStep(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            if (!CanUseExistingLocations(_pending!))
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DestinationRequired);
+            }
+
+            var items = _pending!.Items
+                .Select(item => item.IsAddition ? item with { Destination = item.Duplicate!.Location } : item)
+                .ToArray();
+            _pending = ToConfirmation(_pending with { Items = items });
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Empieza a elegir el lugar de cada artículo, uno por uno, en lugar de
+    /// guardar todo junto.
+    /// </summary>
+    public Result<AssistantPendingOperation> BeginItemDestinations(string token, DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckDestinationStep(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            var first = NextActiveIndex(_pending!.Items, -1);
+            if (first is null)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NoItems);
+            }
+
+            _pending = _pending with
+            {
+                Step = AssistantPendingStep.ChooseItemDestination,
+                Destination = null,
+                Items = [.. _pending.Items.Select(item => item with { Destination = null })],
+                DestinationItemIndex = first,
+                DestinationOptions = [],
+                RenamingIndex = null
+            };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Asigna el lugar del artículo actual y pasa al siguiente. Con el último
+    /// queda lista la confirmación.
+    /// </summary>
+    public Result<AssistantPendingOperation> ChooseItemDestination(
+        string token,
+        AssistantDestination destination,
+        DateTimeOffset now)
+    {
+        lock (_sync)
+        {
+            var check = CheckDestinationStep(token, now);
+            if (check.IsFailure)
+            {
+                return check;
+            }
+
+            if (_pending!.Step != AssistantPendingStep.ChooseItemDestination
+                || _pending.DestinationItemIndex is not { } index)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+            }
+
+            if (destination is null || destination.SpaceId == Guid.Empty)
+            {
+                return Result<AssistantPendingOperation>.Failure(AssistantErrors.DestinationRequired);
+            }
+
+            var items = _pending.Items.ToArray();
+            items[index] = items[index] with { Destination = destination };
+            var next = NextActiveIndex(items, index);
+            _pending = next is null
+                ? ToConfirmation(_pending with { Items = items })
+                : _pending with
+                {
+                    Items = items,
+                    DestinationItemIndex = next,
+                    DestinationOptions = []
+                };
+            return Result<AssistantPendingOperation>.Success(_pending);
+        }
+    }
+
+    /// <summary>
+    /// Con un destino común, lo que se suma a un artículo existente queda junto
+    /// a él; si todo son sumas, el destino elegido vale para todos.
+    /// </summary>
+    private static AssistantDraftItem[] ApplySharedDestination(IReadOnlyList<AssistantDraftItem> items)
+    {
+        var active = items.Where(item => item.DuplicateAction != AssistantDuplicateAction.Skip).ToArray();
+        var all_additions = active.Length > 0 && active.All(item => item.IsAddition);
+        return items
+            .Select(item => item with
+            {
+                Destination = !all_additions && item.IsAddition ? item.Duplicate!.Location : null
+            })
+            .ToArray();
+    }
+
+    private static int? NextActiveIndex(IReadOnlyList<AssistantDraftItem> items, int after)
+    {
+        for (var index = after + 1; index < items.Count; index++)
+        {
+            if (items[index].DuplicateAction != AssistantDuplicateAction.Skip)
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+
+    private static AssistantPendingOperation ToConfirmation(AssistantPendingOperation pending)
+    {
+        var first_place = pending.ActiveItems.Select(item => item.Destination).FirstOrDefault(place => place is not null);
+        return pending with
+        {
+            Step = pending.Kind == AssistantPendingKind.TextLoad
+                ? AssistantPendingStep.ConfirmTextLoad
+                : AssistantPendingStep.ConfirmLoad,
+            Destination = pending.Destination ?? first_place,
+            DestinationItemIndex = null,
+            DestinationOptions = [],
+            RenamingIndex = null
+        };
+    }
+
+    private Result<AssistantPendingOperation> CheckDestinationStep(string token, DateTimeOffset now)
+    {
+        if (ExpireIfNeeded(now))
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.PendingExpired);
+        }
+
+        if (_pending is null)
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.NothingPending);
+        }
+
+        if (!string.Equals(token, _pending.Token, StringComparison.Ordinal))
+        {
+            return Result<AssistantPendingOperation>.Failure(AssistantErrors.InvalidToken);
+        }
+
+        return _pending.Items.Any(item => item.NeedsDuplicateResolution)
+            ? Result<AssistantPendingOperation>.Failure(AssistantErrors.DuplicateResolutionRequired)
+            : Result<AssistantPendingOperation>.Success(_pending);
     }
 
     /// <summary>
@@ -1032,6 +1238,7 @@ public sealed class AssistantConversation
             AssistantPendingStep.ConfirmLoad => AssistantConversationState.AwaitingConfirmation,
             AssistantPendingStep.ConfirmTextLoad => AssistantConversationState.AwaitingConfirmation,
             AssistantPendingStep.AskOptionalField => AssistantConversationState.AwaitingDetails,
+            AssistantPendingStep.ChooseItemDestination => AssistantConversationState.AwaitingDestination,
             _ => AssistantConversationState.Idle
         };
 }

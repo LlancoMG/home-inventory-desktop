@@ -145,7 +145,7 @@ public sealed class AssistantOrchestrator
                     }
 
                     return ConvertExpectedErrors(
-                        await _text_handler.StartFromTextAsync(
+                        await StartTextLoadAsync(
                             message.ChatId,
                             text,
                             cancellation_token));
@@ -305,7 +305,7 @@ public sealed class AssistantOrchestrator
         if (command.Intent == AssistantIntent.AddItem)
         {
             return ConvertExpectedErrors(
-                await _text_handler.StartFromTextAsync(
+                await StartTextLoadAsync(
                     message.ChatId,
                     text,
                     cancellation_token));
@@ -410,6 +410,24 @@ public sealed class AssistantOrchestrator
                 chat_id,
                 callback_data,
                 cancellation_token));
+    }
+
+    /// <summary>
+    /// Un pedido con varios artículos («guardá leche, arroz y fideos») va al
+    /// flujo de carga múltiple; uno solo sigue con el alta por texto.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<AssistantReply>>> StartTextLoadAsync(
+        long chat_id,
+        string text,
+        CancellationToken cancellation_token)
+    {
+        var command = AssistantIntentParser.Parse(text);
+        var requests = command.IsCommand
+            ? AssistantTextLoadPlanner.ParseCommandItems(command.Argument)
+            : AssistantTextLoadPlanner.ParseItems(text);
+        return requests.Count > 1
+            ? await _photo_handler.StartFromTextItemsAsync(chat_id, requests, cancellation_token)
+            : await _text_handler.StartFromTextAsync(chat_id, text, cancellation_token);
     }
 
     private async Task<Result<IReadOnlyList<AssistantReply>>> AnswerExpiryAsync(

@@ -67,6 +67,8 @@ public static class AssistantText
     public const string confirm_return_label = "✅ Sí, devuelto";
     public const string other_place_label = "📍 Guardar en otro lugar";
     public const string register_return_label = "↩️ Registrar devolución";
+    public const string each_place_label = "🗂️ Elegir lugar de cada uno";
+    public const string with_existing_label = "📦 Junto al existente";
 
     public const string cancel_hint = "Para salir en cualquier momento enviá /cancelar.";
 

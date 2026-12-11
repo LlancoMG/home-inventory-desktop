@@ -26,6 +26,7 @@ public sealed class AssistantQueryHandler
         "➕ <b>Cargar</b>\n" +
         "• 📸 Mandá una foto del artículo o de la compra\n" +
         "• ✍️ «Guardá 2 leches en la heladera» o /nuevo leche\n" +
+        "• 🧺 Varios juntos: «Guardá leche, arroz y fideos»; elegís un lugar para todo o el de cada uno\n" +
         "\n" +
         "🛠️ <b>Modificar</b>\n" +
         "• 🚚 «Mové el taladro a la caja 2»\n" +

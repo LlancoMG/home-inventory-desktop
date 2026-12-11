@@ -227,6 +227,29 @@ public sealed class AssistantOrchestratorTests
     }
 
     [Fact]
+    public async Task HandleAsync_WrittenList_StartsMultiItemLoadWithEachPlaceButton()
+    {
+        var inventory = new StubAssistantInventory(
+            new AssistantDestination(Guid.NewGuid(), "Alacena", "Casa › Cocina › Alacena"));
+        var orchestrator = CreateOrchestrator(inventory);
+
+        var start = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(1, 100, 1, "Guardá leche, arroz y fideos"));
+
+        Assert.Contains("Anoté 3 artículos", start.Value![0].Text);
+        var each = start.Value[^1].Buttons.Single(button => button.Label == AssistantText.each_place_label);
+        var per_item = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(2, 100, 1, CallbackData: each.CallbackData));
+        Assert.Contains("Lugar de cada artículo (1 de 3)", per_item.Value![0].Text);
+
+        var single = await orchestrator.HandleAsync(new AssistantInboundMessage(3, 100, 1, "/cancelar"));
+        Assert.True(single.IsSuccess);
+        var one_item = await orchestrator.HandleAsync(
+            new AssistantInboundMessage(4, 100, 1, "Guardá leche"));
+        Assert.DoesNotContain("Anoté", one_item.Value![0].Text);
+    }
+
+    [Fact]
     public async Task HandleAsync_LoanPhrase_RoutesButtonsAndBlocksOtherOperations()
     {
         var inventory = new StubAssistantInventory(

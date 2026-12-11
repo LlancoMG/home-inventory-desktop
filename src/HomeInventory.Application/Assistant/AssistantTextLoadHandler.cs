@@ -1394,7 +1394,7 @@ public sealed class AssistantTextLoadHandler
             _ => AssistantText.Question("¿Querés completar este dato?")
         };
 
-    private static AssistantCategoryOption? SelectDefaultCategory(
+    internal static AssistantCategoryOption? SelectDefaultCategory(
         IReadOnlyList<AssistantCategoryOption> categories)
     {
         if (categories.Count == 0)

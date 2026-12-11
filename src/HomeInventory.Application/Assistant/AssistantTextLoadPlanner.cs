@@ -120,6 +120,72 @@ public static class AssistantTextLoadPlanner
         out AssistantTextLoadRequest? request) =>
         TryParseBody(argument, out request);
 
+    /// <summary>
+    /// Separa un pedido con varios artículos: «guardá leche, 2 arroces y
+    /// fideos en la alacena» devuelve tres pedidos con el mismo destino. Con
+    /// un solo artículo devuelve una lista de uno.
+    /// </summary>
+    public static IReadOnlyList<AssistantTextLoadRequest> ParseItems(string? text)
+    {
+        if (!TryParse(text, out var single) || single is null)
+        {
+            return [];
+        }
+
+        var trimmed = (text ?? string.Empty).Trim();
+        var original_words = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var index = 0;
+        while (index < original_words.Length && leading_words.Contains(NormalizeWord(original_words[index])))
+        {
+            index++;
+        }
+
+        return SplitItems(string.Join(' ', original_words.Skip(index + 1)), single);
+    }
+
+    public static IReadOnlyList<AssistantTextLoadRequest> ParseCommandItems(string? argument) =>
+        TryParseBody(argument, out var single) && single is not null
+            ? SplitItems(argument, single)
+            : [];
+
+    private static IReadOnlyList<AssistantTextLoadRequest> SplitItems(
+        string? body,
+        AssistantTextLoadRequest single)
+    {
+        var trimmed = (body ?? string.Empty).Trim().Trim('.', ',', ';', ':', '!', '?');
+        var separator = FindSeparator(trimmed);
+        var name_part = separator < 0 ? trimmed : trimmed[..separator];
+        var pieces = System.Text.RegularExpressions.Regex.Split(
+            name_part,
+            @"\s*[,;]\s*|\s+(?:y|e)\s+",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+            TimeSpan.FromMilliseconds(100));
+        if (pieces.Length < 2)
+        {
+            return [single];
+        }
+
+        var requests = new List<AssistantTextLoadRequest>(pieces.Length);
+        foreach (var piece in pieces)
+        {
+            var words = piece.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var cleaned = words.Length > 0 && NormalizeWord(words[0]) is "articulo" or "producto"
+                ? string.Join(' ', words.Skip(1))
+                : piece;
+            var (quantity, unit, name) = ExtractQuantity(CleanName(cleaned));
+            if (name.Length > 0)
+            {
+                requests.Add(new AssistantTextLoadRequest(name, single.DestinationQuery)
+                {
+                    Quantity = quantity,
+                    Unit = unit
+                });
+            }
+        }
+
+        return requests.Count >= 2 ? requests : [single];
+    }
+
     private static bool TryParseBody(
         string? body,
         out AssistantTextLoadRequest? request)
