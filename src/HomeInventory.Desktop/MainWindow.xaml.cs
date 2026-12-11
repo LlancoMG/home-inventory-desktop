@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private Point _plan_context_position;
     private PlanItemDragData? _item_drag_payload;
     private Point _item_drag_origin;
+    private SearchResultDto? _search_drag_candidate;
 
     private readonly record struct PlanResizeStart(
         decimal PositionX,
@@ -855,13 +856,21 @@ public partial class MainWindow : Window
         }
     }
 
-    private void UpdatePlanSelectionRectangle(Point current)
+    private void UpdatePlanSelectionRectangle(Point current) =>
+        PlaceSelectionRectangle(PlanSelectionRectangle, CreatePlanSelectionRect(current));
+
+    /// <summary>
+    /// Ubica el recuadro de selección en la grilla del plano. Es hijo de una
+    /// <see cref="Grid"/>, no de un <see cref="Canvas"/>: <c>Canvas.Left</c> no
+    /// tenía efecto y el recuadro quedaba centrado en lugar de partir del clic.
+    /// </summary>
+    public static void PlaceSelectionRectangle(FrameworkElement rectangle, Rect selection_rect)
     {
-        var selection_rect = CreatePlanSelectionRect(current);
-        Canvas.SetLeft(PlanSelectionRectangle, selection_rect.Left);
-        Canvas.SetTop(PlanSelectionRectangle, selection_rect.Top);
-        PlanSelectionRectangle.Width = selection_rect.Width;
-        PlanSelectionRectangle.Height = selection_rect.Height;
+        rectangle.HorizontalAlignment = HorizontalAlignment.Left;
+        rectangle.VerticalAlignment = VerticalAlignment.Top;
+        rectangle.Margin = new Thickness(selection_rect.Left, selection_rect.Top, 0, 0);
+        rectangle.Width = selection_rect.Width;
+        rectangle.Height = selection_rect.Height;
     }
 
     private Rect CreatePlanSelectionRect(Point current) =>
@@ -1214,10 +1223,47 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Se inicia el arrastre sin seleccionar el resultado para que el panel
-        // de búsqueda no se cierre antes de soltar sobre el plano.
+        // No se selecciona todavía: si el resultado se eligiera al presionar,
+        // el panel de búsqueda se cerraría antes de poder arrastrar al plano.
+        // Al soltar sin moverse cuenta como un clic normal.
         e.Handled = true;
+        _search_drag_candidate = search_result;
+        _item_drag_origin = e.GetPosition(this);
+        element.CaptureMouse();
+    }
+
+    private void OnSearchResultGripMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_search_drag_candidate is not { } search_result
+            || e.LeftButton != MouseButtonState.Pressed
+            || sender is not FrameworkElement element)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        if (Math.Abs(position.X - _item_drag_origin.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(position.Y - _item_drag_origin.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        _search_drag_candidate = null;
+        element.ReleaseMouseCapture();
         StartItemDrag(element, search_result.ItemId, search_result.Name);
+    }
+
+    private async void OnSearchResultGripMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_search_drag_candidate is not { } search_result)
+        {
+            return;
+        }
+
+        _search_drag_candidate = null;
+        (sender as FrameworkElement)?.ReleaseMouseCapture();
+        e.Handled = true;
+        await _view_model.SelectSearchResultAsync(search_result);
     }
 
     private void OnItemDragPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

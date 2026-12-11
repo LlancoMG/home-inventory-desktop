@@ -245,6 +245,14 @@ public sealed class MainViewModel : ObservableObject
         ShowPlan2DCommand = Register(new RelayCommand(ShowPlan2D));
         ChangePasswordCommand = Register(new RelayCommand(ChangePassword));
         OpenSecurityCommand = Register(new RelayCommand(OpenSecurity));
+        OpenAuditCommand = Register(new AsyncRelayCommand(
+            () => _dialog_service.ShowAuditPanelAsync(),
+            on_error: HandleCommandError,
+            allow_concurrent_executions: true));
+        OpenItemsCommand = Register(new AsyncRelayCommand(
+            OpenItemsAsync,
+            on_error: HandleCommandError,
+            allow_concurrent_executions: true));
         ZoomInCommand = Register(new RelayCommand(() => PlanZoom *= 1.15));
         ZoomOutCommand = Register(new RelayCommand(() => PlanZoom /= 1.15));
         RotatePlanLeftCommand = Register(new RelayCommand(
@@ -369,6 +377,12 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ChangePasswordCommand { get; }
 
     public RelayCommand OpenSecurityCommand { get; }
+
+    /// <summary>Abre o cierra el panel de auditoría (solo administradores).</summary>
+    public AsyncRelayCommand OpenAuditCommand { get; }
+
+    /// <summary>Abre o cierra el panel con todos los artículos del hogar.</summary>
+    public AsyncRelayCommand OpenItemsCommand { get; }
 
     /// <summary>La cuenta solo consulta: la barra lo indica y las escrituras se rechazan.</summary>
     public bool IsReadOnlyAccount => _inventory_service.CurrentRole == UserRole.ReadOnly;
@@ -1511,6 +1525,14 @@ public sealed class MainViewModel : ObservableObject
 
         await RefreshAsync();
         StatusMessage = "Préstamos actualizados.";
+    }
+
+    private async Task OpenItemsAsync()
+    {
+        if (await _dialog_service.ShowItemsPanelAsync() is { } picked)
+        {
+            await SelectSearchResultAsync(picked);
+        }
     }
 
     private async Task OpenNotificationsAsync()

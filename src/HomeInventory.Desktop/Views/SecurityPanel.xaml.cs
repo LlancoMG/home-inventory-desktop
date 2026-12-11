@@ -17,7 +17,6 @@ public partial class SecurityPanel : UserControl, IPanelContent
     private readonly Action _restart_application;
     private readonly Func<string, string?> _pick_backup_folder;
     private readonly SessionService? _session;
-    private readonly Action? _open_audit;
 
     public SecurityPanel(
         SecurityService security,
@@ -25,8 +24,7 @@ public partial class SecurityPanel : UserControl, IPanelContent
         Func<string?> pick_recovery_key_path,
         Action restart_application,
         Func<string, string?>? pick_backup_folder = null,
-        SessionService? session = null,
-        Action? open_audit = null)
+        SessionService? session = null)
     {
         _security = security ?? throw new ArgumentNullException(nameof(security));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
@@ -34,7 +32,6 @@ public partial class SecurityPanel : UserControl, IPanelContent
         _restart_application = restart_application ?? throw new ArgumentNullException(nameof(restart_application));
         _pick_backup_folder = pick_backup_folder ?? (_ => null);
         _session = session;
-        _open_audit = open_audit;
         InitializeComponent();
     }
 

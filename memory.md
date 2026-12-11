@@ -25,11 +25,11 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 ## 3. Funcionalidad principal implementada en Desktop
 
 - Casos de uso de espacios, categorías/campos dinámicos, artículos, lotes y movimientos (T-3.11: eliminar lotes y artículos con stock); búsqueda FTS5 con código de barras exacto; adjuntos, autenticación/cuentas, hogares y preferencias.
-- Préstamos/devoluciones, alertas periódicas y centro de notificaciones. T-12.07: préstamos, avisos, configuración y cuenta en paneles desplegables (`IPanelHost`, ventanas de respaldo); flecha «subir» en la tabla.
+- Préstamos/devoluciones, alertas y notificaciones. Barra superior con paneles desplegables (`IPanelHost`, T-12.07): préstamos, avisos, configuración, cuenta y, desde T-12.08, «Artículos» (`ListItemsHandler`, filtros por estado y categoría) y Auditoría (solo administradores); flecha «subir» en la tabla.
 - Plano principal único: habitaciones y objetos anidados se ven sin abrir subplanos. Búsqueda resalta el contenedor en 2D/3D.
 - Paredes editables y persistentes, puertas y aberturas con historial; geometría 3D de habitaciones, culling según cámara y navegación por teclado/rueda.
 - Editor 3D: arrastre X/Z, altura con `Mayús`, inspector en mm (solo dígitos, `Enter`/salida), giro Y, bloqueo e historial compartido. T-10.02: asas de tamaño por eje, sub muebles en dos clics, menú contextual y duplicado sin artículos; puertas/aberturas se ocultan con su pared (zócalo 12 cm). Sin marcadores de artículos 3D.
-- F14 terminada (T-14.01 a T-14.13). `AssistantEndToEndTests` (T-14.07) prueba la cadena completa sin red: host real, `TelegramGateway` y `GeminiAssistantModel` sobre `HttpMessageHandler` falsos y base real; presupuestos y calibración en doc 07 §11.12. Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; sugerencias de comidas; búsqueda sin mayúsculas ni tildes y parcial; eliminar y mover con confirmación y borrado lógico; campos cerrados solo con botones; mensajes HTML con íconos (`AssistantText`); cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence y resumen diario a las 9:00 (`AssistantDailySummary`); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`). Telegram y Gemini por HTTP, sin SDK.
+- F14 terminada (T-14.01 a T-14.13). `AssistantEndToEndTests` (T-14.07) prueba la cadena completa sin red: host real, `TelegramGateway` y `GeminiAssistantModel` sobre `HttpMessageHandler` falsos y base real; presupuestos y calibración en doc 07 §11.12. Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; eliminar y mover con confirmación y borrado lógico; cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence y resumen diario a las 9:00 (`AssistantDailySummary`); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`). Telegram y Gemini por HTTP, sin SDK.
 
 ## 4. Validación del checkout
 
@@ -39,7 +39,7 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-12.04 (2026-12-10, Release): 1.872 pruebas (Domain 1.060, Desktop 812) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Resultado tras T-12.08 (2026-12-10, Release): 1.896 pruebas (Domain 1.063, Desktop 833) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
@@ -59,8 +59,6 @@ Resultado tras T-12.04 (2026-12-10, Release): 1.872 pruebas (Domain 1.060, Deskt
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
 | 2026-12-10 | T-14.07: `AssistantEndToEndTests` (14 pruebas sin red); presupuestos en doc 07 §11.12. F14 terminada. |
 | 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`, botones y estado «Deshecho: …»); solo se vacía al cambiar de nivel o eliminar un espacio. |
-| 2026-12-10 | T-12.01: `PerformanceBudgetTests` (10.000/50.000); alertas de 57,5 s a 1,3 s. Doc 11 §6.1. |
-| 2026-12-10 | T-12.02: Serilog (`AppLog`, `LogRedactor` sin secretos) y «Registro de errores» en Configuración. |
-| 2026-12-10 | T-12.03: textos XAML en `Strings.resx`, nombres accesibles, contraste AA; `SharedWpfApplication` en pruebas. |
-| 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025, `tools/publish-release.ps1`); instala aparte de los datos. |
-| 2026-12-10 | Una sola copia de la app (`SingleInstanceGuard` en `Program.Main`): la segunda muestra la ventana de la primera y termina. |
+| 2026-12-10 | T-12.01 (`PerformanceBudgetTests`, alertas 57,5 s → 1,3 s), T-12.02 (Serilog, «Registro de errores») y T-12.03 (`Strings.resx`, accesibilidad, contraste AA). |
+| 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025). Una sola copia de la app (`SingleInstanceGuard`). |
+| 2026-12-10 | T-12.08: barra por uso sin «+ Artículo»/«+ Espacio», panel «Artículos», `AuditPanel` fuera de Seguridad, icono en el buscador y recuadro 2D desde el clic. |

@@ -135,6 +135,14 @@ public sealed class InventoryService : IInventoryService
             .HandleAsync(new SearchItemsQuery(search_text, StatusFilter: status_filter), cancellation_token);
     }
 
+    public async Task<Result<IReadOnlyList<ItemListRowDto>>> ListItemsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new ListItemsHandler(db_context, _clock)
+            .HandleAsync(new ListItemsQuery(), cancellation_token);
+    }
+
     public async Task<Result<ItemDetailDto>> GetItemDetailAsync(
         Guid item_id,
         CancellationToken cancellation_token = default)

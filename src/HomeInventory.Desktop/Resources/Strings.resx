@@ -497,9 +497,6 @@ del Hogar</value>
   <data name="MainWindow_AnchoMm" xml:space="preserve">
     <value>ANCHO (mm)</value>
   </data>
-  <data name="MainWindow_ArrastraAlPlanoParaMoverEl" xml:space="preserve">
-    <value>Arrastra al plano para mover el artículo</value>
-  </data>
   <data name="MainWindow_ArrastraParaCambiarElExtremoDe" xml:space="preserve">
     <value>Arrastra para cambiar el extremo de la pared</value>
   </data>
@@ -724,12 +721,6 @@ del Hogar</value>
   </data>
   <data name="MainWindow_Notificaciones" xml:space="preserve">
     <value>Notificaciones</value>
-  </data>
-  <data name="MainWindow_NuevoArticuloCtrlN" xml:space="preserve">
-    <value>Nuevo artículo (Ctrl+N)</value>
-  </data>
-  <data name="MainWindow_NuevoEspacioCtrlShiftN" xml:space="preserve">
-    <value>Nuevo espacio (Ctrl+Shift+N)</value>
   </data>
   <data name="MainWindow_Ovalo" xml:space="preserve">
     <value>Óvalo</value>
@@ -1135,12 +1126,6 @@ imagen aquí</value>
   <data name="SecurityPanel_AdministradorTodoIncluidasCuentasRespaldosClave" xml:space="preserve">
     <value>Administrador: todo, incluidas cuentas, respaldos, clave y auditoría. Editor: consulta y modifica el inventario. Solo lectura: solo consulta; puede cambiar su tema y su contraseña.</value>
   </data>
-  <data name="SecurityPanel_Auditoria" xml:space="preserve">
-    <value>AUDITORÍA</value>
-  </data>
-  <data name="SecurityPanel_CadaCambioGuardadoQuedaRegistradoCon" xml:space="preserve">
-    <value>Cada cambio guardado queda registrado con quién lo hizo, qué cambió y cuándo. Las contraseñas nunca se registran.</value>
-  </data>
   <data name="SecurityPanel_Cambiar" xml:space="preserve">
     <value>Cambiar…</value>
   </data>
@@ -1242,9 +1227,6 @@ imagen aquí</value>
   </data>
   <data name="SecurityPanel_UsuarioDeLaCuentaNueva" xml:space="preserve">
     <value>Usuario de la cuenta nueva</value>
-  </data>
-  <data name="SecurityPanel_VerAuditoria" xml:space="preserve">
-    <value>Ver auditoría</value>
   </data>
   <data name="SecurityPanel_Verificar" xml:space="preserve">
     <value>Verificar</value>
@@ -1371,5 +1353,110 @@ imagen aquí</value>
   </data>
   <data name="Styles_ColumnHeaderToolTip" xml:space="preserve">
     <value>Arrastra el borde para cambiar el ancho; doble clic para ajustarlo al contenido</value>
+  </data>
+  <data name="MainWindow_Articulos" xml:space="preserve">
+    <value>Artículos</value>
+  </data>
+  <data name="MainWindow_TodosLosArticulosDelHogar" xml:space="preserve">
+    <value>Todos los artículos del hogar, con filtros por estado y categoría</value>
+  </data>
+  <data name="MainWindow_Auditoria" xml:space="preserve">
+    <value>Auditoría</value>
+  </data>
+  <data name="ItemsPanel_FiltrarArticulos" xml:space="preserve">
+    <value>Filtrar artículos</value>
+  </data>
+  <data name="ItemsPanel_FiltrarPorNombreCategoriaOLugar" xml:space="preserve">
+    <value>Filtrar por nombre, categoría o lugar</value>
+  </data>
+  <data name="ItemsPanel_Categoria" xml:space="preserve">
+    <value>Categoría</value>
+  </data>
+  <data name="ItemsPanel_Actualizar" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="ItemsPanel_ActualizarArticulos" xml:space="preserve">
+    <value>Actualizar artículos</value>
+  </data>
+  <data name="ItemsPanel_Todos" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="ItemsPanel_TodosLosArticulos" xml:space="preserve">
+    <value>Todos los artículos</value>
+  </data>
+  <data name="ItemsPanel_PorVencer" xml:space="preserve">
+    <value>Por vencer</value>
+  </data>
+  <data name="ItemsPanel_ArticulosPorVencer" xml:space="preserve">
+    <value>Artículos por vencer o vencidos</value>
+  </data>
+  <data name="ItemsPanel_StockBajo" xml:space="preserve">
+    <value>Stock bajo</value>
+  </data>
+  <data name="ItemsPanel_ArticulosConStockBajo" xml:space="preserve">
+    <value>Artículos con stock bajo</value>
+  </data>
+  <data name="ItemsPanel_SinStock" xml:space="preserve">
+    <value>Sin stock</value>
+  </data>
+  <data name="ItemsPanel_ArticulosSinStock" xml:space="preserve">
+    <value>Artículos sin stock</value>
+  </data>
+  <data name="ItemsPanel_LimpiarFiltros" xml:space="preserve">
+    <value>Limpiar filtros</value>
+  </data>
+  <data name="ItemsPanel_ListaDeArticulos" xml:space="preserve">
+    <value>Lista de artículos</value>
+  </data>
+  <data name="ItemsPanel_ClicParaUbicarloEnElPlano" xml:space="preserve">
+    <value>Clic para ubicarlo en el plano y ver su detalle</value>
+  </data>
+  <data name="ItemsPanel_NingunArticuloCoincideConLosFiltros" xml:space="preserve">
+    <value>Ningún artículo coincide con los filtros.</value>
+  </data>
+  <data name="ItemsPanel_TodaviaNoHayArticulosEnElHogar" xml:space="preserve">
+    <value>Todavía no hay artículos en el hogar.</value>
+  </data>
+  <data name="ItemsPanel_Cargando" xml:space="preserve">
+    <value>Cargando artículos…</value>
+  </data>
+  <data name="AuditPanel_Desde" xml:space="preserve">
+    <value>Desde</value>
+  </data>
+  <data name="AuditPanel_Hasta" xml:space="preserve">
+    <value>Hasta</value>
+  </data>
+  <data name="AuditPanel_Tipo" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="AuditPanel_Usuario" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="AuditPanel_BuscarTexto" xml:space="preserve">
+    <value>Buscar texto en los cambios</value>
+  </data>
+  <data name="AuditPanel_Buscar" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="AuditPanel_Limpiar" xml:space="preserve">
+    <value>Limpiar</value>
+  </data>
+  <data name="AuditPanel_ListaDeCambios" xml:space="preserve">
+    <value>Lista de cambios</value>
+  </data>
+  <data name="AuditPanel_Antes" xml:space="preserve">
+    <value>Valor anterior</value>
+  </data>
+  <data name="AuditPanel_Despues" xml:space="preserve">
+    <value>Valor nuevo</value>
+  </data>
+  <data name="AuditPanel_SinDetalleDeCampos" xml:space="preserve">
+    <value>Sin detalle de campos.</value>
+  </data>
+  <data name="AuditPanel_NoHayCambiosQueCoincidanConLosFiltros" xml:space="preserve">
+    <value>No hay cambios que coincidan con los filtros.</value>
+  </data>
+  <data name="AuditPanel_BuscarEnLosCambios" xml:space="preserve">
+    <value>Buscar en los cambios…</value>
   </data>
 </root>

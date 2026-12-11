@@ -311,6 +311,25 @@ public sealed class FakeDialogService : IDialogService
 
     public bool ShowPreferences() => PreferencesResult;
 
+    /// <summary>Artículos que devuelve, en orden, el panel «Artículos».</summary>
+    public Queue<HomeInventory.Application.Search.SearchResultDto?> ItemsPanelResults { get; } = new();
+
+    public int ItemsPanelOpenCount { get; private set; }
+
+    public int AuditPanelOpenCount { get; private set; }
+
+    public Task<HomeInventory.Application.Search.SearchResultDto?> ShowItemsPanelAsync()
+    {
+        ItemsPanelOpenCount++;
+        return Task.FromResult(ItemsPanelResults.Count == 0 ? null : ItemsPanelResults.Dequeue());
+    }
+
+    public Task ShowAuditPanelAsync()
+    {
+        AuditPanelOpenCount++;
+        return Task.CompletedTask;
+    }
+
     public bool ShowLoans()
     {
         LoansOpenCount++;

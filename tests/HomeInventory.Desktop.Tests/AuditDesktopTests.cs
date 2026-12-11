@@ -124,15 +124,18 @@ public sealed class AuditDesktopTests
         Assert.Equal("Sin detalle de campos.", row.Summary);
     }
 
+    /// <summary>
+    /// La auditoría se abre desde su propio botón de la barra superior (panel)
+    /// y ya no desde «Seguridad y respaldo», por pedido del usuario.
+    /// </summary>
     [Fact]
-    public async Task AuditWindow_AndSecurityPanel_OpenTheViewer()
+    public async Task AuditWindow_AndAuditPanel_ShowTheViewer_AndSecurityPanelNoLongerLinksIt()
     {
         await using var context = await DesktopTestContext.CreateAsync();
         var session = new SessionService(context.Database, new Pbkdf2PasswordHasher());
         await session.RegisterAsync("ana", "Ana", "clave1234");
         await session.LoginAsync("ana", "clave1234");
         var security = new SecurityService(context.Database);
-        var opened = 0;
 
         BackupTests.RunOnStaWithDispatcher(async () =>
         {
@@ -147,16 +150,18 @@ public sealed class AuditDesktopTests
             Assert.False(((ListView)window.FindName("EntriesList")).Items.IsEmpty);
             window.Close();
 
-            var panel = new SecurityPanel(security, new FakeDialogService(), () => null, () => { }, null, session, () => opened++);
-            await panel.RefreshMembersAsync();
-            Assert.Equal(Visibility.Visible, ((Border)panel.FindName("AuditSection")).Visibility);
-            SecurityPanelTests.Click(panel, "OpenAuditButton");
+            var audit_panel = AuditPanel.Create(session);
+            await audit_panel.ViewModel.InitializeAsync();
+            audit_panel.Measure(new Size(600, 700));
+            audit_panel.Arrange(new Rect(0, 0, 600, 700));
+            audit_panel.UpdateLayout();
+            Assert.Same(audit_panel.ViewModel, audit_panel.DataContext);
+            Assert.False(((ListBox)audit_panel.FindName("EntriesList")).Items.IsEmpty);
 
-            var without_viewer = new SecurityPanel(security, new FakeDialogService(), () => null, () => { });
-            await without_viewer.RefreshMembersAsync();
-            Assert.Equal(Visibility.Collapsed, ((Border)without_viewer.FindName("AuditSection")).Visibility);
+            var security_panel = new SecurityPanel(security, new FakeDialogService(), () => null, () => { }, null, session);
+            await security_panel.RefreshMembersAsync();
+            Assert.Null(security_panel.FindName("AuditSection"));
+            Assert.Null(security_panel.FindName("OpenAuditButton"));
         });
-
-        Assert.Equal(1, opened);
     }
 }
