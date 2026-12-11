@@ -36,7 +36,7 @@ dotnet test HomeInventory.sln
 dotnet format HomeInventory.sln --verify-no-changes
 ```
 
-Última validación registrada (2026-12-11, T-11.07): .NET SDK 10.0.402; 1.922 pruebas (1.078 Domain, 844 Desktop), en `Release` con `-m:1`; todas correctas salvo `AssistantHostServiceTests.Running_DailySummaryDue_SendsPendingAlertsOncePerDay`, que falla después de las 9:00 desde T-14.14 (pendiente). Las pruebas Desktop corren en serie (`TestAssemblySettings.cs`) porque las vistas WPF/Helix en paralelo fallaban de forma intermitente. Esa ejecución no recopiló cobertura.
+Última validación registrada (2026-12-11, corrección T-14.14): .NET SDK 10.0.402; 1.923 pruebas correctas (1.078 Domain, 845 Desktop), en `Release` con `-m:1`. Las pruebas Desktop corren en serie (`TestAssemblySettings.cs`) porque las vistas WPF/Helix en paralelo fallaban de forma intermitente. Esa ejecución no recopiló cobertura.
 
 ## Reglas esenciales
 
