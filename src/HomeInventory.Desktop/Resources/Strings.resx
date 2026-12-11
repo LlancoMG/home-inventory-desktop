@@ -1459,4 +1459,19 @@ imagen aquí</value>
   <data name="AuditPanel_BuscarEnLosCambios" xml:space="preserve">
     <value>Buscar en los cambios…</value>
   </data>
+  <data name="LoansPanel_BorrarEstePrestamoDevuelto" xml:space="preserve">
+    <value>Borrar este préstamo devuelto de la lista</value>
+  </data>
+  <data name="LoansPanel_BorrarPrestamo" xml:space="preserve">
+    <value>Borrar préstamo</value>
+  </data>
+  <data name="LoansPanel_QuitarDeLaListaTodosLosDevueltos" xml:space="preserve">
+    <value>Quitar de la lista todos los préstamos devueltos; los vigentes no se tocan</value>
+  </data>
+  <data name="LoansPanel_BorrarDevueltos" xml:space="preserve">
+    <value>Borrar devueltos</value>
+  </data>
+  <data name="AuditPanel_CargarCambiosMasViejos" xml:space="preserve">
+    <value>Cargar cambios más viejos</value>
+  </data>
 </root>

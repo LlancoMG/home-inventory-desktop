@@ -386,6 +386,15 @@ public sealed class InventoryService : IInventoryService
             .HandleAsync(command, cancellation_token);
     }
 
+    public async Task<Result> DeleteLoanAsync(
+        DeleteLoanCommand command,
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new DeleteLoanHandler(db_context, _clock)
+            .HandleAsync(command, cancellation_token);
+    }
+
     public async Task<Result<IReadOnlyList<NotificationDto>>> GetNotificationsAsync(
         bool only_unread = false,
         CancellationToken cancellation_token = default)

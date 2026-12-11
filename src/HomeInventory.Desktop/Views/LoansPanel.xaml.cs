@@ -12,10 +12,13 @@ public partial class LoansPanel : UserControl
     private readonly LoansViewModel _view_model;
     private bool _is_loaded;
 
-    public LoansPanel(IInventoryService inventory_service, IClock? clock = null)
+    public LoansPanel(
+        IInventoryService inventory_service,
+        IClock? clock = null,
+        Func<string, string, bool>? confirm = null)
     {
         InitializeComponent();
-        _view_model = new LoansViewModel(inventory_service, clock);
+        _view_model = new LoansViewModel(inventory_service, clock, confirm);
         DataContext = _view_model;
     }
 

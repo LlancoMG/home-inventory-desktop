@@ -38,4 +38,9 @@ public static class LoanErrors
         "Loan.AlreadyReturned",
         "El préstamo ya fue devuelto.",
         ErrorType.Validation);
+
+    public static readonly Error NotReturned = new(
+        "Loan.NotReturned",
+        "Solo se pueden borrar préstamos devueltos. Primero registra la devolución.",
+        ErrorType.Validation);
 }

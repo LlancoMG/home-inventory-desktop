@@ -26,6 +26,7 @@ public sealed class AuditViewModel : ObservableObject
     private AuditRowViewModel? _selected_entry;
     private string _count_label = string.Empty;
     private string _error_message = string.Empty;
+    private bool _has_more;
 
     public AuditViewModel(
         Func<ListAuditEntriesQuery, CancellationToken, Task<Result<IReadOnlyList<AuditEntryDto>>>> load_entries,
@@ -47,7 +48,26 @@ public sealed class AuditViewModel : ObservableObject
 
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, on_error: ShowException);
         ClearFiltersCommand = new AsyncRelayCommand(ClearFiltersAsync, on_error: ShowException);
+        LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync, () => HasMore, ShowException);
     }
+
+    /// <summary>Cantidad de cambios que se piden por vez; «Cargar más» trae la siguiente tanda.</summary>
+    public static int PageSize => ListAuditEntriesHandler.default_limit;
+
+    /// <summary>Hay cambios más viejos que todavía no se cargaron.</summary>
+    public bool HasMore
+    {
+        get => _has_more;
+        private set
+        {
+            if (SetProperty(ref _has_more, value))
+            {
+                LoadMoreCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public AsyncRelayCommand LoadMoreCommand { get; }
 
     public IReadOnlyList<AuditFilterOption<string>> EntityTypes { get; }
 
@@ -156,25 +176,46 @@ public sealed class AuditViewModel : ObservableObject
             return;
         }
 
-        var result = await _load_entries(BuildQuery(), CancellationToken.None);
+        Entries.Clear();
+        HasMore = false;
+        await LoadPageAsync();
+        SelectedEntry = Entries.FirstOrDefault();
+    }
+
+    /// <summary>Agrega la siguiente tanda de cambios más viejos al final de la lista.</summary>
+    private async Task LoadMoreAsync()
+    {
+        if (HasMore)
+        {
+            await LoadPageAsync();
+        }
+    }
+
+    /// <summary>
+    /// Pide una tanda a partir de lo ya cargado. Se pide un registro de más
+    /// solo para saber si quedan cambios más viejos sin mostrar.
+    /// </summary>
+    private async Task LoadPageAsync()
+    {
+        var query = BuildQuery() with { Offset = Entries.Count, Limit = PageSize + 1 };
+        var result = await _load_entries(query, CancellationToken.None);
         if (result.IsFailure)
         {
             ErrorMessage = result.Error!.Message;
             return;
         }
 
-        Entries.Clear();
-        foreach (var entry in result.Value!)
+        foreach (var entry in result.Value!.Take(PageSize))
         {
             Entries.Add(new AuditRowViewModel(entry));
         }
 
-        SelectedEntry = Entries.FirstOrDefault();
+        HasMore = result.Value!.Count > PageSize;
         CountLabel = Entries.Count switch
         {
             0 => "Sin cambios registrados",
             1 => "1 cambio",
-            >= ListAuditEntriesHandler.default_limit => $"Últimos {Entries.Count} cambios",
+            _ when HasMore => $"{Entries.Count} cambios más recientes",
             _ => $"{Entries.Count} cambios"
         };
         OnPropertyChanged(nameof(IsEmpty));
