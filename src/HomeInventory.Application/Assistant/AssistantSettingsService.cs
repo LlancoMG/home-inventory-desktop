@@ -12,6 +12,9 @@ public sealed record AssistantSettingsDto(
     string? GeminiKeyMask,
     IReadOnlyList<AssistantChatAccess> Chats)
 {
+    /// <summary>Cuándo manda el bot los avisos (T-14.16).</summary>
+    public AssistantNotificationSchedule NotificationSchedule { get; init; } = AssistantNotificationSchedule.Default;
+
     public bool IsReady => Enabled && HasTelegramToken && HasGeminiKey;
 }
 
@@ -50,7 +53,10 @@ public sealed class AssistantSettingsService
             secrets.HasGeminiKey,
             secrets.TelegramTokenMask,
             secrets.GeminiKeyMask,
-            _access.Chats);
+            _access.Chats)
+        {
+            NotificationSchedule = _access.NotificationSchedule
+        };
     }
 
     public async Task<Result> SetTelegramTokenAsync(
@@ -92,6 +98,11 @@ public sealed class AssistantSettingsService
         bool allow_groups,
         CancellationToken cancellation_token = default) =>
         _access.SetAllowGroupsAsync(allow_groups, cancellation_token);
+
+    public Task<Result> SetNotificationScheduleAsync(
+        AssistantNotificationSchedule schedule,
+        CancellationToken cancellation_token = default) =>
+        _access.SetNotificationScheduleAsync(schedule, cancellation_token);
 
     public Task<Result> SetModelAsync(
         string model,
