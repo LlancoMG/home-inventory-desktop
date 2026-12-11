@@ -30,6 +30,7 @@ public partial class PreferencesWindow : Window
         _assistant_host = assistant_host;
         _current_user_id = current_user_id;
         InitializeComponent();
+        VersionText.Text = AppVersionInfo.Label;
 
         ThemeBox.ItemsSource = Enum.GetValues<UserThemeMode>()
             .Select(theme => new ThemeOption(theme, DisplayText.ForTheme(theme)))

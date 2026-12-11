@@ -9,6 +9,7 @@
     <PackageVersion Include="HelixToolkit.Wpf" Version="3.1.2" />
     <PackageVersion Include="Serilog" Version="4.4.0" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="SkiaSharp" Version="2.88.9" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="9.0.21" />

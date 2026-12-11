@@ -12,3 +12,5 @@ data/
 # El código fuente de `Desktop/Data` sí se versiona; `data/` es para datos locales.
 !src/HomeInventory.Desktop/Data/
 backups/
+# Instalador y paquetes de Velopack (tools/publish-release.ps1).
+artifacts/

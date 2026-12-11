@@ -42,9 +42,14 @@ El repositorio `home-inventory-mobile` quedó fuera del proyecto con ADR-024: se
 - Sube `TestResults` como artefacto `cobertura`.
 - El umbral automático de cobertura y el chequeo global de `dotnet format` quedan pendientes hasta normalizar la codificación histórica (ver `docs/11`); las tareas nuevas verifican sus archivos con `dotnet format --include`.
 
-**Publicación futura (no disponible en el checkout actual):**
-- Escritorio: `dotnet publish` para `win-x64` autocontenido; empaquetado en instalador (Velopack, MIT, con autoactualización, o MSIX / Inno Setup como alternativa).
-- Adjuntar los binarios a la Release del repositorio.
+**Publicación del escritorio (T-12.04, ADR-025):**
+- `./tools/publish-release.ps1 -Version X.Y.Z` (local, no en CI):
+  - restaura `vpk` 1.2.161 (`.config/dotnet-tools.json`);
+  - hace `dotnet publish` `win-x64` autocontenido con `-p:Version`;
+  - empaqueta con Velopack en `artifacts/release/X.Y.Z` (ignorado por git).
+- El archivo que se entrega es `HomeInventory-win-Setup.exe`. También quedan el `.nupkg` completo, un `.zip` portable y los índices `RELEASES` y `releases.win.json`, por si más adelante se activa la actualización automática.
+- La app no busca actualizaciones: cada versión se instala con su `Setup.exe` encima de la anterior. Instala en `%LOCALAPPDATA%\HomeInventory`; los datos quedan en `%LOCALAPPDATA%\InventarioDelHogar`.
+- El instalador no está firmado. Un flujo de CI que publique Releases necesita una decisión nueva del usuario.
 
 Actualmente el único workflow es `.github/workflows/ci.yml`.
 
