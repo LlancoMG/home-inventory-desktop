@@ -46,4 +46,6 @@ public static class PanelKeys
     public const string preferences = "preferences";
     public const string account = "account";
     public const string security = "security";
+    public const string audit = "audit";
+    public const string items = "items";
 }

@@ -180,24 +180,6 @@
         </StackPanel>
       </Border>
 
-      <Border x:Name="AuditSection"
-              Style="{StaticResource DetailSection}"
-              Margin="0,0,0,14"
-              Visibility="Collapsed">
-        <StackPanel>
-          <TextBlock Text="{res:Text SecurityPanel_Auditoria}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-          <TextBlock Text="{res:Text SecurityPanel_CadaCambioGuardadoQuedaRegistradoCon}"
-                     Style="{StaticResource MutedText}"
-                     TextWrapping="Wrap"
-                     Margin="0,0,0,10" />
-          <Button x:Name="OpenAuditButton"
-                  Content="{res:Text SecurityPanel_VerAuditoria}"
-                  Style="{StaticResource BaseButton}"
-                  HorizontalAlignment="Left"
-                  Click="OnOpenAuditClick" />
-        </StackPanel>
-      </Border>
-
       <TextBlock x:Name="MessageText"
                  Style="{StaticResource SuccessText}"
                  TextWrapping="Wrap"

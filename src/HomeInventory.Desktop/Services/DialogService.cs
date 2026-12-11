@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using HomeInventory.Application.Assistant;
+using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Application.Users;
 using HomeInventory.Desktop.Views;
@@ -180,6 +181,19 @@ public sealed class DialogService : IDialogService
         return panel.HasChanges;
     }
 
+    public async Task<SearchResultDto?> ShowItemsPanelAsync()
+    {
+        if (PanelHost is not { } host || TryToggleClosed(host, PanelKeys.items))
+        {
+            return null;
+        }
+
+        var panel = new ItemsPanel(_inventory_service);
+        await host.ShowPanelAsync(new PanelRequest(
+            PanelKeys.items, "Artículos", FindGeometry("IconBoxGeometry"), panel, 560, FullHeight: true));
+        return panel.PickedItem?.ToSearchResult();
+    }
+
     public async Task<bool> ShowNotificationsPanelAsync()
     {
         if (PanelHost is not { } host)
@@ -257,16 +271,28 @@ public sealed class DialogService : IDialogService
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, ShowAudit);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
     }
 
-    private void ShowAudit()
+    public async Task ShowAuditPanelAsync()
     {
         if (!_session.IsAdministrator)
         {
             ShowError(RolePolicy.AdministratorRequired.Message);
+            return;
+        }
+
+        if (PanelHost is { } host)
+        {
+            if (TryToggleClosed(host, PanelKeys.audit))
+            {
+                return;
+            }
+
+            await host.ShowPanelAsync(new PanelRequest(
+                PanelKeys.audit, "Auditoría", FindGeometry("IconAuditGeometry"), AuditPanel.Create(_session), 600, FullHeight: true));
             return;
         }
 

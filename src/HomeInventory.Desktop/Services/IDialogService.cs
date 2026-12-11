@@ -103,6 +103,16 @@ public interface IDialogService
     /// <summary>Panel «Seguridad y respaldo». Sin contenedor de paneles no hace nada.</summary>
     Task ShowSecurityPanelAsync() => Task.CompletedTask;
 
+    /// <summary>Panel «Auditoría» (solo administradores). Sin contenedor de paneles no hace nada.</summary>
+    Task ShowAuditPanelAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// Panel «Artículos» con todos los artículos del hogar. Devuelve el que se
+    /// eligió para ubicarlo en el plano, o <c>null</c> si se cerró sin elegir.
+    /// </summary>
+    Task<HomeInventory.Application.Search.SearchResultDto?> ShowItemsPanelAsync() =>
+        Task.FromResult<HomeInventory.Application.Search.SearchResultDto?>(null);
+
     /// <summary>
     /// Abre la vista 3D del espacio indicado a partir de su diseño completo
     /// (posiciones absolutas). Si hay un resultado de búsqueda, se resalta y la

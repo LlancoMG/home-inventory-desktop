@@ -58,6 +58,9 @@ public interface IInventoryService
         ItemStatusFilter? status_filter = null,
         CancellationToken cancellation_token = default);
 
+    /// <summary>Todos los artículos del hogar con su estado de stock y vencimiento.</summary>
+    Task<Result<IReadOnlyList<ItemListRowDto>>> ListItemsAsync(CancellationToken cancellation_token = default);
+
     Task<Result<ItemDetailDto>> GetItemDetailAsync(Guid item_id, CancellationToken cancellation_token = default);
 
     Task<Result<MovementHistoryDto>> GetMovementHistoryAsync(Guid item_id, CancellationToken cancellation_token = default);

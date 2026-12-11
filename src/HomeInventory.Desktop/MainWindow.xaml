@@ -285,20 +285,24 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
+                      <!-- Icono del artículo (no una manija): arrastrarlo al plano
+                           sigue sirviendo para guardarlo en otro lugar. -->
                       <Border Grid.Column="0"
-                              Width="20"
-                              Height="20"
-                              Margin="0,0,6,0"
-                              Background="Transparent"
-                              Cursor="SizeAll"
-                              ToolTip="{res:Text MainWindow_ArrastraAlPlanoParaMoverEl}"
+                              Width="30"
+                              Height="30"
+                              CornerRadius="7"
+                              Margin="0,0,10,0"
+                              VerticalAlignment="Center"
+                              Background="{DynamicResource AccentSoftBrush}"
                               AutomationProperties.Name="{res:Text MainWindow_ArrastrarArticulo}"
-                              PreviewMouseLeftButtonDown="OnSearchResultGripMouseDown">
-                        <TextBlock Text="⠿"
-                                   Style="{StaticResource MutedText}"
-                                   FontSize="14"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
+                              PreviewMouseLeftButtonDown="OnSearchResultGripMouseDown"
+                              PreviewMouseMove="OnSearchResultGripMouseMove"
+                              PreviewMouseLeftButtonUp="OnSearchResultGripMouseUp">
+                        <Path Data="{StaticResource IconBoxGeometry}"
+                              Style="{StaticResource IconGlyph}"
+                              Width="15"
+                              Height="15"
+                              Stroke="{DynamicResource AccentBrush}" />
                       </Border>
                       <StackPanel Grid.Column="1">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
@@ -324,17 +328,31 @@
           </Popup>
         </Grid>
 
+        <!--
+          Acciones de la barra, de mayor a menor uso, como en la mayoría de las
+          apps: primero las funciones principales con texto (Artículos y
+          Préstamos), después las herramientas de la vista, las de
+          administración y, al final, configuración, avisos y la cuenta.
+          Crear artículos o espacios se hace desde el plano y el detalle.
+        -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button Content="{res:Text MainWindow_Articulo}"
-                  Style="{StaticResource PrimaryButton}"
-                  Command="{Binding AddItemCommand}"
-                  ToolTip="{res:Text MainWindow_NuevoArticuloCtrlN}" />
-          <Button Content="{res:Text MainWindow_Espacio}"
-                  Style="{StaticResource BaseButton}"
-                  Command="{Binding AddSpaceCommand}"
-                  ToolTip="{res:Text MainWindow_NuevoEspacioCtrlShiftN}" />
+          <Button Style="{StaticResource BaseButton}"
+                  Margin="0,0,6,0"
+                  Command="{Binding OpenItemsCommand}"
+                  ToolTip="{res:Text MainWindow_TodosLosArticulosDelHogar}"
+                  AutomationProperties.Name="{res:Text MainWindow_Articulos}">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="{StaticResource IconBoxGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Width="16"
+                    Height="16"
+                    Margin="0,0,6,0" />
+              <TextBlock Text="{res:Text MainWindow_Articulos}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <!-- Préstamos: abre su panel; el número es lo que sigue prestado (rojo si hay vencidos). -->
           <Button Style="{StaticResource BaseButton}"
+                  Margin="0"
                   Command="{Binding OpenLoansCommand}"
                   ToolTip="{Binding LoansToolTip}"
                   AutomationProperties.Name="{res:Text MainWindow_Prestamos}">
@@ -382,9 +400,63 @@
             </StackPanel>
           </Button>
 
+          <Border Style="{StaticResource ToolbarSeparator}" Margin="10,0,8,0" />
+
+          <!-- Herramientas de la vista -->
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding RefreshCommand}"
+                  ToolTip="{res:Text MainWindow_ActualizarF5}"
+                  AutomationProperties.Name="{res:Text MainWindow_Actualizar}">
+            <Path Data="{StaticResource IconRefreshGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding ToggleThemeCommand}"
+                  ToolTip="{Binding ThemeButtonText}"
+                  AutomationProperties.Name="{res:Text MainWindow_CambiarTema}">
+            <Grid>
+              <Path Data="{StaticResource IconSunGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Visibility="{Binding IsDarkTheme, Converter={StaticResource BoolToVisibility}}" />
+              <Path Data="{StaticResource IconMoonGeometry}"
+                    Style="{StaticResource IconGlyph}"
+                    Visibility="{Binding IsDarkTheme, Converter={StaticResource InverseBoolToVisibility}}" />
+            </Grid>
+          </Button>
+
+          <!-- Administración: solo la ven los administradores -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding CanManageSecurity, Converter={StaticResource BoolToVisibility}}">
+            <Border Style="{StaticResource ToolbarSeparator}" />
+            <Button Style="{StaticResource IconButton}"
+                    Command="{Binding OpenAuditCommand}"
+                    ToolTip="{res:Text MainWindow_Auditoria}"
+                    AutomationProperties.Name="{res:Text MainWindow_Auditoria}">
+              <Path Data="{StaticResource IconAuditGeometry}" Style="{StaticResource IconGlyph}" />
+            </Button>
+            <Button Style="{StaticResource IconButton}"
+                    Command="{Binding OpenSecurityCommand}"
+                    ToolTip="{res:Text MainWindow_SeguridadYRespaldo}"
+                    AutomationProperties.Name="{res:Text MainWindow_SeguridadYRespaldo}">
+              <Path Data="{StaticResource IconShieldGeometry}" Style="{StaticResource IconGlyph}" />
+            </Button>
+          </StackPanel>
+
           <Border Style="{StaticResource ToolbarSeparator}" />
 
-          <!-- Acciones de la app: todas con el mismo botón de icono de 34 px. -->
+          <!-- Personal: configuración, avisos y la cuenta al extremo derecho -->
+          <Border Style="{StaticResource ChipBorder}"
+                  VerticalAlignment="Center"
+                  Margin="0,0,6,0"
+                  ToolTip="{res:Text MainWindow_TuCuentaPuedeConsultarElInventario}"
+                  Visibility="{Binding IsReadOnlyAccount, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{res:Text MainWindow_SoloLectura}" FontSize="11" />
+          </Border>
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding OpenPreferencesCommand}"
+                  ToolTip="{res:Text MainWindow_Configuracion}"
+                  AutomationProperties.Name="{res:Text MainWindow_Configuracion}">
+            <Path Data="{StaticResource IconSettingsGeometry}" Style="{StaticResource IconGlyph}" />
+          </Button>
           <Grid VerticalAlignment="Center">
             <Button Style="{StaticResource IconButton}"
                     Command="{Binding OpenNotificationsCommand}"
@@ -410,45 +482,6 @@
                          VerticalAlignment="Center" />
             </Border>
           </Grid>
-          <Button Style="{StaticResource IconButton}"
-                  Command="{Binding RefreshCommand}"
-                  ToolTip="{res:Text MainWindow_ActualizarF5}"
-                  AutomationProperties.Name="{res:Text MainWindow_Actualizar}">
-            <Path Data="{StaticResource IconRefreshGeometry}" Style="{StaticResource IconGlyph}" />
-          </Button>
-          <Button Style="{StaticResource IconButton}"
-                  Command="{Binding ToggleThemeCommand}"
-                  ToolTip="{Binding ThemeButtonText}"
-                  AutomationProperties.Name="{res:Text MainWindow_CambiarTema}">
-            <Grid>
-              <Path Data="{StaticResource IconSunGeometry}"
-                    Style="{StaticResource IconGlyph}"
-                    Visibility="{Binding IsDarkTheme, Converter={StaticResource BoolToVisibility}}" />
-              <Path Data="{StaticResource IconMoonGeometry}"
-                    Style="{StaticResource IconGlyph}"
-                    Visibility="{Binding IsDarkTheme, Converter={StaticResource InverseBoolToVisibility}}" />
-            </Grid>
-          </Button>
-          <Border Style="{StaticResource ChipBorder}"
-                  VerticalAlignment="Center"
-                  Margin="0,0,6,0"
-                  ToolTip="{res:Text MainWindow_TuCuentaPuedeConsultarElInventario}"
-                  Visibility="{Binding IsReadOnlyAccount, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{res:Text MainWindow_SoloLectura}" FontSize="11" />
-          </Border>
-          <Button Style="{StaticResource IconButton}"
-                  Command="{Binding OpenSecurityCommand}"
-                  Visibility="{Binding CanManageSecurity, Converter={StaticResource BoolToVisibility}}"
-                  ToolTip="{res:Text MainWindow_SeguridadYRespaldo}"
-                  AutomationProperties.Name="{res:Text MainWindow_SeguridadYRespaldo}">
-            <Path Data="{StaticResource IconShieldGeometry}" Style="{StaticResource IconGlyph}" />
-          </Button>
-          <Button Style="{StaticResource IconButton}"
-                  Command="{Binding OpenPreferencesCommand}"
-                  ToolTip="{res:Text MainWindow_Configuracion}"
-                  AutomationProperties.Name="{res:Text MainWindow_Configuracion}">
-            <Path Data="{StaticResource IconSettingsGeometry}" Style="{StaticResource IconGlyph}" />
-          </Button>
           <Button Style="{StaticResource IconButton}"
                   Margin="0"
                   Command="{Binding ChangePasswordCommand}"
@@ -1497,6 +1530,8 @@
 
                   <Rectangle x:Name="PlanSelectionRectangle"
                              Visibility="Collapsed"
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Top"
                              Fill="{DynamicResource PlanSelectionBrush}"
                              Opacity="0.15"
                              Stroke="{DynamicResource PlanSelectionBrush}"
