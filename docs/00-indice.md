@@ -1,4 +1,4 @@
-# 00 · Índice, visión y alcance
+﻿# 00 · Índice, visión y alcance
 
 *Proyecto Inventario del Hogar · Documento 00 · v0.1 · 13 de octubre de 2026*
 
@@ -27,6 +27,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | 13 | [Planificación y lista de tareas](13-planificacion.md) | Fases, tareas con casillas, horas, hitos, riesgos |
 | 14 | [Reglas de desarrollo para agentes](14-reglas-agentes.md) | Autonomía, flujo, estándares, definición de terminado |
 | 15 | [Registro de decisiones (ADR)](15-adr.md) | Decisiones y su motivo (cada una también en `adr/`) |
+| 16 | [Servidor en la nube](16-servidor-nube.md) | Docker, PostgreSQL, cambio entre local y nube, operación (T-15.03) |
 | — | `../AGENTS.md` | Resumen para agentes, en la raíz del repositorio |
 
 ## 3. Por dónde empezar

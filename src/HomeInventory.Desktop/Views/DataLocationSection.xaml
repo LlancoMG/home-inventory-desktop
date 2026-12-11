@@ -1,0 +1,87 @@
+﻿<UserControl x:Class="HomeInventory.Desktop.Views.DataLocationSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:HomeInventory.Desktop.Resources">
+  <!-- Ubicación de los datos: esta PC o PostgreSQL en la nube (T-15.03) -->
+  <Border Style="{StaticResource DetailSection}" Margin="0,0,0,14">
+    <StackPanel>
+      <TextBlock Text="{res:Text DataLocation_Titulo}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+      <TextBlock Text="{res:Text DataLocation_Explicacion}"
+                 Style="{StaticResource MutedText}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,8" />
+      <TextBlock x:Name="CurrentText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+      <TextBlock Text="{res:Text DataLocation_Servidor}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+      <DockPanel Margin="0,0,0,8">
+        <TextBox x:Name="PortBox"
+                 DockPanel.Dock="Right"
+                 Width="80"
+                 Margin="8,0,0,0"
+                 AutomationProperties.Name="{res:Text DataLocation_Puerto}" />
+        <TextBox x:Name="HostBox" AutomationProperties.Name="{res:Text DataLocation_Servidor}" />
+      </DockPanel>
+      <Grid Margin="0,0,0,8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="8" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="{res:Text DataLocation_Base}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox x:Name="DatabaseBox" AutomationProperties.Name="{res:Text DataLocation_Base}" />
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="{res:Text DataLocation_Usuario}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox x:Name="UserBox" AutomationProperties.Name="{res:Text DataLocation_Usuario}" />
+        </StackPanel>
+      </Grid>
+      <TextBlock Text="{res:Text DataLocation_Contrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+      <PasswordBox x:Name="PasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text DataLocation_Contrasena}" />
+      <TextBlock Text="{res:Text DataLocation_ClaveDeDatos}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,4" />
+      <PasswordBox x:Name="DataKeyBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text DataLocation_ClaveDeDatos}" />
+      <TextBlock Text="{res:Text DataLocation_Certificado}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+      <DockPanel Margin="0,0,0,4">
+        <Button x:Name="ClearCertificateButton"
+                DockPanel.Dock="Right"
+                Content="{res:Text DataLocation_Quitar}"
+                Style="{StaticResource GhostButton}"
+                Margin="8,0,0,0"
+                Click="OnClearCertificateClick" />
+        <Button x:Name="PickCertificateButton"
+                DockPanel.Dock="Right"
+                Content="{res:Text DataLocation_Elegir}"
+                Style="{StaticResource BaseButton}"
+                Margin="8,0,0,0"
+                Click="OnPickCertificateClick" />
+        <TextBox x:Name="CertificateBox" IsReadOnly="True" AutomationProperties.Name="{res:Text DataLocation_Certificado}" />
+      </DockPanel>
+      <TextBlock x:Name="CertificateHintText"
+                 Text="{res:Text DataLocation_SinCertificado}"
+                 Style="{StaticResource MutedText}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,10" />
+
+      <WrapPanel>
+        <Button x:Name="TestButton"
+                Content="{res:Text DataLocation_ProbarConexion}"
+                Style="{StaticResource BaseButton}"
+                Margin="0,0,8,8"
+                Click="OnTestClick" />
+        <Button x:Name="MoveToCloudButton"
+                Content="{res:Text DataLocation_PasarALaNube}"
+                Style="{StaticResource PrimaryButton}"
+                Margin="0,0,8,8"
+                Click="OnMoveToCloudClick" />
+        <Button x:Name="MoveToLocalButton"
+                Content="{res:Text DataLocation_VolverALocal}"
+                Style="{StaticResource PrimaryButton}"
+                Margin="0,0,8,8"
+                Visibility="Collapsed"
+                Click="OnMoveToLocalClick" />
+      </WrapPanel>
+      <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Margin="0,0,0,6" Visibility="Collapsed" />
+      <TextBlock x:Name="StatusText" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+  </Border>
+</UserControl>

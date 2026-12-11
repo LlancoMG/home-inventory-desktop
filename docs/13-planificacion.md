@@ -229,8 +229,7 @@ Depende de F1–F4. Es opcional y no bloquea M5. Desde ADR-024 es el único acce
 
 ### F15 · Futuro (sin estimar)
 
-- [ ] **T-15.02** Reportes en PDF · C
-- [ ] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube · C
+- [x] **T-15.03** Servidor `HomeInventory.Server` en Docker con PostgreSQL y nube; elegir y cambiar entre local y nube migrando los datos; en la nube el bot y los avisos corren siempre en el servidor · C · Claude (2026-12-11; ADR-026, documento 16. Falta la prueba contra un PostgreSQL real, a cargo del usuario)
 - [ ] **T-15.04** Multihogar y preparación para comercializar (documento 10, sección 6) · C
 
 ## 6. Riesgos y mitigaciones

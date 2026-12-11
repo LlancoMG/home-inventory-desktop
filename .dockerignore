@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+artifacts/
+tests/
+deploy/server/secrets/
+deploy/server/certs/
+deploy/server/backups/
+.git/
+.vs/

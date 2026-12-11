@@ -1,4 +1,4 @@
-# 10 · Seguridad y privacidad
+﻿# 10 · Seguridad y privacidad
 
 *Proyecto Inventario del Hogar · Documento 10 de 15 · v0.1 · 13 de octubre de 2026*
 
@@ -95,6 +95,18 @@ El asistente amplía la superficie de ataque: recibe mensajes de una red externa
 Implementado en `T-14.06` (2026-12-07): `DpapiAssistantSecretStore` aplica DPAPI con entropía distinta para el token y la clave y escribe con archivo temporal; `AssistantSecretRules` valida formato y enmascara solo los últimos cuatro caracteres; `JsonAssistantAccessStore` persiste la lista blanca sin secretos; `AssistantPairingService` usa `RandomNumberGenerator`, vence a los 10 minutos y limita intentos por chat y usuario; `AssistantMessageGuard` no revela si un chat existe cuando el remitente no coincide; `AssistantRateLimiter` y `FileAssistantAuditLog` viven en memoria y en disco local respectivamente. `AssistantHostService` se detiene ante `409` o token inválido, y asigna la autoría con la cuenta vinculada o la de sesión.
 
 Implementado en `T-14.08` (2026-12-08): `AssistantTextLoadPlanner` no interpreta como alta las frases que no lo son y `AssistantTextLoadHandler` exige la confirmación antes de crear el artículo; los seis datos opcionales se aplican después con casos de uso acotados. `AssistantMealHandler` filtra los alimentos por categorías afines, descarta los que no tienen stock y envía al modelo solo nombre, cantidad, unidad y vencimiento, con la misma validación de esquema, límites y reintentos. `GeminiAssistantModel.SuggestMealsAsync` no recibe ubicaciones ni identificadores y sus resultados no se persisten.
+
+## 5 bis. Modo nube (T-15.03, implementado)
+
+- **Transporte:** PostgreSQL acepta conexiones externas solo con TLS 1.2 o superior y SCRAM-SHA-256; cualquier otra conexión externa se rechaza en `pg_hba.conf`. Si se elige el certificado de la CA propia del servidor, la PC lo verifica con `VerifyFull`; si no, solo cifra (`Require`) y Ajustes lo advierte.
+- **Clave de datos de la nube (AES-256):**
+  - Cifra con AES-GCM las fotos (`photo_blobs`), el token del bot, la clave de Gemini y el código de vinculación (`app_settings`).
+  - En el servidor llega como Docker secret; en la PC se guarda con DPAPI (`data-location.dpapi`), junto con la contraseña de PostgreSQL.
+  - Una marca cifrada (`cloud.key_check`) detecta una clave equivocada antes de escribir nada.
+- **Datos sin cifrado propio:** el resto de la base no se cifra a nivel de aplicación. Se recomienda un disco cifrado en la VM.
+- **Respaldos:** el servicio `backup` hace un `pg_dump` diario y conserva 7 días.
+- **Migración entre local y nube:** solo la hace un administrador, con confirmación. No borra el origen, no genera auditoría falsa y no registra secretos.
+- **Asistente:** el bot del servidor aplica las mismas reglas (lista blanca, límites y confirmaciones). La PC deja de hacer long polling para no competir con él.
 
 ## 6. Si el proyecto se comercializa
 

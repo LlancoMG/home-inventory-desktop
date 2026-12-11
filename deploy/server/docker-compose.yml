@@ -1,0 +1,114 @@
+# Inventario del Hogar en la nube (T-15.03). Guía: docs/16-servidor-nube.md
+#
+# Antes del primer arranque (en la carpeta deploy/server):
+#   ./new-secrets.sh                      # contraseña de PostgreSQL y clave de datos
+#   ./new-certificates.sh mi.servidor.com # certificado TLS (nombre o IP pública)
+#   docker compose up -d --build
+#
+# Puerto público: solo 5432 (PostgreSQL), siempre con TLS y contraseña (SCRAM).
+name: home-inventory
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: home_inventory
+      POSTGRES_USER: home_inventory
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/postgresql/certs/server.crt
+      - -c
+      - ssl_key_file=/etc/postgresql/certs/server.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./certs/server.crt:/etc/postgresql/certs/server.crt:ro
+      - ./certs/server.key:/etc/postgresql/certs/server.key:ro
+    ports:
+      - "${POSTGRES_PUBLIC_PORT:-5432}:5432"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U home_inventory -d home_inventory"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+    image: home-inventory-server:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HI_DB_HOST: postgres
+      HI_DB_PORT: "5432"
+      HI_DB_NAME: home_inventory
+      HI_DB_USER: home_inventory
+      HI_DB_PASSWORD_FILE: /run/secrets/postgres_password
+      HI_DATA_KEY_FILE: /run/secrets/data_key
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+    secrets:
+      - postgres_password
+      - data_key
+    volumes:
+      - server-data:/data
+    networks: [internal]
+
+  # Respaldo diario con pg_dump; conserva los últimos 7 días.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: home_inventory
+      PGUSER: home_inventory
+      PGPASSFILE: /tmp/.pgpass
+    secrets:
+      - postgres_password
+    volumes:
+      - ./backups:/backups
+    networks: [internal]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        printf 'postgres:5432:home_inventory:home_inventory:%s\n' "$$(cat /run/secrets/postgres_password)" > /tmp/.pgpass
+        chmod 600 /tmp/.pgpass
+        while true; do
+          stamp=$$(date +%Y%m%d-%H%M%S)
+          pg_dump -Fc -f "/backups/home_inventory-$$stamp.dump" && echo "Respaldo $$stamp listo"
+          find /backups -name 'home_inventory-*.dump' -mtime +7 -delete
+          sleep 86400
+        done
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  data_key:
+    file: ./secrets/data_key
+
+volumes:
+  postgres-data:
+  server-data:
+
+networks:
+  internal:

@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HomeInventory.Infrastructure.Persistence;
 
-public sealed class AppDbContext : DbContext, IAppDbContext
+public class AppDbContext : DbContext, IAppDbContext
 {
     public AppDbContext(
         DbContextOptions<AppDbContext> options,
@@ -28,6 +28,27 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         HouseholdId = household_id;
         CurrentUserId = current_user_id;
     }
+
+    /// <summary>
+    /// Para el contexto de PostgreSQL (<see cref="PostgresAppDbContext"/>), que
+    /// comparte el modelo pero tiene sus propias migraciones.
+    /// </summary>
+    protected AppDbContext(
+        DbContextOptions options,
+        Guid household_id,
+        Guid? current_user_id) : base(options)
+    {
+        HouseholdId = household_id;
+        CurrentUserId = current_user_id;
+    }
+
+    /// <summary>
+    /// Copia masiva al migrar entre local y nube: las filas se guardan tal cual,
+    /// sin aplicar roles, autoría ni auditoría, porque no son cambios del usuario.
+    /// </summary>
+    public bool IsBulkImport { get; init; }
+
+    public bool IsPostgres => Database.ProviderName == PostgresAppDbContext.provider_name;
 
     public Guid HouseholdId { get; }
 
@@ -71,6 +92,11 @@ public sealed class AppDbContext : DbContext, IAppDbContext
 
     public override int SaveChanges(bool accept_all_changes_on_success)
     {
+        if (IsBulkImport)
+        {
+            return base.SaveChanges(accept_all_changes_on_success);
+        }
+
         EnforceRole(LoadCurrentRole());
         StampAuthorship();
         AppendAuditEntries();
@@ -84,6 +110,11 @@ public sealed class AppDbContext : DbContext, IAppDbContext
         bool accept_all_changes_on_success,
         CancellationToken cancellation_token = default)
     {
+        if (IsBulkImport)
+        {
+            return await base.SaveChangesAsync(accept_all_changes_on_success, cancellation_token);
+        }
+
         EnforceRole(await LoadCurrentRoleAsync(cancellation_token));
         StampAuthorship();
         AppendAuditEntries();

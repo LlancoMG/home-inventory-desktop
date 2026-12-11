@@ -446,6 +446,7 @@ public partial class PreferencesPanel : UserControl, IPanelContent
     private static string DisplayState(AssistantHostState state) => state switch
     {
         AssistantHostState.Running => "activo",
+        AssistantHostState.Remote => "en el servidor de la nube",
         AssistantHostState.Disabled => "desactivado",
         AssistantHostState.MissingCredentials => "faltan credenciales",
         AssistantHostState.Error => "con error",

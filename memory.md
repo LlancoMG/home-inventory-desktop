@@ -20,6 +20,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 - Migraciones aditivas. La migración `AddWallPerimeterInitialization` usa `WallPerimeterInitialized` para no regenerar perímetros de habitaciones que el usuario dejó vacíos deliberadamente.
 - Asistente opcional (F14) dentro del proceso WPF: Telegram por long polling y Gemini por HTTPS, sin puertos nuevos. Application define intenciones y puertos; Infrastructure implementa el gateway de Telegram (`getUpdates`, botones, fotos y audios, `getFile` y deduplicación en `telegram.lastsync.json`), el cliente de Gemini con esquemas JSON cerrados, validación local, dos llamadas simultáneas y reintentos, y DPAPI; Desktop aloja el ciclo de vida. Toda escritura se confirma en el chat; las fotos se reencodifican sin EXIF; de cada foto solo se guarda, cifrado, el recorte de cada artículo nuevo (T-14.12) y los audios se descartan.
 - Documentación y textos en español; identificadores en inglés. Seguir `AGENTS.md` y `docs/14-reglas-agentes.md`.
+- Modo nube (T-15.03, ADR-026): `IInventoryStore`; host del bot y alertas en `Infrastructure/Hosting`; `PostgresAppDbContext` con migraciones propias; `items_search`/`photo_blobs`/`app_settings`; clave de datos (Docker secret / DPAPI `data-location.dpapi`); en la nube la PC no hace polling (`Remote`) ni alertas; Postgres público solo TLS.
 - UI: todo estilo/color sale de `Themes/` (doc 07 §8.1); claves idénticas en ambos temas. 3D: separación por anidamiento y por `Guid`, translúcidos al final.
 
 ## 3. Funcionalidad principal implementada en Desktop
@@ -46,7 +47,8 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
 - F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
-- F11 terminada: T-11.01 a T-11.05 y T-11.07; T-11.06 (TOTP) retirada. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
+- F11 terminada (T-11.06 TOTP retirada). F5, F6 y F13 se retiraron (ADR-024).
+- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha, falta probarla con PostgreSQL real (sin Docker en esta PC); sigue T-15.04 (multihogar con selector, aislamiento y borradores legales).
 
 ## 6. Historial de cambios
 
@@ -54,12 +56,6 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 |---|---|
 | 2026-10-14–12-04 | Base del producto (dominio, casos de uso, interfaz, plano 2D/3D) y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
-| 2026-12-10 | T-10.02 (asas, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`), plano 2D, clic por niveles, T-12.07 (paneles desplegables), T-9.12 y T-14.13 (préstamos desde el chat). |
-| 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias diarias); roles `AddUserRoles` y alta con rol; auditoría `AddAuditEntries`; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
-| 2026-12-10 | T-14.07 (`AssistantEndToEndTests`, 14 pruebas sin red) y T-10.05 (historial único 2D/3D, `PlanHistoryText`). |
-| 2026-12-10 | T-12.01 (`PerformanceBudgetTests`, alertas 57,5 s → 1,3 s), T-12.02 (Serilog, «Registro de errores») y T-12.03 (`Strings.resx`, accesibilidad, contraste AA). |
-| 2026-12-10 | T-12.04: Velopack, solo instalador (ADR-025); una sola copia (`SingleInstanceGuard`). |
-| 2026-12-10 | T-12.08: barra por uso, panel «Artículos», `AuditPanel` aparte y recuadro 2D desde el clic. |
-| 2026-12-11 | T-12.09 (`ThemedCalendar`, auditoría de a 200, borrar préstamos devueltos) y T-14.14 (`AssistantNotificationDigest`: un mensaje con los avisos nuevos cada 15 s, cursor por chat). |
-| 2026-12-11 | T-11.07: el admin edita nombre y restablece contraseña de otra cuenta (`UpdateUserProfileHandler`); «Crear cuenta» en el login solo con la base vacía. |
-| 2026-12-11 | T-14.15: listas por texto/voz al flujo múltiple; «🗂️ Elegir lugar de cada uno»; sumas junto al existente. |
+| 2026-12-10 | T-10.02, T-3.11, T-12.07, T-9.12, T-14.13; F11 (`PhotoCipher`, `MasterKeyRotation`, `BackupService`, roles, auditoría, Dependabot); T-14.07, T-10.05; T-12.01 a T-12.04 (Serilog, `Strings.resx`, Velopack ADR-025) y T-12.08. |
+| 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 (`UpdateUserProfileHandler`) y T-14.15 (lugar de cada artículo). |
+| 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |

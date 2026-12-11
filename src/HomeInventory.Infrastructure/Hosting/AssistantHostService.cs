@@ -4,13 +4,12 @@ using System.Net.Http;
 using HomeInventory.Application.Assistant;
 using HomeInventory.Application.Common;
 using HomeInventory.Application.Notifications;
-using HomeInventory.Desktop.Data;
 using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Gemini;
 using HomeInventory.Infrastructure.Storage;
 using HomeInventory.Infrastructure.Telegram;
 
-namespace HomeInventory.Desktop.Services;
+namespace HomeInventory.Infrastructure.Hosting;
 
 public enum AssistantHostState
 {
@@ -18,6 +17,8 @@ public enum AssistantHostState
     Disabled,
     MissingCredentials,
     Running,
+    /// <summary>Modo nube: el bot corre en el servidor, no en esta PC (T-15.03).</summary>
+    Remote,
     Error
 }
 
@@ -45,7 +46,7 @@ public sealed class AssistantHostService : IAsyncDisposable
     private static readonly TimeSpan summary_check_interval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan notification_check_interval = TimeSpan.FromSeconds(15);
 
-    private readonly InventoryDatabase _database;
+    private readonly IInventoryStore _database;
     private readonly IAssistantSecretStore _secrets;
     private readonly AssistantAccessService _access;
     private readonly AssistantPairingService _pairing;
@@ -75,7 +76,7 @@ public sealed class AssistantHostService : IAsyncDisposable
     private DateTimeOffset _next_notification_check = DateTimeOffset.MinValue;
 
     public AssistantHostService(
-        InventoryDatabase database,
+        IInventoryStore database,
         IAssistantSecretStore secrets,
         AssistantAccessService access,
         AssistantPairingService pairing,
@@ -84,8 +85,10 @@ public sealed class AssistantHostService : IAsyncDisposable
         IClock? clock = null,
         Func<string, ITelegramGateway>? gateway_factory = null,
         Func<string, string, IAssistantModel>? model_factory = null,
-        Guid? session_user_id = null)
+        Guid? session_user_id = null,
+        bool runs_remotely = false)
     {
+        RunsRemotely = runs_remotely;
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
         _access = access ?? throw new ArgumentNullException(nameof(access));
@@ -99,6 +102,12 @@ public sealed class AssistantHostService : IAsyncDisposable
     }
 
     public event EventHandler? StatusChanged;
+
+    /// <summary>
+    /// En modo nube la PC no hace long polling: Telegram admite un solo lector por
+    /// bot y ese lector es el servidor. Ajustes sigue pudiendo probar credenciales.
+    /// </summary>
+    public bool RunsRemotely { get; }
 
     public AssistantHostStatus Status
     {
@@ -119,6 +128,14 @@ public sealed class AssistantHostService : IAsyncDisposable
             {
                 return;
             }
+        }
+
+        if (RunsRemotely)
+        {
+            SetStatus(
+                AssistantHostState.Remote,
+                "El asistente corre en el servidor de la nube, también con esta PC apagada.");
+            return;
         }
 
         await _access.InitializeAsync(cancellation_token);

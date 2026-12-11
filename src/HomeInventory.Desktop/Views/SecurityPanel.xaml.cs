@@ -24,7 +24,8 @@ public partial class SecurityPanel : UserControl, IPanelContent
         Func<string?> pick_recovery_key_path,
         Action restart_application,
         Func<string, string?>? pick_backup_folder = null,
-        SessionService? session = null)
+        SessionService? session = null,
+        DataLocationService? data_location = null)
     {
         _security = security ?? throw new ArgumentNullException(nameof(security));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
@@ -35,6 +36,18 @@ public partial class SecurityPanel : UserControl, IPanelContent
         InitializeComponent();
         // Se engancha aquí y no en el XAML: la prueba de humo carga el XAML sin code-behind.
         MembersList.SelectionChanged += OnMemberSelectionChanged;
+
+        if (data_location is not null)
+        {
+            SectionsPanel.Children.Insert(0, new DataLocationSection(data_location, dialogs, restart_application));
+            if (data_location.IsCloud)
+            {
+                // La clave y los respaldos son de la base local; en la nube los
+                // respaldos los hace el servidor (docker-compose, pg_dump diario).
+                KeySection.Visibility = Visibility.Collapsed;
+                BackupSection.Visibility = Visibility.Collapsed;
+            }
+        }
     }
 
     public event EventHandler? CloseRequested;

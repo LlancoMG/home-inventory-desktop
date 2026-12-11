@@ -1504,4 +1504,49 @@ imagen aquí</value>
   <data name="LoginWindow_SinCuentaPideselaAUnAdministrador" xml:space="preserve">
     <value>¿Sin cuenta? Pídesela a un administrador del hogar.</value>
   </data>
+  <data name="DataLocation_Titulo" xml:space="preserve">
+    <value>UBICACIÓN DE LOS DATOS</value>
+  </data>
+  <data name="DataLocation_Explicacion" xml:space="preserve">
+    <value>En esta PC los datos viven en una base cifrada. En la nube viven en PostgreSQL (Docker) y el asistente de Telegram y los avisos siguen funcionando con la PC apagada. Al cambiar se copian todos los datos y la app se reinicia.</value>
+  </data>
+  <data name="DataLocation_Servidor" xml:space="preserve">
+    <value>Servidor (nombre o IP)</value>
+  </data>
+  <data name="DataLocation_Puerto" xml:space="preserve">
+    <value>Puerto</value>
+  </data>
+  <data name="DataLocation_Base" xml:space="preserve">
+    <value>Base de datos</value>
+  </data>
+  <data name="DataLocation_Usuario" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="DataLocation_Contrasena" xml:space="preserve">
+    <value>Contraseña de PostgreSQL</value>
+  </data>
+  <data name="DataLocation_ClaveDeDatos" xml:space="preserve">
+    <value>Clave de datos de la nube (del archivo de secretos del servidor)</value>
+  </data>
+  <data name="DataLocation_Certificado" xml:space="preserve">
+    <value>Certificado de la autoridad (CA) del servidor</value>
+  </data>
+  <data name="DataLocation_Elegir" xml:space="preserve">
+    <value>Elegir…</value>
+  </data>
+  <data name="DataLocation_Quitar" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="DataLocation_ProbarConexion" xml:space="preserve">
+    <value>Probar conexión</value>
+  </data>
+  <data name="DataLocation_PasarALaNube" xml:space="preserve">
+    <value>Pasar a la nube</value>
+  </data>
+  <data name="DataLocation_VolverALocal" xml:space="preserve">
+    <value>Volver a esta PC</value>
+  </data>
+  <data name="DataLocation_SinCertificado" xml:space="preserve">
+    <value>Sin certificado: la conexión se cifra, pero no se verifica la identidad del servidor.</value>
+  </data>
 </root>

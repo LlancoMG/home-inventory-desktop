@@ -8,7 +8,6 @@ using HomeInventory.Application.Common;
 using HomeInventory.Application.Items;
 using HomeInventory.Application.Loans;
 using HomeInventory.Application.Stock;
-using HomeInventory.Desktop.Data;
 using HomeInventory.Domain.Attachments;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Loans;
@@ -18,7 +17,7 @@ using HomeInventory.Domain.Stock;
 using HomeInventory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace HomeInventory.Desktop.Services;
+namespace HomeInventory.Infrastructure.Hosting;
 
 /// <summary>
 /// Adaptador de <see cref="IAssistantInventory"/> sobre la base local y los
@@ -80,12 +79,12 @@ public sealed class AssistantInventoryAdapter : IAssistantInventory
         "perro"
     ];
 
-    private readonly InventoryDatabase _database;
+    private readonly IInventoryStore _database;
     private readonly ICurrentUser _current_user;
     private readonly IClock _clock;
 
     public AssistantInventoryAdapter(
-        InventoryDatabase database,
+        IInventoryStore database,
         ICurrentUser? current_user = null,
         IClock? clock = null)
     {

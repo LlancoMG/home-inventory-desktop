@@ -54,6 +54,12 @@ public interface IAssistantAccessStore
 }
 
 /// <summary>
+/// Almacén que comparten varios procesos (modo nube: la PC y el servidor). El
+/// servicio relee antes de cada cambio para no pisar lo que guardó el otro.
+/// </summary>
+public interface ISharedAssistantAccessStore : IAssistantAccessStore;
+
+/// <summary>
 /// Estado en memoria de la lista blanca. Se carga al arrancar y se guarda en
 /// cada cambio; el host consulta <see cref="Find"/> sin tocar el disco.
 /// </summary>
@@ -95,6 +101,24 @@ public sealed class AssistantAccessService
                 return;
             }
 
+            _settings = Normalize(await _store.LoadAsync(cancellation_token));
+            _initialized = true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Vuelve a leer la lista guardada. En modo nube el servidor lo llama cada
+    /// pocos segundos para ver los chats que se agregaron desde la PC.
+    /// </summary>
+    public async Task RefreshAsync(CancellationToken cancellation_token = default)
+    {
+        await _gate.WaitAsync(cancellation_token);
+        try
+        {
             _settings = Normalize(await _store.LoadAsync(cancellation_token));
             _initialized = true;
         }
@@ -229,7 +253,13 @@ public sealed class AssistantAccessService
         await _gate.WaitAsync(cancellation_token);
         try
         {
-            var previous = _settings;
+            if (_store is ISharedAssistantAccessStore)
+            {
+                // Otro proceso (la PC o el servidor) pudo cambiarla: se parte de
+                // lo guardado para no pisar sus cambios con una copia vieja.
+                _settings = Normalize(await _store.LoadAsync(cancellation_token));
+            }
+
             var updated = Normalize(update(_settings));
             var save = await _store.SaveAsync(updated, cancellation_token);
             if (save.IsSuccess)

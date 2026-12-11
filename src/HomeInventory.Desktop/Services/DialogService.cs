@@ -34,6 +34,9 @@ public sealed class DialogService : IDialogService
         _security = security;
     }
 
+    /// <summary>Cambio entre esta PC y la nube (T-15.03); la raíz de composición lo asigna.</summary>
+    public DataLocationService? DataLocation { get; init; }
+
     public bool Confirm(string title, string message)
     {
         var owner = System.Windows.Application.Current?.MainWindow;
@@ -271,7 +274,7 @@ public sealed class DialogService : IDialogService
             return;
         }
 
-        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session);
+        var panel = new SecurityPanel(_security, this, PickRecoveryKeyPath, AppRestart.Restart, PickBackupFolder, _session, DataLocation);
         await host.ShowPanelAsync(new PanelRequest(
             PanelKeys.security, "Seguridad y respaldo", FindGeometry("IconShieldGeometry"), panel, 480, FullHeight: true));
     }

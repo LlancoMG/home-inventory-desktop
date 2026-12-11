@@ -15,6 +15,8 @@
          implícitos para no chocar con los tipos de WPF. -->
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
+    <!-- El host del asistente y las alertas viven en Infrastructure (T-15.03). -->
+    <Using Include="HomeInventory.Infrastructure.Hosting" />
   </ItemGroup>
   <ItemGroup>
     <!-- Icono de la app: recurso WPF para las ventanas y recurso incrustado
