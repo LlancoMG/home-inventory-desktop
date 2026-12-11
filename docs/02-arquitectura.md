@@ -96,7 +96,7 @@ Proyectos de prueba por capas adicionales y benchmarks siguen siendo posibilidad
 - **Fechas** siempre en UTC mediante `IClock`.
 - **Eliminación lógica** (`DeletedAtUtc`) y control de versiones por registro (`Version`).
 - **Todo dato pertenece a un hogar** (`HouseholdId`) desde el día uno, aunque hoy haya uno solo.
-- **Registros** de errores locales (`crash.log` y auditoría del asistente), sin telemetría hacia terceros.
+- **Registros** de errores locales (Serilog en `logs` de la carpeta de datos, T-12.02, y auditoría del asistente), sin telemetría hacia terceros.
 - **Textos de interfaz** en español.
 - **Integraciones externas** solo salientes (Telegram y Gemini por HTTPS); no abren puertos. La salida del modelo es datos no confiables: se valida contra un esquema cerrado y nunca escribe en la base sin confirmación humana.
 

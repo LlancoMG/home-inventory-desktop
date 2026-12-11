@@ -39,12 +39,12 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-14.07 (2026-12-10, Debug): 1.821 pruebas (Domain 1.058, Desktop 763) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Resultado tras T-12.04 (2026-12-10, Release): 1.872 pruebas (Domain 1.060, Desktop 812) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
-- F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; sigue T-12.05. T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
+- F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
 - F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
