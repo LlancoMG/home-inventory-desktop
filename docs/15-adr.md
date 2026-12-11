@@ -73,10 +73,13 @@ Consecuencias: ventajas, costos y riesgos.
 ### ADR-024 · Retiro del cliente móvil y de la API HTTP; Telegram como acceso remoto
 **Contexto:** el bot de Telegram ya cubre consultas y altas desde el celular; mantener además una app MAUI y una API duplicaba el esfuerzo. **Decisión:** se retiran el repositorio móvil, `HomeInventory.Api`, el contrato OpenAPI, JWT, Tailscale y la consulta de códigos de barras; la evaluación de alertas pasa a `AlertEvaluationService` en el escritorio. Reemplaza a ADR-004, 009, 011 y 018 a 021, que se eliminaron del registro. **Alternativas:** conservar la API sin cliente (puerto abierto y código sin uso) o mantener ambos clientes. **Consecuencias:** la PC no escucha conexiones entrantes; la tabla `refresh_tokens` se eliminó después con la migración `RemoveRefreshTokens`, con aprobación del usuario. Detalle en `docs/adr/024-retiro-movil-y-api.md`.
 
+### ADR-025 · Instalador con Velopack, sin búsqueda de actualizaciones (F12)
+**Contexto:** el hito M5 pide un instalador. El repositorio es privado, así que leer las Releases de GitHub exigiría guardar un token. **Decisión:** Velopack 1.2.161 (MIT), solo instalador, empaquetado con `tools/publish-release.ps1` (`win-x64` autocontenido, `vpk` como herramienta local). El id `HomeInventory` instala en `%LOCALAPPDATA%\HomeInventory`, separado de los datos. **Alternativas:** actualización automática desde carpeta o URL (queda para después), GitHub Releases (token), MSIX (certificado) e Inno Setup. **Consecuencias:** instalador de unos 97 MB sin firmar (SmartScreen puede advertir); cada versión nueva se instala con su `Setup.exe`. Detalle en `docs/adr/025-instalador-velopack.md`.
+
 ## 3. Decisiones pendientes
 
 - Constantes en minúsculas o MAYÚSCULAS (ADR-015).
-- Mecanismo de instalador: Velopack, MSIX o Inno Setup (F12).
+- Mecanismo de instalador (F12): resuelta el 2026-12-10 con ADR-025 (Velopack, solo instalador).
 - Si se habilita un proveedor local (por ejemplo, Ollama) como alternativa a Gemini (F14).
 
 ## 4. Documentos relacionados

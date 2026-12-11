@@ -372,6 +372,12 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 - **Errores no controlados:** un error en la interfaz se registra y muestra un aviso amable, sin detalle técnico, mientras la app sigue abierta (`UnhandledErrorPolicy`). Si llegan varios seguidos no se apilan avisos. Las tareas no observadas se registran y los errores fatales se escriben antes de cerrar. Si falla el arranque, el mensaje indica dónde quedó el detalle.
 - **Pantalla «Registro de errores»:** en Configuración, el botón «Ver registro de errores» abre `ErrorLogWindow`, con las últimas 300 entradas (por defecto solo errores; la casilla «Solo errores» muestra también avisos e información), el detalle técnico en letra de ancho fijo, «Copiar detalle», «Actualizar» y «Abrir carpeta». Lee los archivos compartidos, así funciona mientras la app escribe.
 
+### 8.5 Instalación y versión (T-12.04)
+
+- **Instalador:** `HomeInventory-win-Setup.exe`, generado con `tools/publish-release.ps1` (Velopack, ADR-025). Instala sin pedir permisos de administrador en `%LOCALAPPDATA%\HomeInventory`. Crea accesos directos en el escritorio y en el menú Inicio, que se quitan al desinstalar desde «Aplicaciones instaladas» de Windows. Los datos (`%LOCALAPPDATA%\InventarioDelHogar`) no se tocan al instalar, actualizar ni desinstalar.
+- **Versiones nuevas:** la app no busca actualizaciones. Se instala el `Setup.exe` de la versión nueva encima de la anterior.
+- **Versión instalada:** se ve al final de Configuración («Inventario del Hogar, versión X.Y.Z») y queda en el registro al iniciar.
+
 ## 9. Experiencia de uso
 
 - Atajos: `Ctrl+K` buscar, `Ctrl+N` nuevo artículo, `Ctrl+Shift+N` nuevo espacio, `Supr` eliminar con confirmación, `Ctrl+Z/Y`, `F5` actualizar, `Esc` cerrar. En el plano 2D: `WASD` desplaza, `Q`/`E` giran la vista, `F` ajusta la vista, `V`/`R`/`O`/`P` eligen herramienta, `M` activa Paredes y `Mayús+P` la herramienta de puertas. Con Paredes, `Esc` cancela la cadena; con Rectángulo, Óvalo o Polígono, `Esc` descarta el borrador.

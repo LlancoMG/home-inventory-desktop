@@ -39,7 +39,7 @@ public partial class App : System.Windows.Application
         try
         {
             AppLog.Configure(AppLog.ResolveLogsDirectory(DesktopPaths.ResolveDataDirectory()));
-            AppLog.Information("App", $"Inicio de la versión {typeof(App).Assembly.GetName().Version}.");
+            AppLog.Information("App", $"Inicio de la versión {AppVersionInfo.Current}.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -6,6 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>HomeInventory.Desktop</RootNamespace>
+    <!-- Program.Main corre los ganchos de Velopack antes de crear la App. -->
+    <StartupObject>HomeInventory.Desktop.Program</StartupObject>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -26,6 +28,8 @@
     <!-- Registros locales rotativos (T-12.02, Apache-2.0, aprobado por el usuario). -->
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Sinks.File" />
+    <!-- Instalador sin búsqueda de actualizaciones (T-12.04, MIT, aprobado por el usuario). -->
+    <PackageReference Include="Velopack" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />

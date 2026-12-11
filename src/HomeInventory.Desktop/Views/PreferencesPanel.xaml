@@ -158,6 +158,10 @@
                 MinWidth="200"
                 Click="OnErrorLogClick" />
 
+        <TextBlock x:Name="VersionText"
+                   Style="{StaticResource MutedText}"
+                   Margin="0,18,0,0" />
+
         <TextBlock x:Name="ErrorText"
                    Foreground="{DynamicResource DangerBrush}"
                    TextWrapping="Wrap"
