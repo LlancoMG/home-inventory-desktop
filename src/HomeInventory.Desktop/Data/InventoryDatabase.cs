@@ -3,6 +3,8 @@ using System.IO;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Households;
 using HomeInventory.Infrastructure.Backup;
+using HomeInventory.Infrastructure.Cloud;
+using HomeInventory.Infrastructure.Hosting;
 using HomeInventory.Infrastructure.Persistence;
 using HomeInventory.Infrastructure.Security;
 using HomeInventory.Infrastructure.Storage;
@@ -15,7 +17,7 @@ namespace HomeInventory.Desktop.Data;
 /// Prepara la base local cifrada (SQLCipher) y expone una fábrica de contextos.
 /// La clave maestra se protege con DPAPI; nunca se guarda en texto plano.
 /// </summary>
-public sealed class InventoryDatabase
+public sealed class InventoryDatabase : IInventoryStore
 {
     private const string database_file_name = "inventory.db";
     private const string household_file_name = "household.id";
@@ -34,7 +36,7 @@ public sealed class InventoryDatabase
     {
         DataDirectory = data_directory;
         DatabasePath = database_path;
-        HouseholdId = household_id;
+        LocalHouseholdId = household_id;
         _master_key = master_key;
         _options = options;
         _connection_string = connection_string;
@@ -42,9 +44,17 @@ public sealed class InventoryDatabase
 
     public string DataDirectory { get; }
 
+    /// <summary>Base local (SQLCipher). En modo nube queda sin uso hasta volver a local.</summary>
     public string DatabasePath { get; }
 
-    public Guid HouseholdId { get; }
+    public Guid HouseholdId => Cloud?.HouseholdId ?? LocalHouseholdId;
+
+    public Guid LocalHouseholdId { get; }
+
+    /// <summary>Datos en PostgreSQL (T-15.03); <c>null</c> en modo local.</summary>
+    public CloudInventoryStore? Cloud { get; private init; }
+
+    public bool IsCloud => Cloud is not null;
 
     /// <summary>
     /// Resultado de la rotación de clave aplicada al iniciar, si había una.
@@ -67,10 +77,16 @@ public sealed class InventoryDatabase
         SqliteConnection.ClearPool(connection);
     }
 
+    /// <param name="force_local">
+    /// Abre la base local aunque esté elegida la nube (por ejemplo si el servidor
+    /// no responde y el usuario decide trabajar con la copia local en esta sesión).
+    /// </param>
+    /// <exception cref="CloudUnavailableException">La nube está elegida y no responde.</exception>
     public static async Task<InventoryDatabase> InitializeAsync(
         string? data_directory = null,
         bool seed_demo_data = true,
-        CancellationToken cancellation_token = default)
+        CancellationToken cancellation_token = default,
+        bool force_local = false)
     {
         // SQLCipher se inicializa antes de abrir cualquier conexión.
         SQLitePCL.Batteries_V2.Init();
@@ -106,30 +122,111 @@ public sealed class InventoryDatabase
             .UseSqlite(connection_string)
             .Options;
 
+        var location = force_local ? DataLocation.Local : new DataLocationStore(directory).Load();
+        var cloud = location.IsCloud
+            ? new CloudInventoryStore(location.Cloud!, directory, location.CloudHouseholdId!.Value)
+            : null;
+
         var database = new InventoryDatabase(directory, database_path, household_id, master_key, options, connection_string)
         {
             KeyRotation = key_rotation,
-            Restore = restore
+            Restore = restore,
+            Cloud = cloud
         };
-        await database.MigrateAndSeedAsync(seed_demo_data, cancellation_token);
+
+        // La base local se mantiene al día también en modo nube: es el destino
+        // si el usuario vuelve a local. Los datos de ejemplo solo van a una base nueva en local.
+        await database.MigrateAndSeedAsync(seed_demo_data && cloud is null, cancellation_token);
+        if (cloud is not null)
+        {
+            var prepared = await cloud.PrepareAsync(cancellation_token);
+            if (prepared.IsFailure)
+            {
+                throw new CloudUnavailableException(prepared.Error!.Message);
+            }
+        }
+
         return database;
     }
 
     public AppDbContext CreateContext(Guid? current_user_id = null) =>
-        new(_options, HouseholdId, current_user_id);
+        Cloud?.CreateContext(current_user_id) ?? CreateLocalContext(current_user_id);
 
     public IPhotoStorageService CreatePhotoStorageService() =>
-        new EncryptedPhotoStorageService(DataDirectory, _master_key);
+        Cloud?.CreatePhotoStorageService() ?? new EncryptedPhotoStorageService(DataDirectory, _master_key);
+
+    private AppDbContext CreateLocalContext(Guid? current_user_id = null) =>
+        new(_options, LocalHouseholdId, current_user_id);
+
+    /// <summary>Base local como origen o destino de una migración (sin auditoría ni roles).</summary>
+    public MigrationEndpoint CreateLocalMigrationEndpoint()
+    {
+        var photos = new EncryptedPhotoStorageService(DataDirectory, _master_key);
+        return new MigrationEndpoint(
+            household_id => new AppDbContext(_options, household_id) { IsBulkImport = true },
+            photos,
+            photos);
+    }
+
+    /// <summary>
+    /// Aparta la base local actual (se renombra, no se borra) y crea una vacía con
+    /// el esquema al día, como destino de una migración desde la nube.
+    /// </summary>
+    /// <returns>Ruta de la base apartada.</returns>
+    public async Task<string> ArchiveLocalDatabaseAsync(CancellationToken cancellation_token = default)
+    {
+        ClearPool();
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var archived_path = Path.Combine(DataDirectory, $"inventory.before-local-{stamp}.db");
+        MoveDatabaseFiles(DatabasePath, archived_path);
+
+        await using var db_context = CreateLocalContext();
+        await db_context.Database.MigrateAsync(cancellation_token);
+        return archived_path;
+    }
+
+    /// <summary>Deshace <see cref="ArchiveLocalDatabaseAsync"/> si la migración falló.</summary>
+    public void RestoreArchivedLocalDatabase(string archived_path)
+    {
+        ClearPool();
+        foreach (var suffix in database_file_suffixes)
+        {
+            if (File.Exists(DatabasePath + suffix))
+            {
+                File.Delete(DatabasePath + suffix);
+            }
+        }
+
+        MoveDatabaseFiles(archived_path, DatabasePath);
+    }
+
+    public void SaveLocalHouseholdId(Guid household_id) =>
+        File.WriteAllText(
+            Path.Combine(DataDirectory, household_file_name),
+            household_id.ToString("D", CultureInfo.InvariantCulture));
+
+    private static readonly string[] database_file_suffixes = [string.Empty, "-wal", "-shm"];
+
+    private static void MoveDatabaseFiles(string from_path, string to_path)
+    {
+        foreach (var suffix in database_file_suffixes)
+        {
+            if (File.Exists(from_path + suffix))
+            {
+                File.Move(from_path + suffix, to_path + suffix);
+            }
+        }
+    }
 
     private async Task MigrateAndSeedAsync(bool seed_demo_data, CancellationToken cancellation_token)
     {
-        await using var db_context = CreateContext();
+        await using var db_context = CreateLocalContext();
         await db_context.Database.MigrateAsync(cancellation_token);
 
         var household = await db_context.Households.SingleOrDefaultAsync(cancellation_token);
         if (household is null)
         {
-            var create_result = Household.Create(HouseholdId, "Mi hogar");
+            var create_result = Household.Create(LocalHouseholdId, "Mi hogar");
             if (!create_result.IsSuccess)
             {
                 throw new InvalidOperationException(create_result.Error!.Message);

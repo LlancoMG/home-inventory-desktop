@@ -1,4 +1,4 @@
-# 15 · Registro de decisiones (ADR)
+﻿# 15 · Registro de decisiones (ADR)
 
 *Proyecto Inventario del Hogar · Documento 15 de 15 · v0.1 · 13 de octubre de 2026*
 
@@ -75,6 +75,9 @@ Consecuencias: ventajas, costos y riesgos.
 
 ### ADR-025 · Instalador con Velopack, sin búsqueda de actualizaciones (F12)
 **Contexto:** el hito M5 pide un instalador. El repositorio es privado, así que leer las Releases de GitHub exigiría guardar un token. **Decisión:** Velopack 1.2.161 (MIT), solo instalador, empaquetado con `tools/publish-release.ps1` (`win-x64` autocontenido, `vpk` como herramienta local). El id `HomeInventory` instala en `%LOCALAPPDATA%\HomeInventory`, separado de los datos. **Alternativas:** actualización automática desde carpeta o URL (queda para después), GitHub Releases (token), MSIX (certificado) e Inno Setup. **Consecuencias:** instalador de unos 97 MB sin firmar (SmartScreen puede advertir); cada versión nueva se instala con su `Setup.exe`. Detalle en `docs/adr/025-instalador-velopack.md`.
+
+### ADR-026 · Modo nube: servidor Docker con PostgreSQL, elegible y reversible (F15)
+**Contexto:** el bot y los avisos solo funcionaban con la PC encendida; el usuario quiere elegir entre local y nube, migrar los datos en ambos sentidos y que en la nube el bot corra siempre. **Decisión:** EF Core directo contra PostgreSQL con TLS público obligatorio (sin API, se mantiene ADR-024); `PostgresAppDbContext` con migraciones propias; `HomeInventory.Server` (worker Linux en Docker) corre el bot, los avisos y la sincronización de Ajustes; fotos y secretos del bot cifrados con una clave de datos que llega como Docker secret y en la PC se guarda con DPAPI; `InventoryDataMigrator` copia todo sin borrar el origen. Paquetes aprobados: Npgsql EF Core, Microsoft.Extensions.Hosting y los nativos Linux de SkiaSharp. **Alternativas:** Tailscale sin puerto público, API HTTP, MinIO para fotos, sincronización bidireccional. **Consecuencias:** bot 24 h; en modo nube la PC necesita red; el puerto 5432 queda expuesto con TLS y SCRAM; perder la clave de datos deja ilegibles fotos y ajustes del bot. Detalle en `docs/adr/026-servidor-nube-postgres.md` y guía en `docs/16-servidor-nube.md`.
 
 ## 3. Decisiones pendientes
 

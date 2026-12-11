@@ -1,4 +1,4 @@
-# 05 · Capa de datos
+﻿# 05 · Capa de datos
 
 *Proyecto Inventario del Hogar · Documento 05 de 15 · v0.1 · 13 de octubre de 2026*
 
@@ -155,6 +155,22 @@ La consulta a Open Food Facts (`T-6.10`) no modificaba el esquema y se retiró c
 | Fotos | carpeta local | Almacenamiento de objetos (MinIO, S3, Blob) |
 
 Se mantiene el mismo modelo de dominio y las mismas migraciones lógicas; solo cambia Infrastructure.
+
+**Implementado en T-15.03 (2026-12-11, ADR-026, documento 16):**
+
+- **Contexto y esquema:** `PostgresAppDbContext` hereda el modelo de `AppDbContext` y tiene migraciones propias en `Persistence/Postgres/Migrations`:
+  - `InitialPostgres`, generada con `dotnet ef migrations add ... --context PostgresAppDbContext`.
+  - `AddCloudSupportTables`, escrita a mano, con las tablas `items_search`, `photo_blobs` y `app_settings`.
+- **Búsqueda:** `items_search` guarda un `tsvector` con configuración `simple` y `unaccent`, con prefijo en cada palabra y todas obligatorias. `Fts5SearchService` elige el SQL según el proveedor (`PostgresItemSearch`).
+- **Fotos:** `DatabasePhotoStorageService` las guarda en `photo_blobs`, cifradas con AES-GCM usando la clave de datos de la nube. Las rutas tienen el prefijo `db/`.
+- **Tipos y conversiones:** los decimales siguen guardándose como texto y las fechas de auditoría como ticks, con las mismas conversiones que en SQLite. Así las dos bases son equivalentes para el migrador.
+- **Migración entre bases:** `InventoryDataMigrator` copia de una base a otra, en cualquier sentido:
+  - todas las tablas, en orden de dependencias y con `IgnoreQueryFilters`, en lotes de 500;
+  - con contextos `IsBulkImport`, que no aplican roles, autoría ni auditoría;
+  - las fotos, vueltas a cifrar con la clave de destino;
+  - al final reconstruye el índice de búsqueda.
+
+  Si la copia falla, vacía el destino. El origen no se toca.
 
 ## 13. Datos de prueba y rendimiento
 

@@ -4,7 +4,7 @@ using HomeInventory.Infrastructure.Security;
 
 namespace HomeInventory.Infrastructure.Storage;
 
-public sealed class EncryptedPhotoStorageService : IPhotoStorageService
+public sealed class EncryptedPhotoStorageService : IPhotoStorageService, IPhotoArchive
 {
     private readonly string _baseDirectory;
     private readonly Func<byte[]> _keyProvider;
@@ -43,6 +43,17 @@ public sealed class EncryptedPhotoStorageService : IPhotoStorageService
         ArgumentNullException.ThrowIfNull(imageStream);
 
         var processed = PhotoProcessor.Process(imageStream);
+        return await ImportAsync(processed.FullBytes, processed.ThumbnailBytes, processed.ContentType, cancellationToken);
+    }
+
+    public async Task<StoredPhotoResult> ImportAsync(
+        byte[] full_bytes,
+        byte[] thumbnail_bytes,
+        string content_type,
+        CancellationToken cancellation_token = default)
+    {
+        ArgumentNullException.ThrowIfNull(full_bytes);
+        ArgumentNullException.ThrowIfNull(thumbnail_bytes);
 
         Directory.CreateDirectory(Path.Combine(_baseDirectory, "photos"));
 
@@ -51,17 +62,17 @@ public sealed class EncryptedPhotoStorageService : IPhotoStorageService
         var relativeThumbnailPath = $"photos/{fileId}_thumb.enc";
 
         var key = _keyProvider();
-        var encryptedFull = PhotoCipher.Encrypt(processed.FullBytes, key);
-        var encryptedThumb = PhotoCipher.Encrypt(processed.ThumbnailBytes, key);
+        var encryptedFull = PhotoCipher.Encrypt(full_bytes, key);
+        var encryptedThumb = PhotoCipher.Encrypt(thumbnail_bytes, key);
 
-        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeStoragePath)!, encryptedFull, cancellationToken);
-        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeThumbnailPath)!, encryptedThumb, cancellationToken);
+        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeStoragePath)!, encryptedFull, cancellation_token);
+        await PhotoCipher.WriteAtomicallyAsync(ResolveInsideBase(relativeThumbnailPath)!, encryptedThumb, cancellation_token);
 
         return new StoredPhotoResult(
             relativeStoragePath,
             relativeThumbnailPath,
-            processed.FullBytes.Length,
-            processed.ContentType);
+            full_bytes.Length,
+            content_type);
     }
 
     public async Task<byte[]?> ReadPhotoAsync(

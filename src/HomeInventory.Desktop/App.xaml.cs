@@ -8,6 +8,7 @@ using HomeInventory.Desktop.ViewModels;
 using HomeInventory.Desktop.Views;
 using HomeInventory.Infrastructure.Assistant;
 using HomeInventory.Infrastructure.Backup;
+using HomeInventory.Infrastructure.Cloud;
 using HomeInventory.Infrastructure.Security;
 
 namespace HomeInventory.Desktop;
@@ -59,7 +60,14 @@ public partial class App : System.Windows.Application
             startup_window.Show();
 
             await AppRestart.WaitForPreviousInstanceAsync(e.Args);
-            var database = await InventoryDatabase.InitializeAsync();
+            var database = await OpenDatabaseAsync();
+            if (database is null)
+            {
+                startup_window.Close();
+                Shutdown(0);
+                return;
+            }
+
             var session = new SessionService(database, new Pbkdf2PasswordHasher());
             startup_window.Close();
             startup_window = null;
@@ -102,10 +110,21 @@ public partial class App : System.Windows.Application
                 theme_service.Apply(preferences.Value!.Theme == HomeInventory.Domain.Users.ThemeMode.Dark);
             }
 
-            var assistant_secrets = new DpapiAssistantSecretStore(database.DataDirectory);
-            var assistant_access = new AssistantAccessService(
-                new JsonAssistantAccessStore(database.DataDirectory));
+            // En modo nube los ajustes del asistente viven en la base compartida y
+            // el bot corre en el servidor; la PC solo los edita (T-15.03).
+            var cloud_settings = database.Cloud?.CreateSettingsStore();
+            IAssistantSecretStore assistant_secrets = cloud_settings is null
+                ? new DpapiAssistantSecretStore(database.DataDirectory)
+                : new CloudAssistantSecretStore(cloud_settings);
+            var assistant_access = new AssistantAccessService(cloud_settings is null
+                ? new JsonAssistantAccessStore(database.DataDirectory)
+                : new CloudAssistantAccessStore(cloud_settings));
             var assistant_pairing = new AssistantPairingService();
+            if (cloud_settings is not null)
+            {
+                var pairing_store = new CloudAssistantPairingStore(cloud_settings);
+                assistant_pairing.CodeChanged += (_, _) => PublishPairingCode(pairing_store, assistant_pairing.Export());
+            }
             var assistant_settings = new AssistantSettingsService(
                 assistant_secrets,
                 assistant_access,
@@ -117,7 +136,8 @@ public partial class App : System.Windows.Application
                 assistant_pairing,
                 new AssistantRateLimiter(),
                 new FileAssistantAuditLog(database.DataDirectory),
-                session_user_id: session.UserId);
+                session_user_id: session.UserId,
+                runs_remotely: database.IsCloud);
 
             var view_model = new MainViewModel(
                 inventory_service,
@@ -127,7 +147,10 @@ public partial class App : System.Windows.Application
                     theme_service,
                     assistant_settings,
                     _assistant_host,
-                    security),
+                    security)
+                {
+                    DataLocation = new DataLocationService(database)
+                },
                 theme_service);
             _main_view_model = view_model;
 
@@ -138,15 +161,20 @@ public partial class App : System.Windows.Application
             window.ContentRendered += (_, _) => AppWindowIcon.Apply(window);
             window.Show();
 
-            _alert_evaluation = AlertEvaluationService.Create(
-                database,
-                exception => LogException("AlertEvaluation", exception));
-            _alert_evaluation.Start();
+            // En la nube el servidor evalúa las alertas y respalda la base; si la PC
+            // también lo hiciera, duplicaría trabajo y competiría por los mismos avisos.
+            if (!database.IsCloud)
+            {
+                _alert_evaluation = AlertEvaluationService.Create(
+                    database,
+                    exception => LogException("AlertEvaluation", exception));
+                _alert_evaluation.Start();
 
-            _backup_scheduler = BackupScheduler.Create(
-                security.Backups,
-                exception => LogException("Backup", exception));
-            _backup_scheduler.Start();
+                _backup_scheduler = BackupScheduler.Create(
+                    security.Backups,
+                    exception => LogException("Backup", exception));
+                _backup_scheduler.Start();
+            }
 
             try
             {
@@ -184,6 +212,49 @@ public partial class App : System.Windows.Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// Abre los datos. Si la nube está elegida y no responde, el usuario decide:
+    /// reintentar, abrir la copia local solo en esta sesión o salir.
+    /// </summary>
+    private static async Task<InventoryDatabase?> OpenDatabaseAsync()
+    {
+        var force_local = false;
+        while (true)
+        {
+            try
+            {
+                return await InventoryDatabase.InitializeAsync(force_local: force_local);
+            }
+            catch (CloudUnavailableException exception)
+            {
+                AppLog.Information("App", "La base en la nube no respondió al iniciar.");
+                var answer = MessageBox.Show(
+                    $"{exception.Message}\n\nSí: reintentar.\nNo: abrir la copia de esta PC solo por esta vez (puede estar desactualizada y lo que cambies no pasa a la nube).\nCancelar: salir.",
+                    "Inventario del Hogar · Nube no disponible",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Warning);
+                if (answer == MessageBoxResult.Cancel)
+                {
+                    return null;
+                }
+
+                force_local = answer == MessageBoxResult.No;
+            }
+        }
+    }
+
+    private static async void PublishPairingCode(CloudAssistantPairingStore store, AssistantPairingSnapshot? snapshot)
+    {
+        try
+        {
+            await store.PublishAsync(snapshot);
+        }
+        catch (Exception exception)
+        {
+            LogException("AssistantPairingPublish", exception);
         }
     }
 
@@ -303,6 +374,7 @@ public partial class App : System.Windows.Application
         var label = status.State switch
         {
             AssistantHostState.Running => "activo",
+            AssistantHostState.Remote => "en el servidor",
             AssistantHostState.MissingCredentials => "sin credenciales",
             AssistantHostState.Error => "con error",
             _ => "inactivo"

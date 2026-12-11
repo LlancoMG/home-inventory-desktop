@@ -1,0 +1,2 @@
+# Archivos que se ejecutan en Linux (servidor Docker, T-15.03): siempre LF.
+server/** text eol=lf

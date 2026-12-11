@@ -53,6 +53,7 @@ public sealed class AssistantPairingService
                 Used: false);
         }
 
+        CodeChanged?.Invoke(this, EventArgs.Empty);
         return code;
     }
 
@@ -61,6 +62,38 @@ public sealed class AssistantPairingService
         lock (_sync)
         {
             _current = null;
+        }
+
+        CodeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Se dispara al generar, revocar o canjear un código. En modo nube la PC lo
+    /// usa para publicar el código en la base y que el servidor lo reconozca.
+    /// </summary>
+    public event EventHandler? CodeChanged;
+
+    public AssistantPairingSnapshot? Export()
+    {
+        lock (_sync)
+        {
+            return _current is null
+                ? null
+                : new AssistantPairingSnapshot(_current.Code, _current.LinkedUserId, _current.ExpiresAt, _current.Used);
+        }
+    }
+
+    /// <summary>
+    /// Toma el código publicado por otro proceso. No dispara <see cref="CodeChanged"/>
+    /// para no volver a publicarlo en un ciclo.
+    /// </summary>
+    public void Import(AssistantPairingSnapshot? snapshot)
+    {
+        lock (_sync)
+        {
+            _current = snapshot is null || NormalizeCode(snapshot.Code).Length != code_length || snapshot.LinkedUserId == Guid.Empty
+                ? null
+                : new PairingCode(snapshot.Code, snapshot.LinkedUserId, snapshot.ExpiresAt, snapshot.Used);
         }
     }
 
@@ -100,7 +133,9 @@ public sealed class AssistantPairingService
             }
 
             _current = _current with { Used = true };
-            return Result<Guid>.Success(_current.LinkedUserId);
+            var linked_user_id = _current.LinkedUserId;
+            ThreadPool.QueueUserWorkItem(_ => CodeChanged?.Invoke(this, EventArgs.Empty));
+            return Result<Guid>.Success(linked_user_id);
         }
     }
 
@@ -160,3 +195,10 @@ public sealed class AssistantPairingService
 
     private sealed record AttemptWindow(DateTimeOffset StartedAt, int Count);
 }
+
+/// <summary>Código de vinculación vigente, para compartirlo entre la PC y el servidor.</summary>
+public sealed record AssistantPairingSnapshot(
+    string Code,
+    Guid LinkedUserId,
+    DateTimeOffset ExpiresAt,
+    bool Used);

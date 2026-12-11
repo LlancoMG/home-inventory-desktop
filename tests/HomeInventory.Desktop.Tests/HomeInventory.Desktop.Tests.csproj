@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -17,6 +17,10 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- El host del asistente y las alertas se movieron a Infrastructure (T-15.03). -->
+    <Using Include="HomeInventory.Infrastructure.Hosting" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\HomeInventory.Desktop\HomeInventory.Desktop.csproj" />

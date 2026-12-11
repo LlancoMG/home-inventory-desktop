@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <RootNamespace>HomeInventory.Server</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <!-- Corre en Linux dentro de Docker (T-15.03). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Microsoft.Extensions.Hosting (MIT) y fuentes nativas de SkiaSharp para Linux (MIT), aprobados en T-15.03. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HomeInventory.Application\HomeInventory.Application.csproj" />
+    <ProjectReference Include="..\HomeInventory.Infrastructure\HomeInventory.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

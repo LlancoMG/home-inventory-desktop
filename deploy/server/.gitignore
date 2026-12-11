@@ -1,0 +1,5 @@
+# Secretos, certificados y respaldos del servidor: nunca al repositorio.
+secrets/
+certs/
+backups/
+.env

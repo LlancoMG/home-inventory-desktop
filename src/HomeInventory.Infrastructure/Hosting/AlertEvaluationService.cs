@@ -1,8 +1,7 @@
 ﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Notifications;
-using HomeInventory.Desktop.Data;
 
-namespace HomeInventory.Desktop.Services;
+namespace HomeInventory.Infrastructure.Hosting;
 
 /// <summary>
 /// Ejecuta el evaluador de alertas (vencimientos, stock mínimo y préstamos)
@@ -43,7 +42,7 @@ public sealed class AlertEvaluationService : IAsyncDisposable
     public AlertEvaluationResult? LastResult { get; private set; }
 
     public static AlertEvaluationService Create(
-        InventoryDatabase database,
+        IInventoryStore database,
         Action<Exception>? on_error = null)
     {
         ArgumentNullException.ThrowIfNull(database);

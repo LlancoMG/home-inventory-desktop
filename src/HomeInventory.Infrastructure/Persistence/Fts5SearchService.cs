@@ -37,6 +37,12 @@ public sealed class Fts5SearchService : ISearchService
     public async Task EnsureCreatedAsync(AppDbContext db_context, CancellationToken cancellation_token)
     {
         await db_context.Database.OpenConnectionAsync(cancellation_token);
+        if (db_context.IsPostgres)
+        {
+            // En PostgreSQL la tabla la crea la migración AddCloudSupportTables.
+            return;
+        }
+
         await using var command = db_context.Database.GetDbConnection().CreateCommand();
         command.CommandText = "CREATE VIRTUAL TABLE IF NOT EXISTS items_search USING fts5(item_id UNINDEXED, household_id UNINDEXED, name, description, brand, tags, notes, location_path, tokenize='unicode61 remove_diacritics 2');";
         await command.ExecuteNonQueryAsync(cancellation_token);
@@ -50,6 +56,12 @@ public sealed class Fts5SearchService : ISearchService
         CancellationToken cancellation_token)
     {
         await EnsureCreatedAsync(db_context, cancellation_token);
+        if (db_context.IsPostgres)
+        {
+            await PostgresItemSearch.IndexAsync(db_context, item, category_name, location_path, cancellation_token);
+            return;
+        }
+
         var connection = db_context.Database.GetDbConnection();
         await using var transaction = await connection.BeginTransactionAsync(cancellation_token);
         await ExecuteAsync(
@@ -93,6 +105,11 @@ public sealed class Fts5SearchService : ISearchService
         }
 
         await EnsureCreatedAsync(db_context, cancellation_token);
+        if (db_context.IsPostgres)
+        {
+            return await PostgresItemSearch.SearchAsync(db_context, search_text, limit, cancellation_token);
+        }
+
         await using var command = db_context.Database.GetDbConnection().CreateCommand();
         command.CommandText = "SELECT item_id, name, bm25(items_search) FROM items_search WHERE items_search MATCH $query AND household_id = $household_id ORDER BY bm25(items_search) LIMIT $limit;";
         AddParameter(command, "$query", $"{search_text.Trim()}*");
