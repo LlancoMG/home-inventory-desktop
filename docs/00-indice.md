@@ -48,6 +48,7 @@ Una app para saber **qué tengo, cuánto queda y dónde está** en casa: comida,
 | Notificaciones | Solo dentro de la app; vencimiento a 14 días por defecto |
 | Asistente (F14) | Bot de Telegram opcional dentro de la app, long polling, Gemini para texto y visión, confirmación obligatoria; de las fotos solo se guarda, cifrado, el recorte de cada artículo nuevo |
 | Calidad | 80 % de cobertura mínima, análisis estático, CI en GitHub Actions |
+| Distribución | Instalador de Velopack sin actualización automática; datos fuera de la carpeta de instalación (ADR-025) |
 | Costo | Cero: solo herramientas y paquetes gratuitos |
 
 ## 5. Glosario español ↔ inglés
@@ -91,3 +92,4 @@ El alcance es grande para empezar sin experiencia; se mitiga con la fase de apre
 | 0.3 | 06/12/2026 | Incorpora el asistente opcional por Telegram y Gemini (F14): alcance, requisitos, decisiones, seguridad y plan |
 | 0.4 | 09/12/2026 | Retira la app móvil, la API HTTP, Tailscale y el contrato OpenAPI; Telegram pasa a ser el único acceso remoto (ADR-024). Elimina el documento 08 y los ADR 004, 009, 011 y 018 a 021; el 06 pasa a ser «Conectividad» |
 | 0.5 | 09/12/2026 | Sistema visual unificado (documento 07, sección 8.1) y nueva regla 14 §2 / `AGENTS.md` regla 13: el agente instala directamente las skills que necesite y lo informa, y toda interfaz nueva usa los estilos compartidos (T-12.06) |
+| 0.6 | 10/12/2026 | F12: mediciones con 10.000 y 50.000 artículos, registros con Serilog, textos en archivos de recursos y accesibilidad, instalador con Velopack (ADR-025), README con funciones e instalación y revisión final de `docs/` (T-12.01 a T-12.05) |

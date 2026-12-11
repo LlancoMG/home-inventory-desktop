@@ -28,7 +28,7 @@ Implementado en `T-8.06`: `AlertSettings` guarda `ExpiryAlertDays`, `WarrantyAle
 ## 4. Cómo se calculan
 
 1. Un `NotificationEvaluator` (caso de uso `EvaluateAlerts`) revisa lotes, artículos y préstamos con el reloj `IClock`.
-2. `AlertEvaluationService` (escritorio) lo ejecuta con `PeriodicTimer` al iniciar la sesión y luego cada hora. Un fallo puntual se registra en `crash.log` y no detiene la aplicación. Antes de ADR-024 lo hacía un `BackgroundService` dentro del host de la API.
+2. `AlertEvaluationService` (escritorio) lo ejecuta con `PeriodicTimer` al iniciar la sesión y luego cada hora. Un fallo puntual se registra en el registro de errores (`AppLog`, T-12.02) y no detiene la aplicación. Antes de ADR-024 lo hacía un `BackgroundService` dentro del host de la API.
 3. Cada notificación tiene una **clave de deduplicación** (`tipo + entidad + periodo`), para no repetirla en cada evaluación. El periodo es la fecha del vencimiento, la garantía o la devolución (`yyyyMMdd`) y `current` para el stock.
 4. Si la condición deja de cumplirse (se repuso el stock, se devolvió el préstamo), la notificación se marca como **resuelta**; si vuelve a cumplirse, se **reabre** salvo que el usuario la haya descartado.
 5. Las notificaciones `ChangedByOther` se generan en la capa de aplicación antes de guardar el cambio: una por cada miembro del hogar distinto del autor, agrupadas por artículo, autor y día (`yyyyMMdd`) para no saturar.
