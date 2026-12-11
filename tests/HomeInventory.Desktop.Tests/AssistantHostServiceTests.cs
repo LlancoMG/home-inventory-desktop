@@ -374,6 +374,69 @@ public sealed class AssistantHostServiceTests
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task Running_PeriodicSchedule_SendsPendingAlertsOncePerSlot()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        await context.CreateNotificationAsync(
+            "Vence pronto: Leche",
+            "Vence el 08/12/2026 · Casa > Cocina > Heladera",
+            NotificationType.ExpiryApproaching);
+        var gateway = new FakeGateway();
+        // Cada hora desde las 0:00: siempre hay un turno vencido al arrancar (T-14.16).
+        var schedule = new AssistantNotificationSchedule(AssistantNotificationFrequency.EveryHour, new TimeOnly(0, 0));
+        var access_store = new FakeAccessStore
+        {
+            Settings = new AssistantAccessSettings(true, false, AssistantAccessSettings.default_model, [CreateChat(100, 200)])
+            {
+                NotificationSchedule = schedule
+            }
+        };
+        var host = CreateHost(context, enabled: true, gateway: gateway, model: new FakeModel(), access_store: access_store);
+        var expected_slot = schedule.LatestSlot(test_now.ToLocalTime().DateTime);
+
+        await host.StartAsync();
+        await WaitUntilAsync(() => access_store.Settings.Chats.Single().LastScheduledSendAt is not null);
+        gateway.Enqueue(CreateMessage(1, 100, 200, "/ayuda"));
+        await WaitUntilAsync(() => gateway.Sent.Any(sent => sent.Reply.Text.Contains("¿Qué puedo hacer por vos?")));
+        await host.StopAsync();
+
+        var pending = Assert.Single(gateway.Sent, sent => sent.Reply.Text.Contains("Avisos pendientes"));
+        Assert.Contains("<b>Leche</b>", pending.Reply.Text);
+        Assert.DoesNotContain(gateway.Sent, sent => sent.Reply.Text.Contains("Avisos nuevos"));
+        Assert.DoesNotContain(gateway.Sent, sent => sent.Reply.Text.Contains("Resumen del día"));
+        var chat = access_store.Settings.Chats.Single();
+        Assert.Equal(expected_slot, chat.LastScheduledSendAt);
+        Assert.NotNull(chat.LastNotificationAtUtc);
+    }
+
+    [Fact]
+    public async Task Running_NotificationsOff_SendsNoAlerts()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        await context.CreateNotificationAsync(
+            "Vence pronto: Leche",
+            "Vence el 08/12/2026 · Casa > Cocina > Heladera",
+            NotificationType.ExpiryApproaching);
+        var gateway = new FakeGateway();
+        var access_store = new FakeAccessStore
+        {
+            Settings = new AssistantAccessSettings(true, false, AssistantAccessSettings.default_model, [CreateChat(100, 200)])
+            {
+                NotificationSchedule = new(AssistantNotificationFrequency.Off, new TimeOnly(0, 0))
+            }
+        };
+        var host = CreateHost(context, enabled: true, gateway: gateway, model: new FakeModel(), access_store: access_store);
+
+        await host.StartAsync();
+        gateway.Enqueue(CreateMessage(1, 100, 200, "/ayuda"));
+        await WaitUntilAsync(() => gateway.Sent.Any(sent => sent.Reply.Text.Contains("¿Qué puedo hacer por vos?")));
+        await host.StopAsync();
+
+        Assert.Single(gateway.Sent);
+        Assert.Null(access_store.Settings.Chats.Single().LastNotificationAtUtc);
+    }
+
     private static AssistantHostService CreateHost(
         DesktopTestContext context,
         bool enabled,

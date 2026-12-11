@@ -32,7 +32,8 @@ public static class AssistantNotificationDigest
     /// Arma el mensaje con los avisos recibidos. Devuelve nulo si no hay nada
     /// que contar, para no mandar mensajes vacíos.
     /// </summary>
-    public static string? BuildMessage(IReadOnlyList<NotificationDto> notifications)
+    /// <param name="message_title">Título del mensaje: «Avisos nuevos» al instante, «Avisos pendientes» en los envíos con horario.</param>
+    public static string? BuildMessage(IReadOnlyList<NotificationDto> notifications, string message_title = "Avisos nuevos")
     {
         ArgumentNullException.ThrowIfNull(notifications);
         if (notifications.Count == 0)
@@ -42,7 +43,7 @@ public static class AssistantNotificationDigest
 
         var lines = new List<string>
         {
-            AssistantText.Title("🔔", "Avisos nuevos")
+            AssistantText.Title("🔔", message_title)
         };
         var pending = maximum_items;
         var included = 0;

@@ -1612,4 +1612,13 @@ imagen aquí</value>
   <data name="PreferencesPanel_PestanaRegistro" xml:space="preserve">
     <value>Registro y versión</value>
   </data>
+  <data name="PreferencesPanel_AvisosPorTelegram" xml:space="preserve">
+    <value>Avisos por Telegram</value>
+  </data>
+  <data name="PreferencesPanel_Frecuencia" xml:space="preserve">
+    <value>Cada cuánto</value>
+  </data>
+  <data name="PreferencesPanel_HoraDeInicio" xml:space="preserve">
+    <value>Desde las</value>
+  </data>
 </root>

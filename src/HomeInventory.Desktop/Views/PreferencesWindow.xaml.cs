@@ -437,4 +437,8 @@ public partial class PreferencesWindow : Window
 
 public sealed record ThemeOption(UserThemeMode Value, string Label);
 
+public sealed record NotificationFrequencyOption(HomeInventory.Application.Assistant.AssistantNotificationFrequency Value, string Label);
+
+public sealed record NotificationTimeOption(TimeOnly Value, string Label);
+
 public sealed record LanguageOption(string Value, string Label);

@@ -50,6 +50,7 @@ Al cerrar la ventana con la X no se termina la aplicación: se oculta y sigue en
 - Si el icono de bandeja no se puede crear, la ventana se cierra normalmente y la app termina, para no quedar oculta sin forma de recuperarla.
 - **Al cerrar con la X (T-15.04, 2026-12-11):** `CloseChoiceWindow` pregunta qué hacer: «Dejar en segundo plano» (la ventana pasa a la bandeja, como antes), «Cerrar sesión» (la app se reinicia y abre el inicio de sesión) o «Salir de la aplicación»; «Cancelar» no cierra nada. La cuenta (`AccountPanel`) también tiene «Cerrar sesión».
 - **Cierre y reinicio ordenados (T-15.04):** salir, cerrar sesión, cambiar de hogar o aplicar un mantenimiento detienen primero el asistente, las alertas y los respaldos sin bloquear la interfaz y recién después termina el proceso (o arranca la copia nueva). Antes `OnExit` esperaba esos servicios bloqueando el hilo de la interfaz y el proceso podía quedar colgado sin ventana; por eso el reinicio al cambiar de hogar no volvía a abrir la app.
+- **Cierre sin congelar la pantalla (T-12.10, 2026-12-11):** al salir, cerrar sesión o reiniciar, las ventanas se ocultan al instante y el usuario sigue usando la PC; el asistente, las alertas y los respaldos se detienen después, a la vez y en segundo plano (`ServiceShutdown`), con un tope de 10 s. Al reiniciar, la copia nueva se lanza enseguida y espera a que termine la anterior. Si el usuario vuelve a abrir la app mientras la anterior termina de cerrarse, no se revive esa ventana: se lanza una copia nueva que la espera. El registro anota cuánto tardó la detención.
 - Hasta el 2026-12-09 (`T-5.05` a ADR-024) la app también hospedaba una API HTTP para el móvil en el puerto 5080 y mostraba su estado en la barra; se retiró junto con el cliente móvil.
 
 ## 4. Búsqueda
@@ -544,6 +545,14 @@ Además del resumen diario, el host revisa los avisos nuevos cada 15 segundos de
 2. `AssistantNotificationDigest` agrupa todos los tipos —vencidos, sin stock, préstamos vencidos, stock bajo, por vencer, devoluciones próximas, garantías y cambios de otros usuarios— en un mensaje corto: hasta 20 avisos detallados; si hay más, agrega el conteo restante. Respeta descartados, resueltos y pospuestos.
 3. El mensaje es informativo, sin botones. Si el envío falla, el cursor no avanza y se reintenta en la próxima revisión. Si el aviso del día ya salió, el resumen de las 9:00 de ese chat se omite para no repetir la lista; en días sin avisos nuevos, el resumen diario sigue como recordatorio de la mañana.
 4. En grupos autorizados también se envía, igual que el resumen diario; la lista blanca y la cuenta vinculada siguen siendo la única autorización.
+
+### 11.7.4 Horario de los avisos (T-14.16)
+
+En Configuración › Asistente, el bloque «Avisos por Telegram» elige cada cuánto manda el bot los avisos y desde qué hora (cada media hora, de 00:00 a 23:30). Se guarda por hogar en `AssistantAccessSettings.NotificationSchedule` (`AssistantNotificationSchedule`), así que en modo nube el servidor usa el mismo horario. Un texto debajo resume la elección.
+
+- **No enviar avisos:** el bot no escribe por su cuenta; se sigue pudiendo consultar desde el chat.
+- **Al instante (y resumen diario):** lo de siempre (§11.7.2 y §11.7.3); la hora elegida es la del resumen diario (antes fija a las 9:00). Es el valor por defecto, también para ajustes guardados antes de esta versión.
+- **Cada 1, 2, 3, 4, 6, 8 o 12 horas, o una vez al día:** los avisos ya no salen al instante; en cada turno (la hora de inicio y cada tantas horas desde ahí, igual todos los días) se manda a cada chat un solo mensaje «Avisos pendientes» con `AssistantNotificationDigest` y todos los avisos pendientes. Sin avisos no se manda nada. `AssistantChatAccess.LastScheduledSendAt` guarda el último turno enviado para no repetirlo; si la app estuvo cerrada, el turno perdido sale una vez al volver a abrirla. Si el envío falla, se reintenta en la próxima revisión (una por minuto).
 
 ### 11.8 Eliminar y mover artículos
 

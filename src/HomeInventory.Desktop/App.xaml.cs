@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using HomeInventory.Application.Assistant;
@@ -24,6 +25,7 @@ public partial class App : System.Windows.Application
     private bool _balloon_shown;
     private bool _assistant_error_shown;
     private bool _is_exiting;
+    private bool _restart_requested;
 
     private static readonly TimeSpan shutdown_timeout = TimeSpan.FromSeconds(10);
 
@@ -277,77 +279,72 @@ public partial class App : System.Windows.Application
         _tray_icon?.Dispose();
         _tray_icon = null;
 
-        if (_assistant_host is not null)
+        // Cierre que no pasó por ExitApplication (por ejemplo, Windows cerrando la
+        // sesión): se espera fuera del hilo de la interfaz, con el mismo tope.
+        // Esperarlo con GetResult en este hilo trababa el cierre (sus continuaciones
+        // volvían al mismo hilo bloqueado) y el proceso quedaba vivo sin ventana.
+        var stopping = StopServicesAsync();
+        if (!Task.Run(() => stopping).Wait(shutdown_timeout))
         {
-            _assistant_host.StatusChanged -= OnAssistantStatusChanged;
-            _main_view_model = null;
-            try
-            {
-                RunOffUiThread(_assistant_host.DisposeAsync);
-            }
-            catch (Exception exception)
-            {
-                LogException("AssistantHostStop", exception);
-            }
-
-            _assistant_host = null;
+            AppLog.Information("App", "Un servicio no terminó a tiempo al cerrar; se sale igual.");
         }
 
-        if (_alert_evaluation is not null)
-        {
-            try
-            {
-                RunOffUiThread(_alert_evaluation.DisposeAsync);
-            }
-            catch (Exception exception)
-            {
-                LogException("AlertEvaluationStop", exception);
-            }
-
-            _alert_evaluation = null;
-        }
-
-        StopBackupScheduler();
         base.OnExit(e);
         AppLog.Information("App", $"Cierre con código {e.ApplicationExitCode}.");
         AppLog.Close();
     }
 
     /// <summary>
-    /// Espera un apagado asíncrono desde OnExit. Se corre fuera del hilo de la interfaz:
-    /// esperarlo con GetResult en ese hilo trababa el cierre (sus continuaciones
-    /// volvían al mismo hilo bloqueado) y el proceso quedaba vivo sin ventana.
+    /// Detiene el asistente, las alertas y los respaldos a la vez y en segundo plano
+    /// (T-12.10). Antes se esperaban uno tras otro, con la ventana todavía visible,
+    /// y la pantalla quedaba congelada mientras tanto. Un respaldo en curso se
+    /// cancela: el archivo .partial no queda como respaldo.
     /// </summary>
-    private static void RunOffUiThread(Func<ValueTask> dispose)
+    private Task StopServicesAsync()
     {
-        if (!Task.Run(async () => await dispose()).Wait(shutdown_timeout))
+        var stops = new List<(string Source, Func<ValueTask> Stop)>();
+        if (_assistant_host is { } assistant_host)
         {
-            AppLog.Information("App", "Un servicio no terminó a tiempo al cerrar; se sale igual.");
-        }
-    }
-
-    // Un respaldo en curso se cancela: el archivo .partial no queda como respaldo.
-    private void StopBackupScheduler()
-    {
-        if (_backup_scheduler is null)
-        {
-            return;
+            assistant_host.StatusChanged -= OnAssistantStatusChanged;
+            _main_view_model = null;
+            _assistant_host = null;
+            stops.Add(("AssistantHostStop", assistant_host.DisposeAsync));
         }
 
-        try
+        if (_alert_evaluation is { } alert_evaluation)
         {
-            RunOffUiThread(_backup_scheduler.DisposeAsync);
-        }
-        catch (Exception exception)
-        {
-            LogException("BackupStop", exception);
+            _alert_evaluation = null;
+            stops.Add(("AlertEvaluationStop", alert_evaluation.DisposeAsync));
         }
 
-        _backup_scheduler = null;
+        if (_backup_scheduler is { } backup_scheduler)
+        {
+            _backup_scheduler = null;
+            stops.Add(("BackupStop", backup_scheduler.DisposeAsync));
+        }
+
+        return ServiceShutdown.StopAllAsync(stops, LogException);
     }
 
     /// <summary>Otra copia de la app pidió mostrar la ventana (ver <see cref="SingleInstanceGuard"/>).</summary>
-    internal void ShowFromOtherInstance() => ShowMainWindow();
+    internal void ShowFromOtherInstance()
+    {
+        // T-12.10: si el usuario vuelve a abrir la app mientras esta termina de
+        // cerrarse en segundo plano, no se revive la ventana: se lanza una copia
+        // nueva que espera a que esta termine, así su clic no se pierde.
+        if (_is_exiting)
+        {
+            if (!_restart_requested)
+            {
+                _restart_requested = true;
+                AppRestart.StartNewInstance();
+            }
+
+            return;
+        }
+
+        ShowMainWindow();
+    }
 
     private void ShowMainWindow()
     {
@@ -435,40 +432,30 @@ public partial class App : System.Windows.Application
         _tray_icon = null;
         _main_window?.AllowClose();
 
-        if (_assistant_host is not null)
+        // T-12.10: las ventanas desaparecen al instante y el usuario sigue usando la
+        // PC; los servicios se detienen después, en segundo plano.
+        foreach (var open_window in Windows.OfType<Window>().ToArray())
         {
-            _assistant_host.StatusChanged -= OnAssistantStatusChanged;
-            _main_view_model = null;
-            try
-            {
-                await _assistant_host.DisposeAsync();
-            }
-            catch (Exception exception)
-            {
-                LogException("AssistantHostStop", exception);
-            }
-
-            _assistant_host = null;
+            open_window.Hide();
         }
 
-        if (_alert_evaluation is not null)
-        {
-            try
-            {
-                await _alert_evaluation.DisposeAsync();
-            }
-            catch (Exception exception)
-            {
-                LogException("AlertEvaluationStop", exception);
-            }
-
-            _alert_evaluation = null;
-        }
-
-        StopBackupScheduler();
+        // La copia nueva arranca ya: muestra su pantalla de inicio mientras espera
+        // que este proceso termine (--after-exit), así el reinicio se nota antes.
         if (restart)
         {
+            _restart_requested = true;
             AppRestart.StartNewInstance();
+        }
+
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            await StopServicesAsync().WaitAsync(shutdown_timeout);
+            AppLog.Information("App", $"Servicios detenidos en {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms.");
+        }
+        catch (TimeoutException)
+        {
+            AppLog.Information("App", "Un servicio no terminó a tiempo al cerrar; se sale igual.");
         }
 
         Shutdown(0);
