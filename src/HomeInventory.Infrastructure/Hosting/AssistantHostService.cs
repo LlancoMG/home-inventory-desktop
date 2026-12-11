@@ -424,6 +424,12 @@ public sealed class AssistantHostService : IAsyncDisposable
     /// </summary>
     private async Task SendNewNotificationsAsync(CancellationToken cancellation_token)
     {
+        // Con horario (T-14.16) los avisos salen agrupados en sus turnos, no al instante.
+        if (!_access.NotificationSchedule.IsInstant)
+        {
+            return;
+        }
+
         var now = _clock.UtcNow;
         if (now < _next_notification_check)
         {
@@ -522,11 +528,23 @@ public sealed class AssistantHostService : IAsyncDisposable
         }
 
         _next_summary_check = now.Add(summary_check_interval);
+        var schedule = _access.NotificationSchedule;
+        if (schedule.IsOff)
+        {
+            return;
+        }
+
+        if (schedule.IsPeriodic)
+        {
+            await SendScheduledNotificationsAsync(schedule, now, cancellation_token);
+            return;
+        }
+
         var local_now = now.ToLocalTime().DateTime;
         var today = DateOnly.FromDateTime(local_now);
         foreach (var chat in _access.Chats.ToArray())
         {
-            if (!AssistantDailySummary.IsDue(local_now, chat.LastSummaryDate))
+            if (!AssistantDailySummary.IsDue(local_now, chat.LastSummaryDate, schedule.StartTime))
             {
                 continue;
             }
@@ -553,6 +571,81 @@ public sealed class AssistantHostService : IAsyncDisposable
 
             await _access.MarkSummarySentAsync(chat.ChatId, today, cancellation_token);
         }
+    }
+
+    /// <summary>
+    /// Envío con horario (T-14.16): en cada turno manda a cada chat un solo mensaje
+    /// con los avisos pendientes. Si no hay ninguno, el turno se da por cumplido sin
+    /// mandar nada; si el envío falla, se reintenta en la próxima revisión.
+    /// </summary>
+    private async Task SendScheduledNotificationsAsync(
+        AssistantNotificationSchedule schedule,
+        DateTimeOffset now,
+        CancellationToken cancellation_token)
+    {
+        var local_now = now.ToLocalTime().DateTime;
+        if (schedule.LatestSlot(local_now) is not { } slot)
+        {
+            return;
+        }
+
+        foreach (var chat in _access.Chats.ToArray())
+        {
+            if (!schedule.IsSlotDue(local_now, chat.LastScheduledSendAt))
+            {
+                continue;
+            }
+
+            var user_id = chat.LinkedUserId != Guid.Empty
+                ? chat.LinkedUserId
+                : _session_user_id.GetValueOrDefault();
+            if (user_id == Guid.Empty)
+            {
+                continue;
+            }
+
+            await using var db_context = _database.CreateContext(user_id);
+            var result = await new ListNotificationsHandler(
+                    db_context,
+                    new CurrentUser(user_id, _database.HouseholdId),
+                    _clock)
+                .HandleAsync(new ListNotificationsQuery(), cancellation_token);
+            if (result.IsFailure)
+            {
+                continue;
+            }
+
+            var notifications = result.Value!;
+            if (AssistantNotificationDigest.BuildMessage(notifications, "Avisos pendientes") is { } message &&
+                !await SendToChatAsync(chat.ChatId, message, cancellation_token))
+            {
+                continue;
+            }
+
+            await _access.MarkScheduledSendAsync(chat.ChatId, slot, cancellation_token);
+            if (notifications.Count > 0)
+            {
+                // El cursor queda al día: si después se pasa a «al instante», no se repiten.
+                await _access.MarkNotificationsSentAsync(
+                    chat.ChatId,
+                    notifications.Max(notification => notification.CreatedAtUtc),
+                    cancellation_token);
+            }
+        }
+    }
+
+    private async Task<bool> SendToChatAsync(long chat_id, string message, CancellationToken cancellation_token)
+    {
+        foreach (var part in AssistantMessageChunker.Split(new AssistantReply(message)))
+        {
+            var sent = await _gateway!.SendMessageAsync(chat_id, part, cancellation_token);
+            if (sent.IsFailure)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task<string?> BuildSummaryAsync(

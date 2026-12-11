@@ -31,11 +31,15 @@ public static class AssistantDailySummary
     /// todavía no se mandó el resumen de ese día. Si la app se abre después de
     /// la hora, el resumen sale en ese momento.
     /// </summary>
-    public static bool IsDue(DateTime local_now, DateOnly? last_sent_date)
+    public static bool IsDue(DateTime local_now, DateOnly? last_sent_date) =>
+        IsDue(local_now, last_sent_date, send_time);
+
+    /// <summary>Igual que <see cref="IsDue(DateTime, DateOnly?)"/> con la hora elegida en Ajustes (T-14.16).</summary>
+    public static bool IsDue(DateTime local_now, DateOnly? last_sent_date, TimeOnly due_time)
     {
         var today = DateOnly.FromDateTime(local_now);
         return (last_sent_date is null || last_sent_date < today)
-            && TimeOnly.FromDateTime(local_now) >= send_time;
+            && TimeOnly.FromDateTime(local_now) >= due_time;
     }
 
     /// <summary>

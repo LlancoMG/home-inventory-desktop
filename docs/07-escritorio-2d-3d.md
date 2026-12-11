@@ -545,6 +545,14 @@ Además del resumen diario, el host revisa los avisos nuevos cada 15 segundos de
 3. El mensaje es informativo, sin botones. Si el envío falla, el cursor no avanza y se reintenta en la próxima revisión. Si el aviso del día ya salió, el resumen de las 9:00 de ese chat se omite para no repetir la lista; en días sin avisos nuevos, el resumen diario sigue como recordatorio de la mañana.
 4. En grupos autorizados también se envía, igual que el resumen diario; la lista blanca y la cuenta vinculada siguen siendo la única autorización.
 
+### 11.7.4 Horario de los avisos (T-14.16)
+
+En Configuración › Asistente, el bloque «Avisos por Telegram» elige cada cuánto manda el bot los avisos y desde qué hora (cada media hora, de 00:00 a 23:30). Se guarda por hogar en `AssistantAccessSettings.NotificationSchedule` (`AssistantNotificationSchedule`), así que en modo nube el servidor usa el mismo horario. Un texto debajo resume la elección.
+
+- **No enviar avisos:** el bot no escribe por su cuenta; se sigue pudiendo consultar desde el chat.
+- **Al instante (y resumen diario):** lo de siempre (§11.7.2 y §11.7.3); la hora elegida es la del resumen diario (antes fija a las 9:00). Es el valor por defecto, también para ajustes guardados antes de esta versión.
+- **Cada 1, 2, 3, 4, 6, 8 o 12 horas, o una vez al día:** los avisos ya no salen al instante; en cada turno (la hora de inicio y cada tantas horas desde ahí, igual todos los días) se manda a cada chat un solo mensaje «Avisos pendientes» con `AssistantNotificationDigest` y todos los avisos pendientes. Sin avisos no se manda nada. `AssistantChatAccess.LastScheduledSendAt` guarda el último turno enviado para no repetirlo; si la app estuvo cerrada, el turno perdido sale una vez al volver a abrirla. Si el envío falla, se reintenta en la próxima revisión (una por minuto).
+
 ### 11.8 Eliminar y mover artículos
 
 1. Se reconoce «eliminá el taladro», «borrar la leche», «mové el taladro al garaje», «trasladar arroz a la alacena» o los comandos `/eliminar`, `/borrar`, `/quitar`, `/mover` y `/trasladar`.
