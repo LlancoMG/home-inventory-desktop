@@ -146,6 +146,31 @@
                       AutomationProperties.Name="{res:Text SecurityPanel_RolNuevo}" />
           </DockPanel>
 
+          <TextBlock Text="{res:Text SecurityPanel_EditarPerfil}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+          <TextBlock Text="{res:Text SecurityPanel_EditarPerfilAyuda}"
+                     Style="{StaticResource MutedText}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,8" />
+          <TextBlock Text="{res:Text SecurityPanel_NombreVisible}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <TextBox x:Name="EditDisplayNameBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_NombreVisibleDeLaCuentaSeleccionada}" />
+          <TextBlock Text="{res:Text SecurityPanel_ContrasenaNuevaOpcional}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <PasswordBox x:Name="ResetPasswordBox" Margin="0,0,0,8" AutomationProperties.Name="{res:Text SecurityPanel_ContrasenaNuevaDeLaCuentaSeleccionada}" />
+          <TextBlock Text="{res:Text SecurityPanel_RepetirContrasena}" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+          <PasswordBox x:Name="ResetPasswordConfirmBox" Margin="0,0,0,4" AutomationProperties.Name="{res:Text SecurityPanel_RepetirLaContrasenaNuevaDeLaCuenta}" />
+          <TextBlock x:Name="OwnPasswordHintText"
+                     Text="{res:Text SecurityPanel_TuPropiaContrasenaSeCambiaEnTuCuenta}"
+                     Style="{StaticResource MutedText}"
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Visibility="Collapsed"
+                     Margin="0,0,0,4" />
+          <Button x:Name="SaveProfileButton"
+                  HorizontalAlignment="Right"
+                  Content="{res:Text SecurityPanel_GuardarPerfil}"
+                  Style="{StaticResource BaseButton}"
+                  Margin="0,4,0,0"
+                  Click="OnSaveProfileClick" />
+
           <TextBlock Text="{res:Text SecurityPanel_NuevaCuenta}" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
           <TextBlock Text="{res:Text SecurityPanel_CreaLaCuentaDeOtraPersona}"
                      Style="{StaticResource MutedText}"

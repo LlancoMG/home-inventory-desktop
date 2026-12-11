@@ -1474,4 +1474,34 @@ imagen aquí</value>
   <data name="AuditPanel_CargarCambiosMasViejos" xml:space="preserve">
     <value>Cargar cambios más viejos</value>
   </data>
+  <data name="SecurityPanel_EditarPerfil" xml:space="preserve">
+    <value>Editar perfil</value>
+  </data>
+  <data name="SecurityPanel_EditarPerfilAyuda" xml:space="preserve">
+    <value>Corrige el nombre visible o restablece la contraseña de la cuenta elegida en la lista. Deja la contraseña vacía para no cambiarla. El cambio queda en la auditoría, sin la contraseña.</value>
+  </data>
+  <data name="SecurityPanel_NombreVisible" xml:space="preserve">
+    <value>Nombre visible</value>
+  </data>
+  <data name="SecurityPanel_NombreVisibleDeLaCuentaSeleccionada" xml:space="preserve">
+    <value>Nombre visible de la cuenta seleccionada</value>
+  </data>
+  <data name="SecurityPanel_ContrasenaNuevaOpcional" xml:space="preserve">
+    <value>Contraseña nueva (opcional)</value>
+  </data>
+  <data name="SecurityPanel_ContrasenaNuevaDeLaCuentaSeleccionada" xml:space="preserve">
+    <value>Contraseña nueva de la cuenta seleccionada</value>
+  </data>
+  <data name="SecurityPanel_RepetirLaContrasenaNuevaDeLaCuenta" xml:space="preserve">
+    <value>Repetir la contraseña nueva de la cuenta seleccionada</value>
+  </data>
+  <data name="SecurityPanel_TuPropiaContrasenaSeCambiaEnTuCuenta" xml:space="preserve">
+    <value>Tu propia contraseña se cambia desde tu cuenta, con la contraseña actual.</value>
+  </data>
+  <data name="SecurityPanel_GuardarPerfil" xml:space="preserve">
+    <value>Guardar perfil</value>
+  </data>
+  <data name="LoginWindow_SinCuentaPideselaAUnAdministrador" xml:space="preserve">
+    <value>¿Sin cuenta? Pídesela a un administrador del hogar.</value>
+  </data>
 </root>

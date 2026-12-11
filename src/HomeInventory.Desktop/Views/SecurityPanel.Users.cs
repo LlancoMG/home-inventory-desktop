@@ -116,4 +116,52 @@ public partial class SecurityPanel
         ShowMessage($"{row.Member.DisplayName} ahora es {RolePolicy.DisplayName(role)}.");
         await RefreshMembersAsync();
     }
+
+    // Carga el perfil de la cuenta elegida; la propia contraseña no se restablece desde aquí.
+    private void OnMemberSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        var row = MembersList.SelectedItem as MemberRow;
+        var is_own_account = row is not null && _session is not null && row.Member.Id == _session.UserId;
+        EditDisplayNameBox.Text = row?.Member.DisplayName ?? string.Empty;
+        ResetPasswordBox.Clear();
+        ResetPasswordConfirmBox.Clear();
+        ResetPasswordBox.IsEnabled = !is_own_account;
+        ResetPasswordConfirmBox.IsEnabled = !is_own_account;
+        OwnPasswordHintText.Visibility = is_own_account ? Visibility.Visible : Visibility.Collapsed;
+        SaveProfileButton.IsEnabled = row is not null;
+    }
+
+    private async void OnSaveProfileClick(object sender, RoutedEventArgs e) => await SaveSelectedProfileAsync();
+
+    /// <summary>
+    /// Guarda el nombre visible y, si se escribió, la contraseña nueva de la
+    /// cuenta seleccionada (solo administradores).
+    /// </summary>
+    public async Task SaveSelectedProfileAsync()
+    {
+        ClearMessages();
+        if (_session is null || MembersList.SelectedItem is not MemberRow row)
+        {
+            return;
+        }
+
+        if (ResetPasswordBox.Password != ResetPasswordConfirmBox.Password)
+        {
+            ShowError("Las contraseñas no coinciden.");
+            return;
+        }
+
+        var new_password = string.IsNullOrEmpty(ResetPasswordBox.Password) ? null : ResetPasswordBox.Password;
+        var result = await _session.UpdateProfileAsync(row.Member.Id, EditDisplayNameBox.Text, new_password);
+        if (result.IsFailure)
+        {
+            ShowError(result.Error!.Message);
+            return;
+        }
+
+        ShowMessage(new_password is null
+            ? $"Perfil de «{result.Value!.Username}» guardado."
+            : $"Perfil de «{result.Value!.Username}» guardado. Ya puede entrar con la contraseña nueva.");
+        await RefreshMembersAsync();
+    }
 }

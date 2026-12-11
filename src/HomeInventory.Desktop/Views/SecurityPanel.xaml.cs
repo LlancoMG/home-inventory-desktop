@@ -33,6 +33,8 @@ public partial class SecurityPanel : UserControl, IPanelContent
         _pick_backup_folder = pick_backup_folder ?? (_ => null);
         _session = session;
         InitializeComponent();
+        // Se engancha aquí y no en el XAML: la prueba de humo carga el XAML sin code-behind.
+        MembersList.SelectionChanged += OnMemberSelectionChanged;
     }
 
     public event EventHandler? CloseRequested;

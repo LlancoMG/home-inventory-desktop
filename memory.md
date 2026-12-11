@@ -46,7 +46,7 @@ Resultado tras T-14.14 (2026-12-11, Release): 1.907 pruebas (Domain 1.068, Deskt
 - F9: terminada (T-9.12: `EditorIntegrationTests`, pruebas integrales 2D/3D sobre la base real).
 - F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
-- F11 terminada (PR #8): T-11.01 a T-11.05 hechas; T-11.06 (TOTP) retirada por el usuario. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
+- F11 terminada: T-11.01 a T-11.05 y T-11.07; T-11.06 (TOTP) retirada. F12 y F15 planificadas. F5, F6 y F13 se retiraron (ADR-024).
 
 ## 6. Historial de cambios
 
@@ -56,10 +56,9 @@ Resultado tras T-14.14 (2026-12-11, Release): 1.907 pruebas (Domain 1.068, Deskt
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
 | 2026-12-10 | T-10.02 (asas, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`), plano 2D, clic por niveles, T-12.07 (paneles desplegables), T-9.12 y T-14.13 (préstamos desde el chat). |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
-| 2026-12-10 | T-14.07: `AssistantEndToEndTests` (14 pruebas sin red); presupuestos en doc 07 §11.12. F14 terminada. |
-| 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`). |
+| 2026-12-10 | T-14.07 (`AssistantEndToEndTests`, 14 pruebas sin red) y T-10.05 (historial único 2D/3D, `PlanHistoryText`). |
 | 2026-12-10 | T-12.01 (`PerformanceBudgetTests`, alertas 57,5 s → 1,3 s), T-12.02 (Serilog, «Registro de errores») y T-12.03 (`Strings.resx`, accesibilidad, contraste AA). |
-| 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025). Una sola copia de la app (`SingleInstanceGuard`). |
+| 2026-12-10 | T-12.04: Velopack, solo instalador (ADR-025); una sola copia (`SingleInstanceGuard`). |
 | 2026-12-10 | T-12.08: barra por uso sin «+ Artículo»/«+ Espacio», panel «Artículos», `AuditPanel` fuera de Seguridad, icono en el buscador y recuadro 2D desde el clic. |
-| 2026-12-11 | T-12.09: `ThemedCalendar` en todos los `DatePicker`, auditoría de a 200 con «Cargar más» (`Offset`) y borrado de préstamos devueltos. |
-| 2026-12-11 | T-14.14: `AssistantNotificationDigest` envía un solo mensaje con todos los avisos nuevos cada 15 s; `LastNotificationAtUtc` por chat como cursor persistido, sin duplicados. |
+| 2026-12-11 | T-12.09 (`ThemedCalendar`, auditoría de a 200, borrar préstamos devueltos) y T-14.14 (`AssistantNotificationDigest`: un mensaje con los avisos nuevos cada 15 s, cursor por chat). |
+| 2026-12-11 | T-11.07: el admin edita nombre y restablece contraseña de otra cuenta (`UpdateUserProfileHandler`); «Crear cuenta» en el login solo con la base vacía. |
