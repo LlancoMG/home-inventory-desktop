@@ -525,6 +525,15 @@ Desde `T-14.11` (2026-12-09) también se reconocen «recetas» y frases como «r
 3. `AssistantDailySummary` arma el mensaje (hasta 15 líneas por grupo) y es solo informativo, sin botones. Si no hay avisos, no se envía nada.
 4. La fecha del último resumen se guarda por chat en `AssistantChatAccess.LastSummaryDate` (archivo de acceso, sin secretos) para no repetirlo el mismo día; si el envío falla, se reintenta en la siguiente revisión (una por minuto dentro del bucle de polling). Con la app cerrada no se envía nada.
 
+### 11.7.3 Avisos al instante
+
+Además del resumen diario, el host revisa los avisos nuevos cada 15 segundos dentro del bucle de polling y los manda a cada chat autorizado en **un solo mensaje**.
+
+1. Usa `ListNotificationsHandler` con el usuario vinculado al chat y `Notification.CreatedAtUtc` como cursor (`AssistantChatAccess.LastNotificationAtUtc`). Al arrancar por primera vez manda una vez los avisos pendientes; después solo los que aparezcan. El cursor se guarda en `assistant.settings.json`, sin secretos.
+2. `AssistantNotificationDigest` agrupa todos los tipos —vencidos, sin stock, préstamos vencidos, stock bajo, por vencer, devoluciones próximas, garantías y cambios de otros usuarios— en un mensaje corto: hasta 20 avisos detallados; si hay más, agrega el conteo restante. Respeta descartados, resueltos y pospuestos.
+3. El mensaje es informativo, sin botones. Si el envío falla, el cursor no avanza y se reintenta en la próxima revisión. Si el aviso del día ya salió, el resumen de las 9:00 de ese chat se omite para no repetir la lista; en días sin avisos nuevos, el resumen diario sigue como recordatorio de la mañana.
+4. En grupos autorizados también se envía, igual que el resumen diario; la lista blanca y la cuenta vinculada siguen siendo la única autorización.
+
 ### 11.8 Eliminar y mover artículos
 
 1. Se reconoce «eliminá el taladro», «borrar la leche», «mové el taladro al garaje», «trasladar arroz a la alacena» o los comandos `/eliminar`, `/borrar`, `/quitar`, `/mover` y `/trasladar`.

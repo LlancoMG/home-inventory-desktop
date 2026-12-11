@@ -17,6 +17,13 @@ public sealed record AssistantChatAccess(
 {
     /// <summary>Día (hora local) en que se envió el último resumen diario a este chat.</summary>
     public DateOnly? LastSummaryDate { get; init; }
+
+    /// <summary>
+    /// Fecha UTC del aviso más nuevo ya enviado por Telegram. Se usa como
+    /// cursor para no repetir avisos y para recuperar los pendientes al
+    /// reiniciar la aplicación.
+    /// </summary>
+    public DateTimeOffset? LastNotificationAtUtc { get; init; }
 }
 
 public sealed record AssistantAccessSettings(
@@ -184,6 +191,32 @@ public sealed class AssistantAccessService
                 Chats = settings.Chats
                     .Select(chat => chat.ChatId == chat_id
                         ? chat with { LastSummaryDate = date }
+                        : chat)
+                    .ToArray()
+            },
+            cancellation_token);
+
+    /// <summary>
+    /// Registra hasta qué aviso se envió por Telegram. Solo avanza el cursor:
+    /// un envío viejo o fuera de orden no puede hacer retroceder el estado.
+    /// </summary>
+    public async Task<Result> MarkNotificationsSentAsync(
+        long chat_id,
+        DateTimeOffset sent_through,
+        CancellationToken cancellation_token = default) =>
+        await UpdateAsync(
+            settings => settings with
+            {
+                Chats = settings.Chats
+                    .Select(chat => chat.ChatId == chat_id
+                        ? chat with
+                        {
+                            LastNotificationAtUtc =
+                                chat.LastNotificationAtUtc is { } current &&
+                                current > sent_through
+                                    ? current
+                                    : sent_through
+                        }
                         : chat)
                     .ToArray()
             },

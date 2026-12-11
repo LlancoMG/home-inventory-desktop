@@ -43,6 +43,7 @@ public sealed class AssistantHostService : IAsyncDisposable
     private static readonly TimeSpan error_retry_delay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan stop_timeout = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan summary_check_interval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan notification_check_interval = TimeSpan.FromSeconds(15);
 
     private readonly InventoryDatabase _database;
     private readonly IAssistantSecretStore _secrets;
@@ -71,6 +72,7 @@ public sealed class AssistantHostService : IAsyncDisposable
     private Task? _loop;
     private AssistantHostStatus _status = AssistantHostStatus.Stopped;
     private DateTimeOffset _next_summary_check = DateTimeOffset.MinValue;
+    private DateTimeOffset _next_notification_check = DateTimeOffset.MinValue;
 
     public AssistantHostService(
         InventoryDatabase database,
@@ -317,6 +319,19 @@ public sealed class AssistantHostService : IAsyncDisposable
         {
             try
             {
+                await SendNewNotificationsAsync(cancellation_token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                // Los avisos son opcionales: un error no debe frenar la atención de mensajes.
+            }
+
+            try
+            {
                 await SendDueSummariesAsync(cancellation_token);
             }
             catch (OperationCanceledException)
@@ -380,6 +395,98 @@ public sealed class AssistantHostService : IAsyncDisposable
                 {
                     // Un mensaje defectuoso no debe detener el polling.
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Envía a cada chat autorizado un único mensaje con los avisos nuevos.
+    /// <see cref="AssistantChatAccess.LastNotificationAtUtc"/> es el cursor: al
+    /// arrancar manda una vez los pendientes y después solo lo que aparezca. Si
+    /// el envío falla, no avanza el cursor y lo reintenta en la próxima revisión.
+    /// </summary>
+    private async Task SendNewNotificationsAsync(CancellationToken cancellation_token)
+    {
+        var now = _clock.UtcNow;
+        if (now < _next_notification_check)
+        {
+            return;
+        }
+
+        _next_notification_check = now.Add(notification_check_interval);
+        var today = DateOnly.FromDateTime(now.ToLocalTime().DateTime);
+        foreach (var chat in _access.Chats.ToArray())
+        {
+            var user_id = chat.LinkedUserId != Guid.Empty
+                ? chat.LinkedUserId
+                : _session_user_id.GetValueOrDefault();
+            if (user_id == Guid.Empty)
+            {
+                continue;
+            }
+
+            await using var db_context = _database.CreateContext(user_id);
+            var handler = new ListNotificationsHandler(
+                db_context,
+                new CurrentUser(user_id, _database.HouseholdId),
+                _clock);
+            var result = await handler.HandleAsync(
+                new ListNotificationsQuery(Since: chat.LastNotificationAtUtc),
+                cancellation_token);
+            if (result.IsFailure)
+            {
+                continue;
+            }
+
+            var notifications = result.Value!;
+            if (notifications.Count == 0)
+            {
+                if (chat.LastNotificationAtUtc is null)
+                {
+                    await _access.MarkNotificationsSentAsync(
+                        chat.ChatId,
+                        now,
+                        cancellation_token);
+                }
+
+                continue;
+            }
+
+            var message = AssistantNotificationDigest.BuildMessage(notifications);
+            if (message is null)
+            {
+                continue;
+            }
+
+            var delivered = true;
+            foreach (var part in AssistantMessageChunker.Split(new AssistantReply(message)))
+            {
+                var sent = await _gateway!.SendMessageAsync(
+                    chat.ChatId,
+                    part,
+                    cancellation_token);
+                if (sent.IsFailure)
+                {
+                    delivered = false;
+                    break;
+                }
+            }
+
+            if (!delivered)
+            {
+                continue;
+            }
+
+            await _access.MarkNotificationsSentAsync(
+                chat.ChatId,
+                notifications.Max(notification => notification.CreatedAtUtc),
+                cancellation_token);
+
+            // El aviso inmediato ya mostró los pendientes: se evita que el
+            // resumen de la mañana repita lo mismo el mismo día.
+            if (chat.LastSummaryDate != today)
+            {
+                await _access.MarkSummarySentAsync(chat.ChatId, today, cancellation_token);
             }
         }
     }

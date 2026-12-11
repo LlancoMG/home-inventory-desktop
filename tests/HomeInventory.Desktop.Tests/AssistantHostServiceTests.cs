@@ -302,6 +302,44 @@ public sealed class AssistantHostServiceTests
             access_store.Settings.Chats.Single().LastSummaryDate);
     }
 
+    [Fact]
+    public async Task Running_NewNotifications_SendsOneDigestMessage()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        await context.CreateNotificationAsync(
+            "Stock bajo: Arroz",
+            "Quedan 1 kg (mínimo 2 kg) · Casa > Cocina > Alacena");
+        await context.CreateNotificationAsync(
+            "Préstamo vencido: Juan — Silla",
+            "Venció el 01/12/2026 · Casa > Comedor",
+            NotificationType.LoanOverdue);
+        var gateway = new FakeGateway();
+        var access_store = new FakeAccessStore();
+        var host = CreateHost(
+            context,
+            enabled: true,
+            gateway: gateway,
+            model: new FakeModel(),
+            access_store: access_store,
+            chats: [CreateChat(100, 200)]);
+
+        await host.StartAsync();
+        await WaitUntilAsync(() => gateway.Sent.Any(
+            sent => sent.Reply.Text.Contains("Avisos nuevos")));
+
+        var digest = Assert.Single(
+            gateway.Sent,
+            sent => sent.Reply.Text.Contains("Avisos nuevos"));
+        Assert.Equal(100, digest.ChatId);
+        Assert.Contains("Stock bajo (1)", digest.Reply.Text);
+        Assert.Contains("<b>Arroz</b>", digest.Reply.Text);
+        Assert.Contains("Préstamos vencidos (1)", digest.Reply.Text);
+        Assert.Contains("<b>Juan — Silla</b>", digest.Reply.Text);
+        Assert.NotNull(access_store.Settings.Chats.Single().LastNotificationAtUtc);
+
+        await host.StopAsync();
+    }
+
     private static AssistantHostService CreateHost(
         DesktopTestContext context,
         bool enabled,
