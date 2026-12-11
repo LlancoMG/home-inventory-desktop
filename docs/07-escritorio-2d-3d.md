@@ -377,6 +377,7 @@ El escudo (`IconShieldGeometry`) de la barra superior, entre «Actualizar»/tema
 - **Instalador:** `HomeInventory-win-Setup.exe`, generado con `tools/publish-release.ps1` (Velopack, ADR-025). Instala sin pedir permisos de administrador en `%LOCALAPPDATA%\HomeInventory`. Crea accesos directos en el escritorio y en el menú Inicio, que se quitan al desinstalar desde «Aplicaciones instaladas» de Windows. Los datos (`%LOCALAPPDATA%\InventarioDelHogar`) no se tocan al instalar, actualizar ni desinstalar.
 - **Versiones nuevas:** la app no busca actualizaciones. Se instala el `Setup.exe` de la versión nueva encima de la anterior.
 - **Versión instalada:** se ve al final de Configuración («Inventario del Hogar, versión X.Y.Z») y queda en el registro al iniciar.
+- **Una sola copia:** la app no se abre dos veces para el mismo usuario de Windows (`SingleInstanceGuard`, mutex `Local\HomeInventory.Desktop.Instance`). Al abrirla de nuevo, la copia que ya corre, aunque esté oculta en la bandeja, muestra su ventana y la nueva termina. Al reiniciar (restaurar un respaldo o cambiar la clave), la copia nueva espera hasta 30 s a que la anterior se cierre. Si una copia se cerró a la fuerza, la siguiente arranca igual.
 
 ## 9. Experiencia de uso
 

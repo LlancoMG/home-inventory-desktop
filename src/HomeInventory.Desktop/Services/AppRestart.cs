@@ -15,6 +15,9 @@ public static class AppRestart
 
     private static readonly TimeSpan previous_instance_timeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>Cuánto espera la copia nueva a que la anterior termine al reiniciar.</summary>
+    public static TimeSpan PreviousInstanceTimeout => previous_instance_timeout;
+
     public static void Restart()
     {
         if (Environment.ProcessPath is { Length: > 0 } process_path)

@@ -61,5 +61,6 @@ Resultado tras T-12.04 (2026-12-10, Release): 1.872 pruebas (Domain 1.060, Deskt
 | 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`, botones y estado «Deshecho: …»); solo se vacía al cambiar de nivel o eliminar un espacio. |
 | 2026-12-10 | T-12.01: `PerformanceBudgetTests` (10.000/50.000); alertas de 57,5 s a 1,3 s. Doc 11 §6.1. |
 | 2026-12-10 | T-12.02: Serilog (`AppLog`, `LogRedactor` sin secretos) y «Registro de errores» en Configuración. |
-| 2026-12-10 | T-12.03: textos XAML en `Resources/Strings.resx` (`{res:Text}`), nombres accesibles, contraste AA; `SharedWpfApplication` estabiliza las pruebas WPF. |
-| 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025); `tools/publish-release.ps1` y `vpk` local; instala en `%LOCALAPPDATA%\HomeInventory`, datos aparte. |
+| 2026-12-10 | T-12.03: textos XAML en `Strings.resx`, nombres accesibles, contraste AA; `SharedWpfApplication` en pruebas. |
+| 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025, `tools/publish-release.ps1`); instala aparte de los datos. |
+| 2026-12-10 | Una sola copia de la app (`SingleInstanceGuard` en `Program.Main`): la segunda muestra la ventana de la primera y termina. |
