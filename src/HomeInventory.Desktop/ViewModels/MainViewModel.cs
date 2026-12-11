@@ -2251,37 +2251,58 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Espacio que debe seleccionar un clic sobre <paramref name="clicked_space"/>.
-    /// Un sub mueble fuera del foco no se elige de entrada: el primer clic
-    /// selecciona el mueble que lo contiene (el que se puede editar) y, con él
-    /// seleccionado, cada clic baja un nivel hasta el sub mueble, igual que en 3D.
+    /// Espacio que debe seleccionar un clic sobre <paramref name="clicked_space"/>,
+    /// con la misma regla que la vista 3D (<see cref="Scene3DSelectionResolver"/>):
+    /// el primer clic selecciona siempre el mueble principal y, con él
+    /// seleccionado, cada clic baja un nivel hasta el sub mueble clicado. Un clic
+    /// sobre un hermano del sub mueble seleccionado lo elige directamente. Las
+    /// habitaciones y la casa no cuentan como nivel: se eligen solo cuando el
+    /// clic cae sobre ellas. La regla no depende del enfoque: con una habitación
+    /// enfocada sus sub muebles también son editables y antes se elegían de
+    /// entrada, sin mostrar el mueble que los contiene.
     /// </summary>
     public PlanSpaceViewModel ResolvePlanClickTarget(PlanSpaceViewModel clicked_space)
     {
         ArgumentNullException.ThrowIfNull(clicked_space);
-        if (clicked_space.IsInteractive)
-        {
-            return clicked_space;
-        }
 
-        // Cadena desde el clicado hacia arriba hasta el primer espacio editable.
+        // Cadena desde el mueble principal hasta el espacio clicado.
         var chain = new List<PlanSpaceViewModel> { clicked_space };
         var visited = new HashSet<Guid> { clicked_space.Id };
         var cursor = clicked_space;
-        while (!cursor.IsInteractive
-            && cursor.ParentId is Guid parent_id
+        while (cursor.ParentId is Guid parent_id
             && visited.Add(parent_id)
-            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent)
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == parent_id) is { } parent
+            && parent.Type is not (SpaceType.Room or SpaceType.Home))
         {
             chain.Insert(0, parent);
             cursor = parent;
         }
 
-        var selected_index = SelectedPlanSpace is { } selected
-            ? chain.FindIndex(candidate => candidate.Id == selected.Id)
-            : -1;
-        return selected_index >= 0
-            ? chain[Math.Min(selected_index + 1, chain.Count - 1)]
+        if (SelectedPlanSpace is not { } selected)
+        {
+            return chain[0];
+        }
+
+        var selected_index = chain.FindIndex(candidate => candidate.Id == selected.Id);
+        if (selected_index >= 0)
+        {
+            return chain[Math.Min(selected_index + 1, chain.Count - 1)];
+        }
+
+        // Si la selección está dentro de un mueble de la cadena, se queda en su
+        // mismo nivel: así se pasa de un sub mueble a su hermano en un clic.
+        var selected_ancestors = new HashSet<Guid>();
+        var ancestor_cursor = selected;
+        while (ancestor_cursor.ParentId is Guid ancestor_id
+            && selected_ancestors.Add(ancestor_id)
+            && PlanSpaces.FirstOrDefault(candidate => candidate.Id == ancestor_id) is { } ancestor)
+        {
+            ancestor_cursor = ancestor;
+        }
+
+        var ancestor_index = chain.FindLastIndex(candidate => selected_ancestors.Contains(candidate.Id));
+        return ancestor_index >= 0 && ancestor_index + 1 < chain.Count
+            ? chain[ancestor_index + 1]
             : chain[0];
     }
 

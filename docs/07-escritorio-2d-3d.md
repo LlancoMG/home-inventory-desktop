@@ -351,7 +351,7 @@ Préstamos, notificaciones, configuración y cuenta se abren como paneles que ba
 | Configuración | `PreferencesPanel` (480 px): el mismo contenido de `PreferencesWindow`, con Guardar y Cancelar |
 | Cuenta | `AccountPanel` (360 px): avatar con iniciales, nombre, usuario y hogar, y cambio de contraseña en el mismo panel |
 | Subir de nivel | Flecha hacia arriba (`IconArrowUpGeometry`, `IconButton` de 22 px) en el encabezado de la tabla de contenido, sin cambiar su alto. Sube al espacio padre de lo que muestra la tabla, tanto en 2D como en 3D. La descripción emergente nombra el destino («Subir a «Cocina»») y la flecha se desactiva en el nivel más alto |
-| Clic en sub muebles | En el plano 2D, el primer clic sobre un sub mueble anidado elige su contenedor y muestra su información al instante. Cada clic siguiente baja un nivel, igual que en 3D (`ResolvePlanClickTarget`) |
+| Clic en sub muebles | En el plano 2D, el primer clic sobre un sub mueble elige siempre el mueble principal y muestra su información al instante; cada clic siguiente baja un nivel y, desde un sub mueble, un clic en un hermano lo elige directamente. Es la misma regla que en 3D (`ResolvePlanClickTarget`, `Scene3DSelectionResolver`): las habitaciones no cuentan como nivel y vale también con una habitación enfocada. Corrección del 2026-12-10: con la habitación enfocada (doble clic) el sub mueble se elegía de entrada sin mostrar el mueble, y un clic sin arrastre que se soltaba fuera del elemento no cargaba la información |
 
 ### 8.3 Seguridad y respaldo (F11)
 
