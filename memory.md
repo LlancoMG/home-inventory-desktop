@@ -60,4 +60,4 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 | 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 y T-14.15. |
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |
 | 2026-12-11 | T-15.04: multihogar (`HouseholdSwitchService`, selector en login, «Hogares», eliminar lógico), `HouseholdIsolationTests`, legales en `docs/legal/`. Ajustes: bot por hogar (`households/<id>/assistant`; nube `household/<id>/`, un bot por hogar en el servidor), sin datos de ejemplo, cerrar sesión, aviso al cerrar, pestañas, cierre ordenado (`OnExit` colgaba la UI). |
-| 2026-12-11 | T-14.16: horario de avisos del bot (`AssistantNotificationSchedule`). |
+| 2026-12-11 | T-14.16: horario de avisos del bot (`AssistantNotificationSchedule`). T-12.10: cierre sin congelar (`ServiceShutdown`). |
