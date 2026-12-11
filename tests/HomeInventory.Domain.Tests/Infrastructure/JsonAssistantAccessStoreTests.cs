@@ -37,7 +37,11 @@ public sealed class JsonAssistantAccessStoreTests : IDisposable
             "Ana",
             Guid.NewGuid(),
             IsGroup: false,
-            new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero));
+            new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero))
+        {
+            LastSummaryDate = new DateOnly(2026, 12, 5),
+            LastNotificationAtUtc = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero)
+        };
         var settings = new AssistantAccessSettings(
             true,
             true,
@@ -56,6 +60,8 @@ public sealed class JsonAssistantAccessStoreTests : IDisposable
         Assert.Equal(200, restored.UserId);
         Assert.Equal("Ana", restored.DisplayName);
         Assert.Equal(chat.LinkedUserId, restored.LinkedUserId);
+        Assert.Equal(chat.LastSummaryDate, restored.LastSummaryDate);
+        Assert.Equal(chat.LastNotificationAtUtc, restored.LastNotificationAtUtc);
     }
 
     [Fact]

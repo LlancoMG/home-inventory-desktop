@@ -1,5 +1,19 @@
 @echo off
 cd /d "%~dp0"
+
+rem Si la app ya esta abierta, sus DLL bloquean la copia durante la compilacion.
+tasklist /FI "IMAGENAME eq HomeInventory.Desktop.exe" | find /I "HomeInventory.Desktop.exe" >nul
+if not errorlevel 1 (
+    echo Cerrando la instancia abierta de Home Inventory Desktop...
+    taskkill /IM "HomeInventory.Desktop.exe" >nul 2>&1
+    ping -n 3 127.0.0.1 >nul
+    tasklist /FI "IMAGENAME eq HomeInventory.Desktop.exe" | find /I "HomeInventory.Desktop.exe" >nul
+    if not errorlevel 1 (
+        taskkill /F /IM "HomeInventory.Desktop.exe" >nul 2>&1
+        ping -n 2 127.0.0.1 >nul
+    )
+)
+
 echo Compilando Home Inventory Desktop...
 dotnet build "HomeInventory.sln" --nologo
 if errorlevel 1 (

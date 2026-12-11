@@ -29,7 +29,7 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 - Plano principal único: habitaciones y objetos anidados se ven sin abrir subplanos. Búsqueda resalta el contenedor en 2D/3D.
 - Paredes editables y persistentes, puertas y aberturas con historial; geometría 3D de habitaciones, culling según cámara y navegación por teclado/rueda.
 - Editor 3D: arrastre X/Z, altura con `Mayús`, inspector en mm (solo dígitos, `Enter`/salida), giro Y, bloqueo e historial compartido. T-10.02: asas de tamaño por eje, sub muebles en dos clics, menú contextual y duplicado sin artículos; puertas/aberturas se ocultan con su pared (zócalo 12 cm). Sin marcadores de artículos 3D.
-- F14 terminada (T-14.01 a T-14.13). `AssistantEndToEndTests` (T-14.07) prueba la cadena completa sin red: host real, `TelegramGateway` y `GeminiAssistantModel` sobre `HttpMessageHandler` falsos y base real; presupuestos y calibración en doc 07 §11.12. Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; eliminar y mover con confirmación y borrado lógico; cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence y resumen diario a las 9:00 (`AssistantDailySummary`); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`). Telegram y Gemini por HTTP, sin SDK.
+- F14 terminada (T-14.01 a T-14.14). `AssistantEndToEndTests` (T-14.07) prueba la cadena completa sin red: host real, `TelegramGateway` y `GeminiAssistantModel` sobre `HttpMessageHandler` falsos y base real; presupuestos y calibración en doc 07 §11.12. Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; eliminar y mover con confirmación y borrado lógico; cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence, resumen diario a las 9:00 (`AssistantDailySummary`) y avisos nuevos al instante en un solo mensaje (`AssistantNotificationDigest`, cursor por chat sin duplicados); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`). Telegram y Gemini por HTTP, sin SDK.
 
 ## 4. Validación del checkout
 
@@ -39,7 +39,7 @@ El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Resultado tras T-12.09 (2026-12-11, Release): 1.901 pruebas (Domain 1.063, Desktop 838) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Resultado tras T-14.14 (2026-12-11, Release): 1.907 pruebas (Domain 1.068, Desktop 839) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
@@ -52,10 +52,9 @@ Resultado tras T-12.09 (2026-12-11, Release): 1.901 pruebas (Domain 1.063, Deskt
 
 | Fecha | Actualización |
 |---|---|
-| 2026-10-14–12-04 | Dominio, casos de uso, interfaz, préstamos, avisos, plano 2D/3D, paredes/puertas/aberturas, movimiento 3D, plano único y T-9.06. |
+| 2026-10-14–12-04 | Base del producto (dominio, casos de uso, interfaz, plano 2D/3D) y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini `gemini-3.5-flash-lite`, foto/texto/voz, MIME por extensión, HTML, recortes cifrados). ADR-024 y migración `RemoveRefreshTokens`. T-12.06: sistema visual. |
-| 2026-12-10 | T-10.02 (asas, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`) y plano 2D (paneo, imanes). Clic 2D: mueble principal primero y luego sub mueble, como 3D (`ResolvePlanClickTarget`). |
-| 2026-12-10 | T-12.07 (paneles desplegables), T-9.12 (pruebas integrales del editor; la vista 3D relee el diseño) y T-14.13 (préstamos desde el chat). |
+| 2026-12-10 | T-10.02 (asas, `DuplicateSpaceHandler`), T-3.11 (`DeleteLot`), plano 2D, clic por niveles, T-12.07 (paneles desplegables), T-9.12 y T-14.13 (préstamos desde el chat). |
 | 2026-12-10 | F11: `PhotoCipher` y `MasterKeyRotation` al iniciar; `BackupService` (zip verificado, 7 copias, diario, restauración al inicio); roles `AddUserRoles` aplicados en `AppDbContext` y alta de cuentas con rol desde el panel; auditoría `AddAuditEntries` con visor; CI falla con paquetes vulnerables y Dependabot. TOTP retirada. |
 | 2026-12-10 | T-14.07: `AssistantEndToEndTests` (14 pruebas sin red); presupuestos en doc 07 §11.12. F14 terminada. |
 | 2026-12-10 | T-10.05: historial único 2D/3D con descripción por paso (`PlanHistoryText`). |
@@ -63,3 +62,4 @@ Resultado tras T-12.09 (2026-12-11, Release): 1.901 pruebas (Domain 1.063, Deskt
 | 2026-12-10 | T-12.04: Velopack 1.2.161, solo instalador (ADR-025). Una sola copia de la app (`SingleInstanceGuard`). |
 | 2026-12-10 | T-12.08: barra por uso sin «+ Artículo»/«+ Espacio», panel «Artículos», `AuditPanel` fuera de Seguridad, icono en el buscador y recuadro 2D desde el clic. |
 | 2026-12-11 | T-12.09: `ThemedCalendar` en todos los `DatePicker`, auditoría de a 200 con «Cargar más» (`Offset`) y borrado de préstamos devueltos. |
+| 2026-12-11 | T-14.14: `AssistantNotificationDigest` envía un solo mensaje con todos los avisos nuevos cada 15 s; `LastNotificationAtUtc` por chat como cursor persistido, sin duplicados. |

@@ -52,7 +52,7 @@ Implementado en `T-8.07`: la campana de la barra superior muestra el número de 
 
 ## 8. Fuera de alcance (por ahora)
 
-Notificaciones del sistema operativo, correo y avisos enviados por Telegram. El diseño permite agregarlas después con un puerto `INotificationChannel`. El asistente de Telegram de F14 no es un canal de notificaciones: solo responde consultas y cargas que el usuario inicia.
+Notificaciones del sistema operativo y correo. El asistente de Telegram, opt-in, sí reenvía los avisos a los chats autorizados como un mensaje resumen único: al aparecer avisos nuevos y, como recordatorio, a las 9:00 (documento 07, §11.7.2 y §11.7.3). No hay un canal genérico `INotificationChannel`; el envío vive en `AssistantHostService`.
 
 ## 9. Documentos relacionados
 

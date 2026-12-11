@@ -121,6 +121,23 @@ public sealed class AssistantAccessAndPairingTests
     }
 
     [Fact]
+    public async Task MarkNotificationsSent_OnlyAdvancesCursor()
+    {
+        var store = new FakeAccessStore();
+        var access = new AssistantAccessService(store);
+        await access.InitializeAsync();
+        Assert.True((await access.AuthorizeChatAsync(CreateChat(100, 200))).IsSuccess);
+        var first = test_now.AddMinutes(5);
+
+        var advanced = await access.MarkNotificationsSentAsync(100, first);
+        var backwards = await access.MarkNotificationsSentAsync(100, test_now);
+
+        Assert.True(advanced.IsSuccess);
+        Assert.True(backwards.IsSuccess);
+        Assert.Equal(first, access.Find(100)!.LastNotificationAtUtc);
+    }
+
+    [Fact]
     public void GenerateCode_ReturnsSixDigitsAndTenMinuteLifetime()
     {
         var pairing = new AssistantPairingService();
