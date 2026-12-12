@@ -37,6 +37,7 @@ docker compose logs -f server           # «Esperando a que la app de escritorio
 ```
 
 - `secrets/`, `certs/` y `backups/` nunca van al repositorio (`deploy/server/.gitignore`).
+- `new-secrets.sh` deja la carpeta `secrets/` en 700 y sus archivos en 644. El contenedor `server` corre con el usuario sin privilegios `app` y necesita leerlos; en el host los protege la carpeta. Si el `server` queda en `Restarting` con `Access to the path '/run/secrets/postgres_password' is denied`, ejecuta de nuevo `./new-secrets.sh` (no cambia los valores, solo los permisos) y luego `docker compose restart server`.
 - Guarda `secrets/data_key` en un lugar seguro: **sin esa clave no se pueden leer las fotos ni los ajustes del bot que están en la nube**.
 
 ## 4. Pasar los datos a la nube (app de escritorio)

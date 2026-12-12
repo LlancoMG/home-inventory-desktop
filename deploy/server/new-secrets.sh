@@ -20,7 +20,11 @@ else
   echo "secrets/data_key ya existe; no se cambió."
 fi
 
-chmod 600 secrets/postgres_password secrets/data_key
+# Docker Compose monta estos archivos con los permisos del host y el contenedor
+# `server` corre como el usuario sin privilegios `app`: con 600 no podría leerlos
+# y se reiniciaría en bucle. Los archivos quedan en 644; en el host los protege
+# la carpeta `secrets` con 700, que nadie más que el dueño puede abrir.
+chmod 644 secrets/postgres_password secrets/data_key
 echo
 echo "Copia estos dos valores en la app de escritorio (Seguridad y respaldo > Ubicación de los datos)"
 echo "y guárdalos también en un lugar seguro: sin la clave de datos no se pueden leer las fotos."
