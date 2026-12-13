@@ -32,7 +32,35 @@
                   SelectionChanged="OnCategoryChanged" />
 
         <TextBlock Text="{res:Text ItemEditorWindow_Nombre}" Style="{StaticResource SectionTitle}" />
-        <TextBox AutomationProperties.Name="{res:Text ItemEditorWindow_Nombre}" x:Name="NameBox" Margin="0,0,0,12" MaxLength="300" />
+        <TextBox AutomationProperties.Name="{res:Text ItemEditorWindow_Nombre}" x:Name="NameBox" Margin="0,0,0,4" MaxLength="300" TextChanged="OnNameChanged" />
+        <!-- Artículos que ya existen con un nombre parecido (T-12.11): elegir uno copia su categoría y unidad. -->
+        <Border x:Name="SuggestionsBorder"
+                Style="{StaticResource CardBorder}"
+                Padding="4"
+                Margin="0,0,0,12"
+                Visibility="Collapsed">
+          <ListBox x:Name="SuggestionsList"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   MaxHeight="150"
+                   AutomationProperties.Name="{res:Text ItemEditorWindow_ArticulosParecidos}"
+                   SelectionChanged="OnSuggestionPicked">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding LocationPath}" Style="{StaticResource MutedText}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+        <TextBlock x:Name="ExistingHint"
+                   Style="{StaticResource MutedText}"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12"
+                   Visibility="Collapsed" />
 
         <TextBlock Text="{res:Text ItemEditorWindow_Descripcion}" Style="{StaticResource SectionTitle}" />
         <TextBox AutomationProperties.Name="{res:Text ItemEditorWindow_Descripcion}" x:Name="DescriptionBox"
@@ -108,6 +136,10 @@
               Style="{StaticResource BaseButton}"
               IsCancel="True"
               MinWidth="100" />
+      <Button x:Name="SaveAndAddAnotherButton"
+              Content="{res:Text ItemEditorWindow_GuardarYAgregarOtro}"
+              Style="{StaticResource BaseButton}"
+              Click="OnSaveAndAddAnotherClick" />
       <Button Content="{res:Text ItemEditorWindow_Guardar}"
               Style="{StaticResource PrimaryButton}"
               IsDefault="True"

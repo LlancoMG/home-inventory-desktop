@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using HomeInventory.Application.Categories;
+using HomeInventory.Application.Items;
 using HomeInventory.Desktop.Presentation;
 using HomeInventory.Desktop.Services;
 using HomeInventory.Desktop.ViewModels;
@@ -42,6 +43,8 @@ public partial class ItemEditorWindow : Window
             .Select(unit => new UnitOption(unit, DisplayText.ForUnit(unit)))
             .ToList();
 
+        SaveAndAddAnotherButton.Visibility = _context.IsEdit ? Visibility.Collapsed : Visibility.Visible;
+
         if (_context.IsEdit && _context.ExistingItem is not null)
         {
             var item = _context.ExistingItem.Item;
@@ -61,7 +64,9 @@ public partial class ItemEditorWindow : Window
         }
         else
         {
-            CategoryCombo.SelectedItem = _context.Categories.FirstOrDefault();
+            // Recuerda la última categoría usada para cargar varios seguidos (T-12.11).
+            CategoryCombo.SelectedItem = _context.Categories.FirstOrDefault(category => category.Id == _context.DefaultCategoryId)
+                ?? _context.Categories.FirstOrDefault();
             UnitCombo.SelectedValue = _context.DefaultUnit;
             SpaceCombo.SelectedItem = _context.Spaces.FirstOrDefault(space => space.Id == _context.DefaultSpaceId)
                 ?? _context.Spaces.FirstOrDefault();
@@ -185,7 +190,47 @@ public partial class ItemEditorWindow : Window
         }
     }
 
-    private void OnSaveClick(object sender, RoutedEventArgs e)
+    private void OnSaveClick(object sender, RoutedEventArgs e) => Save(add_another: false);
+
+    private void OnSaveAndAddAnotherClick(object sender, RoutedEventArgs e) => Save(add_another: true);
+
+    /// <summary>Sugiere artículos existentes con un nombre parecido mientras se escribe.</summary>
+    private void OnNameChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_context.IsEdit || _context.KnownItems is not { Count: > 0 } known_items)
+        {
+            return;
+        }
+
+        var matches = ItemNameSuggestions.Find(known_items, NameBox.Text);
+        SuggestionsList.SelectionChanged -= OnSuggestionPicked;
+        SuggestionsList.ItemsSource = matches.Similar;
+        SuggestionsList.SelectedItem = null;
+        SuggestionsList.SelectionChanged += OnSuggestionPicked;
+        SuggestionsBorder.Visibility = matches.Similar.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExistingHint.Text = matches.Exact is { } exact
+            ? $"«{exact.Name}» ya existe en {exact.LocationPath}. Al guardar podrás sumar la cantidad al existente."
+            : string.Empty;
+        ExistingHint.Visibility = matches.Exact is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnSuggestionPicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (SuggestionsList.SelectedItem is not ItemListRowDto picked)
+        {
+            return;
+        }
+
+        NameBox.Text = picked.Name;
+        NameBox.CaretIndex = NameBox.Text.Length;
+        CategoryCombo.SelectedItem = _context.Categories.FirstOrDefault(category => category.Id == picked.CategoryId)
+            ?? CategoryCombo.SelectedItem;
+        UnitCombo.SelectedValue = picked.Unit;
+        SuggestionsBorder.Visibility = Visibility.Collapsed;
+        QuantityBox.Focus();
+    }
+
+    private void Save(bool add_another)
     {
         if (CategoryCombo.SelectedItem is not CategoryDto category)
         {
@@ -249,7 +294,8 @@ public partial class ItemEditorWindow : Window
             expiry_date,
             NullIfEmpty(BrandBox.Text),
             NullIfEmpty(BarcodeBox.Text),
-            extra_data);
+            extra_data,
+            add_another);
 
         DialogResult = true;
     }

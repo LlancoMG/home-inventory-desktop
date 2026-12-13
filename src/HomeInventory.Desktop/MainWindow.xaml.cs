@@ -70,6 +70,7 @@ public partial class MainWindow : Window
         _view_model = view_model ?? throw new ArgumentNullException(nameof(view_model));
         DataContext = _view_model;
         _view_model.PropertyChanged += OnViewModelPropertyChanged;
+        _view_model.QuickAddCompleted += (_, _) => QuickAddNameBox.Focus();
         SceneView.SpaceSelected += OnScene3DSpaceSelected;
         SceneView.SpaceTransformCommitted += OnScene3DSpaceTransformCommitted;
         SceneView.SpaceActionRequested += OnScene3DSpaceActionRequested;
