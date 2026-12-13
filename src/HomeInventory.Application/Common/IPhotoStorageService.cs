@@ -1,4 +1,4 @@
-namespace HomeInventory.Application.Common;
+﻿namespace HomeInventory.Application.Common;
 
 public sealed record StoredPhotoResult(
     string StoragePath,

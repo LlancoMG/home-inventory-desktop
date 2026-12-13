@@ -1,4 +1,4 @@
-namespace HomeInventory.Application.Users;
+﻿namespace HomeInventory.Application.Users;
 
 public enum PasswordVerificationResult
 {

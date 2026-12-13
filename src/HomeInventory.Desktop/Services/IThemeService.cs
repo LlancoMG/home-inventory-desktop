@@ -1,4 +1,4 @@
-namespace HomeInventory.Desktop.Services;
+﻿namespace HomeInventory.Desktop.Services;
 
 public interface IThemeService
 {

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using HomeInventory.Desktop.Services;
 
 namespace HomeInventory.Desktop.Views;

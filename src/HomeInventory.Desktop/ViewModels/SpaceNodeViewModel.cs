@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Mvvm;
 using HomeInventory.Desktop.Presentation;

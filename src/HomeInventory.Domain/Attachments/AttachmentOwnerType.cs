@@ -1,4 +1,4 @@
-namespace HomeInventory.Domain.Attachments;
+﻿namespace HomeInventory.Domain.Attachments;
 
 public enum AttachmentOwnerType
 {

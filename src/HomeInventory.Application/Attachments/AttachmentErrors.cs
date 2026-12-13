@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 
 namespace HomeInventory.Application.Attachments;
 

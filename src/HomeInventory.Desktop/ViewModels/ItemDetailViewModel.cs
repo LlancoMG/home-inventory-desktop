@@ -1,4 +1,4 @@
-using HomeInventory.Application.Items;
+﻿using HomeInventory.Application.Items;
 using HomeInventory.Application.Search;
 using HomeInventory.Application.Spaces;
 using HomeInventory.Desktop.Presentation;
