@@ -14,6 +14,8 @@ public sealed record ListItemsQuery;
 /// Fila del listado de artículos. <c>IsLowStock</c> solo se marca cuando hay
 /// stock y no supera el mínimo; sin unidades el artículo cuenta como
 /// <c>IsOutOfStock</c>. <c>IsExpiringSoon</c> incluye los lotes ya vencidos.
+/// <c>ContainingSpaceIds</c> son los espacios de sus lotes y todos los que los
+/// contienen, para filtrar por habitación, mueble o estante (T-12.11).
 /// </summary>
 public sealed record ItemListRowDto(
     Guid ItemId,
@@ -27,7 +29,8 @@ public sealed record ItemListRowDto(
     DateOnly? NearestExpiry,
     bool IsLowStock,
     bool IsOutOfStock,
-    bool IsExpiringSoon);
+    bool IsExpiringSoon,
+    IReadOnlyList<Guid>? ContainingSpaceIds = null);
 
 public sealed class ListItemsHandler
 {
@@ -104,12 +107,30 @@ public sealed class ListItemsHandler
                 nearest_expiry,
                 IsLowStock: total_quantity > 0 && item.MinimumStock > 0 && total_quantity <= item.MinimumStock,
                 IsOutOfStock: total_quantity <= 0,
-                IsExpiringSoon: nearest_expiry is { } expiry && expiry <= today.AddDays(alert_days)));
+                IsExpiringSoon: nearest_expiry is { } expiry && expiry <= today.AddDays(alert_days),
+                ContainingSpaceIds: CollectContainingSpaces(item_lots.Select(lot => lot.SpaceId), spaces)));
         }
 
         return Result<IReadOnlyList<ItemListRowDto>>.Success(rows
             .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList());
+    }
+
+    private static IReadOnlyList<Guid> CollectContainingSpaces(
+        IEnumerable<Guid> lot_space_ids,
+        IReadOnlyDictionary<Guid, Space> spaces)
+    {
+        var containing = new HashSet<Guid>();
+        foreach (var space_id in lot_space_ids)
+        {
+            Guid? current_id = space_id;
+            while (current_id is Guid id && containing.Add(id))
+            {
+                current_id = spaces.TryGetValue(id, out var space) ? space.ParentId : null;
+            }
+        }
+
+        return containing.ToList();
     }
 
     private static string BuildPath(

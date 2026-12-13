@@ -20,7 +20,8 @@ public sealed record UpdateItemCommand(
     IReadOnlyList<string>? Tags = null,
     string? Notes = null,
     IReadOnlyDictionary<string, string>? ExtraData = null,
-    long? ExpectedVersion = null);
+    long? ExpectedVersion = null,
+    Guid? CategoryId = null);
 
 public sealed class UpdateItemHandler
 {
@@ -49,6 +50,24 @@ public sealed class UpdateItemHandler
             expected_version != item.Version)
         {
             return Result<long>.Failure(ConcurrencyErrors.VersionMismatch);
+        }
+
+        // Cambiar la categoría junto con el resto: los datos extra que manda el
+        // cliente ya son solo los de la nueva categoría (T-12.11).
+        if (command.CategoryId is Guid category_id && category_id != item.CategoryId)
+        {
+            var category_exists = await _db_context.Categories
+                .AnyAsync(candidate => candidate.Id == category_id, cancellation_token);
+            if (!category_exists)
+            {
+                return Result<long>.Failure(ItemErrors.CategoryNotFound);
+            }
+
+            var category_result = item.ChangeCategory(category_id, _clock.UtcNow);
+            if (!category_result.IsSuccess)
+            {
+                return Result<long>.Failure(new Error(category_result.Error!.Code, category_result.Error.Message, ErrorType.Validation));
+            }
         }
 
         var update_result = item.Update(

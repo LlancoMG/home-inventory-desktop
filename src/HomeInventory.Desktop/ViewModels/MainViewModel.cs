@@ -68,6 +68,10 @@ public sealed class MainViewModel : ObservableObject
     private bool _is_search_open;
     private bool _is_busy;
     private string _status_message = "Listo.";
+    private string _toast_message = string.Empty;
+    private bool _is_syncing_move_picker;
+    private bool _is_toast_visible;
+    private int _toast_generation;
     private int _unread_notification_count;
     private int _active_loan_count;
     private int _overdue_loan_count;
@@ -166,6 +170,7 @@ public sealed class MainViewModel : ObservableObject
             .Select(unit => new UnitOption(unit, DisplayText.ForUnit(unit)))
             .ToList();
 
+        MovePicker.TargetChanged += OnMovePickerTargetChanged;
         RefreshCommand = Register(new AsyncRelayCommand(RefreshAsync, on_error: HandleCommandError));
         SearchCommand = Register(new AsyncRelayCommand(() => SearchAsync(), on_error: HandleCommandError));
         ClearSearchCommand = Register(new RelayCommand(ClearSearch));
@@ -534,6 +539,9 @@ public sealed class MainViewModel : ObservableObject
     public string ContentTableEmptyMessage =>
         "Este espacio no tiene elementos. Arrastra un artículo aquí para moverlo.";
 
+    /// <summary>Selector por niveles de «Mover a otro espacio».</summary>
+    public MoveDestinationPicker MovePicker { get; } = new();
+
     public SpaceOption? MoveTargetSpace
     {
         get => _move_target_space;
@@ -541,6 +549,11 @@ public sealed class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _move_target_space, value))
             {
+                if (!_is_syncing_move_picker)
+                {
+                    MovePicker.Show(value?.Id);
+                }
+
                 RefreshCommandStates();
             }
         }
@@ -613,6 +626,38 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _status_message;
         private set => SetProperty(ref _status_message, value);
+    }
+
+    /// <summary>Texto del aviso breve que confirma una acción sin abrir ventanas.</summary>
+    public string ToastMessage
+    {
+        get => _toast_message;
+        private set => SetProperty(ref _toast_message, value);
+    }
+
+    public bool IsToastVisible
+    {
+        get => _is_toast_visible;
+        private set => SetProperty(ref _is_toast_visible, value);
+    }
+
+    /// <summary>Tiempo que queda visible el aviso breve.</summary>
+    public static TimeSpan ToastDuration { get; } = TimeSpan.FromSeconds(3.5);
+
+    /// <summary>
+    /// Muestra un aviso breve que se oculta solo. Si llega otro antes de que
+    /// se oculte, el nuevo reemplaza al anterior y reinicia el tiempo.
+    /// </summary>
+    public async Task ShowToastAsync(string message)
+    {
+        var generation = ++_toast_generation;
+        ToastMessage = message;
+        IsToastVisible = true;
+        await Task.Delay(ToastDuration);
+        if (generation == _toast_generation)
+        {
+            IsToastVisible = false;
+        }
     }
 
     /// <summary>Cantidad de avisos sin leer que muestra la campana.</summary>
@@ -1241,6 +1286,9 @@ public sealed class MainViewModel : ObservableObject
 
     public string DatabasePathLabel => _inventory_service.DatabasePath;
 
+    /// <summary>Versión instalada que se muestra abajo a la derecha.</summary>
+    public string AppVersionLabel { get; } = $"Versión {AppVersionInfo.Current}";
+
     public string AssistantStatusLabel
     {
         get => _assistant_status;
@@ -1820,6 +1868,19 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSpaceTreeEmpty));
     }
 
+    private void OnMovePickerTargetChanged(Guid? space_id)
+    {
+        _is_syncing_move_picker = true;
+        try
+        {
+            MoveTargetSpace = StorableSpaces.FirstOrDefault(option => option.Id == space_id);
+        }
+        finally
+        {
+            _is_syncing_move_picker = false;
+        }
+    }
+
     private void RebuildStorableSpaces()
     {
         StorableSpaces.Clear();
@@ -1827,6 +1888,9 @@ public sealed class MainViewModel : ObservableObject
         {
             StorableSpaces.Add(option);
         }
+
+        MovePicker.SetTree(_space_tree_data);
+        MovePicker.Show(MoveTargetSpace?.Id);
 
         RefreshCommandStates();
     }
@@ -5378,8 +5442,15 @@ public sealed class MainViewModel : ObservableObject
             await RefreshPlanSelectionContentsAsync();
         }
 
-        await LoadItemDetailAsync(result.Value, string.Empty);
+        // No se abre el artículo creado: el espacio sigue elegido para cargar el
+        // siguiente enseguida, y un aviso breve confirma que se guardó (T-12.11).
+        var space_name = _space_index.TryGetValue(editor_result.SpaceId, out var created_in)
+            ? created_in.Name
+            : null;
         StatusMessage = $"Artículo «{editor_result.Name}» creado.";
+        _ = ShowToastAsync(space_name is null
+            ? $"«{editor_result.Name}» creado"
+            : $"«{editor_result.Name}» creado en {space_name}");
     }
 
     private async Task EditItemAsync()
@@ -5418,7 +5489,8 @@ public sealed class MainViewModel : ObservableObject
             current_item.SerialNumber,
             current_item.Tags,
             current_item.Notes,
-            editor_result.ExtraData ?? current_item.ExtraData));
+            editor_result.ExtraData ?? current_item.ExtraData,
+            CategoryId: editor_result.CategoryId));
 
         if (result.IsFailure)
         {
@@ -5714,7 +5786,9 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        await ReloadItemAndSpaceAsync(destination.Id);
+        // Se queda en el nivel que se estaba viendo: saltar al destino abría la
+        // vista interior del mueble y sacaba al usuario de donde estaba trabajando.
+        await ReloadItemAndSpaceAsync();
         StatusMessage = $"Artículo movido a «{destination.DisplayName}».";
     }
 
