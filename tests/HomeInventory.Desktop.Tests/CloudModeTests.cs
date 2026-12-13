@@ -296,6 +296,75 @@ public sealed class CloudModeTests
     }
 
     [Fact]
+    public void DataLocationStore_Save_KeepsOwnCertificateCopy()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "home-inventory-desktop-tests", Guid.NewGuid().ToString("N"));
+        var external_directory = Path.Combine(directory, "escritorio");
+        Directory.CreateDirectory(external_directory);
+        try
+        {
+            var external_certificate = Path.Combine(external_directory, "ca.crt");
+            File.WriteAllText(external_certificate, "certificado");
+            var store = new DataLocationStore(directory);
+
+            store.Save(new DataLocation(DataLocationMode.Cloud, Settings() with { RootCertificatePath = external_certificate }, Guid.CreateVersion7()));
+            File.Delete(external_certificate);
+            var loaded = store.Load();
+
+            Assert.Equal(store.CertificatePath, loaded.Cloud!.RootCertificatePath);
+            Assert.Equal("certificado", File.ReadAllText(store.CertificatePath));
+            Assert.True(loaded.Cloud.Validate().IsSuccess);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DataLocationStore_Load_AdoptsCertificateSavedOutside()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "home-inventory-desktop-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var external_certificate = Path.Combine(directory, "ca.crt");
+            var store = new DataLocationStore(directory);
+            // Sin archivo al guardar, la ruta externa queda tal cual (como en una
+            // instalación anterior a la copia propia).
+            store.Save(new DataLocation(DataLocationMode.Cloud, Settings() with { RootCertificatePath = external_certificate }, Guid.CreateVersion7()));
+            Assert.Equal(external_certificate, store.Load().Cloud!.RootCertificatePath);
+
+            File.WriteAllText(external_certificate, "certificado");
+            var adopted = store.Load();
+
+            Assert.Equal(store.CertificatePath, adopted.Cloud!.RootCertificatePath);
+            Assert.True(File.Exists(store.CertificatePath));
+            Assert.Equal(store.CertificatePath, new DataLocationStore(directory).Load().Cloud!.RootCertificatePath);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Prepare_MissingCertificate_SaysWhichFileIsMissing()
+    {
+        var missing_certificate = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "ca.crt");
+        var store = new CloudInventoryStore(
+            Settings() with { RootCertificatePath = missing_certificate },
+            Path.GetTempPath(),
+            Guid.CreateVersion7());
+
+        var prepared = await store.PrepareAsync();
+
+        Assert.True(prepared.IsFailure);
+        Assert.Equal(CloudErrors.CertificateNotFound.Code, prepared.Error!.Code);
+        Assert.Contains(missing_certificate, prepared.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Initialize_CloudUnreachable_ThrowsAndForceLocalOpens()
     {
         var directory = Path.Combine(Path.GetTempPath(), "home-inventory-desktop-tests", Guid.NewGuid().ToString("N"));
