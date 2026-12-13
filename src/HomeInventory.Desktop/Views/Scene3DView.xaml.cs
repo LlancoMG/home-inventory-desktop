@@ -45,6 +45,8 @@ public partial class Scene3DView : UserControl
     private readonly DispatcherTimer _camera_timer;
     private Scene3DViewModel? _view_model;
     private ModelVisual3D? _wall_visual;
+    private ModelVisual3D? _shadow_visual;
+    private double _wall_height_factor = 1;
     private ModelVisual3D? _move_handle_visual;
     private Guid? _loaded_viewed_space_id;
     private Guid? _loaded_highlight_space_id;
@@ -160,7 +162,8 @@ public partial class Scene3DView : UserControl
             layout,
             viewed_space_id,
             highlight_space_id,
-            item_counts);
+            item_counts,
+            _wall_height_factor);
         _view_model.MaintainProportions = maintain_proportions;
         _view_model.IsPositionLocked = is_position_locked;
         _view_model.Select(selected_space_id);
@@ -206,6 +209,12 @@ public partial class Scene3DView : UserControl
 
     private void BuildScene()
     {
+        if (_shadow_visual is not null)
+        {
+            Viewport.Children.Remove(_shadow_visual);
+            _shadow_visual = null;
+        }
+
         foreach (var item in _visuals)
         {
             Viewport.Children.Remove(item.Visual);
@@ -252,6 +261,7 @@ public partial class Scene3DView : UserControl
             Viewport.Children.Add(item.Visual);
         }
 
+        BuildContactShadows();
         UpdateMaterials();
         BuildWalls();
         ApplyCamera();
@@ -1505,6 +1515,61 @@ public partial class Scene3DView : UserControl
         UpdateRoomVisibility();
     }
 
+    /// <summary>
+    /// Sombras de contacto bajo los muebles (T-12.12): una sola malla plana y
+    /// translúcida, sin luces extra. Se rehace solo cuando cambian las cajas.
+    /// </summary>
+    private void BuildContactShadows()
+    {
+        if (_shadow_visual is not null)
+        {
+            Viewport.Children.Remove(_shadow_visual);
+            _shadow_visual = null;
+        }
+
+        var mesh = Scene3DContactShadows.Build(_visuals.Select(item => item.Box).ToList());
+        if (mesh.Positions.Count == 0)
+        {
+            return;
+        }
+
+        _shadow_visual = new ModelVisual3D
+        {
+            Content = new GeometryModel3D(mesh, ContactShadowMaterial)
+        };
+        Viewport.Children.Add(_shadow_visual);
+    }
+
+    private static readonly Material ContactShadowMaterial = CreateContactShadowMaterial();
+
+    private static Material CreateContactShadowMaterial()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(70, 0, 0, 0));
+        brush.Freeze();
+        var material = new DiffuseMaterial(brush);
+        material.Freeze();
+        return material;
+    }
+
+    /// <summary>Altura de paredes elegida: completa, media o baja («casa de muñecas»).</summary>
+    private void OnWallHeightChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _wall_height_factor = (sender as ComboBox)?.SelectedIndex switch
+        {
+            1 => 0.5,
+            2 => 0.2,
+            _ => 1
+        };
+        if (_view_model is null || Math.Abs(_view_model.WallHeightFactor - _wall_height_factor) < 0.001)
+        {
+            return;
+        }
+
+        _view_model.ApplyWallHeight(_wall_height_factor);
+        BuildWalls();
+        MoveTranslucentVisualsToEnd();
+    }
+
     private void ReplaceSpaceVisual(Scene3DBox box)
     {
         var index = _visuals.FindIndex(item => item.Box.Id == box.Id);
@@ -1541,6 +1606,7 @@ public partial class Scene3DView : UserControl
         _applied_highlighted_id = null;
         UpdateMaterials();
         BuildVerticalMoveHandle();
+        BuildContactShadows();
         MoveTranslucentVisualsToEnd();
     }
 
