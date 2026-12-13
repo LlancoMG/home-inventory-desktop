@@ -70,6 +70,12 @@ public sealed class MainViewModel : ObservableObject
     private string _status_message = "Listo.";
     private string _toast_message = string.Empty;
     private bool _is_syncing_move_picker;
+    private Guid? _last_item_category_id;
+    private UnitOfMeasure? _last_item_unit;
+    private string _quick_add_name = string.Empty;
+    private string _quick_add_quantity_text = "1";
+    private DateTime? _quick_add_expiry_date;
+    private CategoryDto? _quick_add_category;
     private bool _is_toast_visible;
     private int _toast_generation;
     private int _unread_notification_count;
@@ -176,6 +182,10 @@ public sealed class MainViewModel : ObservableObject
         ClearSearchCommand = Register(new RelayCommand(ClearSearch));
         GoUpCommand = Register(new AsyncRelayCommand(GoUpAsync, () => SelectedSpace?.ParentId is not null, HandleCommandError));
         ContentGoUpCommand = Register(new AsyncRelayCommand(ContentGoUpAsync, () => CanContentGoUp, HandleCommandError));
+        QuickAddCommand = Register(new AsyncRelayCommand(
+            QuickAddAsync,
+            () => CanQuickAdd && QuickAddName.Trim().Length > 0,
+            HandleCommandError));
         AddItemCommand = Register(new AsyncRelayCommand(
             () => AddItemAsync(),
             () => StorableSpaces.Count > 0,
@@ -321,6 +331,121 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Flecha sobre la tabla: vuelve al espacio que contiene al que se está viendo.</summary>
     public AsyncRelayCommand ContentGoUpCommand { get; }
+
+    /// <summary>
+    /// Carga rápida en la tabla de contenido (T-12.11): nombre, cantidad y
+    /// vencimiento opcional; Enter guarda y deja el campo listo para el siguiente.
+    /// </summary>
+    public AsyncRelayCommand QuickAddCommand { get; }
+
+    /// <summary>Se guardó desde la carga rápida: la vista vuelve el foco al nombre.</summary>
+    public event EventHandler? QuickAddCompleted;
+
+    public string QuickAddName
+    {
+        get => _quick_add_name;
+        set
+        {
+            if (SetProperty(ref _quick_add_name, value ?? string.Empty))
+            {
+                QuickAddCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string QuickAddQuantityText
+    {
+        get => _quick_add_quantity_text;
+        set => SetProperty(ref _quick_add_quantity_text, value ?? string.Empty);
+    }
+
+    public DateTime? QuickAddExpiryDate
+    {
+        get => _quick_add_expiry_date;
+        set => SetProperty(ref _quick_add_expiry_date, value);
+    }
+
+    /// <summary>Categoría de la carga rápida; arranca en la última usada.</summary>
+    public CategoryDto? QuickAddCategory
+    {
+        get => _quick_add_category;
+        set => SetProperty(ref _quick_add_category, value);
+    }
+
+    /// <summary>La tabla muestra un espacio donde se pueden guardar artículos.</summary>
+    public bool CanQuickAdd => _content_space_id is Guid space_id
+        && StorableSpaces.Any(space => space.Id == space_id);
+
+    public string QuickAddHint => string.IsNullOrWhiteSpace(_content_space_name)
+        ? "Agregar artículo"
+        : $"Agregar a «{_content_space_name}»";
+
+    public async Task QuickAddAsync()
+    {
+        if (_content_space_id is not Guid space_id || !CanQuickAdd)
+        {
+            StatusMessage = "Elige un espacio donde guardar artículos.";
+            return;
+        }
+
+        var name = QuickAddName.Trim();
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        if (!decimal.TryParse(QuickAddQuantityText, NumberStyles.Number, CultureInfo.CurrentCulture, out var quantity)
+            && !decimal.TryParse(QuickAddQuantityText, NumberStyles.Number, CultureInfo.InvariantCulture, out quantity))
+        {
+            quantity = 0;
+        }
+
+        if (quantity <= 0)
+        {
+            _dialog_service.ShowError("La cantidad debe ser un número mayor que cero.");
+            return;
+        }
+
+        var category = QuickAddCategory
+            ?? Categories.FirstOrDefault(candidate => candidate.Id == _last_item_category_id)
+            ?? Categories.FirstOrDefault();
+        if (category is null)
+        {
+            _dialog_service.ShowError("No hay categorías disponibles.");
+            return;
+        }
+
+        var known_items = await LoadKnownItemsAsync();
+        var editor_result = new ItemEditorResult(
+            category.Id,
+            name,
+            string.Empty,
+            _last_item_unit ?? _preferences?.DefaultUnit ?? UnitOfMeasure.Unit,
+            0,
+            space_id,
+            quantity,
+            QuickAddExpiryDate is DateTime expiry ? DateOnly.FromDateTime(expiry) : null,
+            null,
+            null);
+        if (!await SaveNewItemAsync(editor_result, known_items))
+        {
+            return;
+        }
+
+        _last_item_category_id = category.Id;
+        QuickAddName = string.Empty;
+        QuickAddQuantityText = "1";
+        QuickAddExpiryDate = null;
+        await RefreshContentRowsAsync(space_id);
+        if (SelectedSpace?.Id == space_id)
+        {
+            await SelectSpaceByIdInternalAsync(space_id, preserve_item: false);
+        }
+
+        StatusMessage = $"«{name}» guardado.";
+        QuickAddCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
 
     public AsyncRelayCommand AddItemCommand { get; }
 
@@ -1809,6 +1934,9 @@ public sealed class MainViewModel : ObservableObject
         {
             Categories.Add(category);
         }
+
+        QuickAddCategory = Categories.FirstOrDefault(category => category.Id == QuickAddCategory?.Id)
+            ?? Categories.FirstOrDefault();
     }
 
     private async Task RefreshTreeAsync(CancellationToken cancellation_token = default)
@@ -2530,6 +2658,9 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ContentGoUpToolTip));
         ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
+        OnPropertyChanged(nameof(CanQuickAdd));
+        OnPropertyChanged(nameof(QuickAddHint));
+        QuickAddCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(HasContentRows));
     }
 
@@ -2617,6 +2748,9 @@ public sealed class MainViewModel : ObservableObject
         ContentGoUpCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(ContentTableSummary));
         OnPropertyChanged(nameof(HasContentRows));
+        OnPropertyChanged(nameof(CanQuickAdd));
+        OnPropertyChanged(nameof(QuickAddHint));
+        QuickAddCommand.RaiseCanExecuteChanged();
     }
 
     private void SetSelectedDetailSpace(
@@ -5395,17 +5529,103 @@ public sealed class MainViewModel : ObservableObject
                     ? SelectedSpace.Id
             : StorableSpaces[0].Id;
 
-        var editor_result = _dialog_service.ShowItemEditor(new ItemEditorContext(
-            Categories.ToList(),
-            StorableSpaces.ToList(),
-            default_space_id,
-            IsEdit: false,
-            ExistingItem: null,
-            DefaultUnit: _preferences?.DefaultUnit ?? UnitOfMeasure.Unit));
+        // «Guardar y agregar otro» vuelve a abrir el editor con la misma
+        // categoría, unidad y espacio, sin pasar por el plano (T-12.11).
+        var saved_space_ids = new List<Guid>();
+        var last_saved_message = string.Empty;
+        var keep_adding = true;
+        while (keep_adding)
+        {
+            var known_items = await LoadKnownItemsAsync();
+            var editor_result = _dialog_service.ShowItemEditor(new ItemEditorContext(
+                Categories.ToList(),
+                StorableSpaces.ToList(),
+                default_space_id,
+                IsEdit: false,
+                ExistingItem: null,
+                DefaultUnit: _last_item_unit ?? _preferences?.DefaultUnit ?? UnitOfMeasure.Unit,
+                DefaultCategoryId: _last_item_category_id,
+                KnownItems: known_items));
 
-        if (editor_result is null)
+            if (editor_result is null)
+            {
+                break;
+            }
+
+            _last_item_category_id = editor_result.CategoryId;
+            QuickAddCategory = Categories.FirstOrDefault(category => category.Id == editor_result.CategoryId) ?? QuickAddCategory;
+            _last_item_unit = editor_result.Unit;
+            default_space_id = editor_result.SpaceId;
+            var saved = await SaveNewItemAsync(editor_result, known_items);
+            if (saved)
+            {
+                saved_space_ids.Add(editor_result.SpaceId);
+                last_saved_message = StatusMessage;
+            }
+
+            keep_adding = saved && editor_result.AddAnother;
+        }
+
+        if (saved_space_ids.Count == 0)
         {
             return;
+        }
+
+        await RefreshTreeAsync();
+        if (SelectedSpace?.Id is Guid viewed_space_id)
+        {
+            // Se recarga el plano principal en el que ya está el usuario; crear
+            // un artículo no debe abrir el interior del espacio destino.
+            await SelectSpaceByIdInternalAsync(viewed_space_id, preserve_item: false);
+        }
+
+        if (PlanSpaces.FirstOrDefault(space => space.Id == saved_space_ids[^1]) is { } created_space)
+        {
+            SelectPlanSpace(created_space);
+            await RefreshPlanSelectionContentsAsync();
+        }
+
+        // El plano recargado pisa la barra de estado: se repite lo guardado.
+        StatusMessage = saved_space_ids.Count == 1
+            ? last_saved_message
+            : $"Se guardaron {saved_space_ids.Count} artículos.";
+    }
+
+    /// <summary>
+    /// Guarda lo que devolvió el editor. Si ya hay un artículo con el mismo
+    /// nombre, ofrece sumar la cantidad como un lote nuevo en vez de duplicarlo.
+    /// No abre el artículo: un aviso breve confirma que se guardó (T-12.11).
+    /// </summary>
+    private async Task<bool> SaveNewItemAsync(
+        ItemEditorResult editor_result,
+        IReadOnlyList<ItemListRowDto> known_items)
+    {
+        var space_name = _space_index.TryGetValue(editor_result.SpaceId, out var space_node)
+            ? space_node.Name
+            : null;
+        var existing = FindKnownItem(known_items, editor_result.Name);
+        if (existing is not null
+            && _dialog_service.Confirm(
+                "Artículo existente",
+                $"Ya hay «{existing.Name}» ({existing.LocationPath}). ¿Sumar {editor_result.Quantity.ToString("0.##", CultureInfo.CurrentCulture)} al existente en vez de crear otro?"))
+        {
+            var add_result = await _inventory_service.AddStockAsync(new AddStockCommand(
+                existing.ItemId,
+                editor_result.SpaceId,
+                editor_result.Quantity,
+                editor_result.ExpiryDate));
+            if (add_result.IsFailure)
+            {
+                _dialog_service.ShowError(add_result.Error!.Message);
+                StatusMessage = add_result.Error.Message;
+                return false;
+            }
+
+            StatusMessage = $"Se sumó stock a «{existing.Name}».";
+            _ = ShowToastAsync(space_name is null
+                ? $"Sumado a «{existing.Name}»"
+                : $"Sumado a «{existing.Name}» en {space_name}");
+            return true;
         }
 
         var result = await _inventory_service.CreateItemAsync(new CreateItemCommand(
@@ -5425,32 +5645,28 @@ public sealed class MainViewModel : ObservableObject
         {
             _dialog_service.ShowError(result.Error!.Message);
             StatusMessage = result.Error.Message;
-            return;
+            return false;
         }
 
-        await RefreshTreeAsync();
-        if (SelectedSpace?.Id is Guid viewed_space_id)
-        {
-            // Se recarga el plano principal en el que ya está el usuario; crear
-            // un artículo no debe abrir el interior del espacio destino.
-            await SelectSpaceByIdInternalAsync(viewed_space_id, preserve_item: false);
-        }
-
-        if (PlanSpaces.FirstOrDefault(space => space.Id == editor_result.SpaceId) is { } created_space)
-        {
-            SelectPlanSpace(created_space);
-            await RefreshPlanSelectionContentsAsync();
-        }
-
-        // No se abre el artículo creado: el espacio sigue elegido para cargar el
-        // siguiente enseguida, y un aviso breve confirma que se guardó (T-12.11).
-        var space_name = _space_index.TryGetValue(editor_result.SpaceId, out var created_in)
-            ? created_in.Name
-            : null;
         StatusMessage = $"Artículo «{editor_result.Name}» creado.";
         _ = ShowToastAsync(space_name is null
             ? $"«{editor_result.Name}» creado"
             : $"«{editor_result.Name}» creado en {space_name}");
+        return true;
+    }
+
+    private async Task<IReadOnlyList<ItemListRowDto>> LoadKnownItemsAsync()
+    {
+        var result = await _inventory_service.ListItemsAsync();
+        return result.IsSuccess ? result.Value! : [];
+    }
+
+    private static ItemListRowDto? FindKnownItem(IReadOnlyList<ItemListRowDto> known_items, string name)
+    {
+        var wanted = ItemNameSuggestions.Normalize(name);
+        return wanted.Length == 0
+            ? null
+            : known_items.FirstOrDefault(item => ItemNameSuggestions.Normalize(item.Name) == wanted);
     }
 
     private async Task EditItemAsync()
