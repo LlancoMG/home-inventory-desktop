@@ -27,20 +27,20 @@ Inventario doméstico local-first para Windows: espacios jerárquicos, artículo
 
 - Casos de uso de espacios, categorías/campos dinámicos, artículos, lotes y movimientos (T-3.11: eliminar lotes y artículos con stock); búsqueda FTS5 con código de barras exacto; adjuntos, autenticación/cuentas, hogares y preferencias.
 - Préstamos/devoluciones, alertas y notificaciones. Barra superior con paneles desplegables (`IPanelHost`, T-12.07): préstamos, avisos, configuración, cuenta y, desde T-12.08, «Artículos» (`ListItemsHandler`, filtros por estado y categoría) y Auditoría (solo administradores); flecha «subir» en la tabla.
-- Plano principal único: habitaciones y objetos anidados se ven sin abrir subplanos. Búsqueda resalta el contenedor en 2D/3D.
+- Plano principal único: habitaciones y objetos anidados sin abrir subplanos; capas (`PlanLayerOptions`), insignias (`PlanSpaceBadges`) y camino de búsqueda (T-12.12).
 - Paredes editables y persistentes, puertas y aberturas con historial; geometría 3D de habitaciones, culling según cámara y navegación por teclado/rueda.
 - Editor 3D: arrastre X/Z, altura con `Mayús`, inspector en mm (solo dígitos, `Enter`/salida), giro Y, bloqueo e historial compartido. T-10.02: asas de tamaño por eje, sub muebles en dos clics, menú contextual y duplicado sin artículos; puertas/aberturas se ocultan con su pared (zócalo 12 cm). Sin marcadores de artículos 3D.
 - F14 terminada (T-14.01 a T-14.17). `AssistantEndToEndTests` (T-14.07) prueba la cadena completa sin red: host real, `TelegramGateway` y `GeminiAssistantModel` sobre `HttpMessageHandler` falsos y base real; presupuestos y calibración en doc 07 §11.12. Hay seguridad DPAPI, lista blanca con código de 6 dígitos, límites (20/min, 200/día, 10 fotos/día, 10 audios/día), auditoría sin secretos, host tras el login y sección Asistente en `PreferencesWindow`. Alta por foto, texto y nota de voz (transcripción de hasta 1 minuto) con vista previa y datos opcionales; eliminar y mover con confirmación y borrado lógico; cantidad en la frase («2 leches»), `/vencimientos`, recetas priorizando lo que vence, resumen diario a las 9:00 (`AssistantDailySummary`) y avisos nuevos al instante en un solo mensaje (`AssistantNotificationDigest`, cursor por chat sin duplicados); foto recortada por artículo y «✏️ Cambiar nombre» en la vista previa; préstamos, consulta y devolución desde el chat (`/prestar`, `/prestamos`, `/devolver`); listas de varios artículos con lugar común o de cada uno. Telegram y Gemini por HTTP, sin SDK.
 
 ## 4. Validación del checkout
 
-El 2026-12-09 se ejecutó desde `home-inventory-desktop`:
+Desde `home-inventory-desktop`:
 
 ```powershell
 dotnet test HomeInventory.sln -c Release -m:1
 ```
 
-Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Domain 1.078, Desktop 845) con `-m:1`; Desktop corre en serie (WPF/Helix en paralelo fallaba). `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format --verify-no-changes` sigue fallando por CHARSET/ENDOFLINE en archivos antiguos, no en los nuevos.
+Desktop corre en serie (WPF/Helix en paralelo fallaba); ver AGENTS.md para la última corrida. `.gitignore` (`data/`) excluye `src/HomeInventory.Desktop/Data`: un clon limpio no compila. SDK 10.0.402. `dotnet format` falla por CHARSET/ENDOFLINE solo en archivos antiguos.
 
 ## 5. Próximo trabajo (según `docs/13-planificacion.md`)
 
@@ -57,9 +57,9 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 | 2026-10-14–12-04 | Base del producto (dominio, casos de uso, interfaz, plano 2D/3D) y T-9.06. |
 | 2026-12-06–09 | F14: T-14.01 a T-14.06 y T-14.08 a T-14.12 (Telegram, Gemini, foto/texto/voz). ADR-024. T-12.06. |
 | 2026-12-10 | T-10.02, T-3.11, T-12.07, T-9.12, T-14.13; F11 (cifrado de fotos, rotación de clave, respaldos, roles, auditoría); T-14.07, T-10.05; T-12.01 a T-12.04 (Velopack ADR-025) y T-12.08. |
-| 2026-12-11 | T-12.09, T-14.14 (`AssistantNotificationDigest`), T-11.07 y T-14.15. |
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. |
 | 2026-12-11 | T-15.04: multihogar (`HouseholdSwitchService`, selector en login, «Hogares», eliminar lógico), `HouseholdIsolationTests`, legales en `docs/legal/`. Ajustes: bot por hogar (un bot por hogar en el servidor), cerrar sesión, pestañas, cierre ordenado. |
-| 2026-12-11–12 | T-14.16, T-12.10 (`ServiceShutdown`), T-14.17 (`/avisos`). |
+| 2026-12-11–12 | T-12.09, T-14.14, T-11.07, T-14.15, T-14.16, T-12.10 (`ServiceShutdown`), T-14.17 (`/avisos`). |
 | 2026-12-12 | Fix T-15.03: permisos de `secrets/` para el `server`; copia propia del certificado CA y aviso claro si falta. |
 | 2026-12-13 | T-12.11: carga rápida con aviso, `MoveDestinationPicker`, puertas 3D vecinas, cambio de categoría, registro de errores y versión. |
+| 2026-12-13 | T-12.12: planos legibles (arco de puertas, capas, superficie, insignias, camino de búsqueda, paredes bajas y sombras 3D en una malla). |

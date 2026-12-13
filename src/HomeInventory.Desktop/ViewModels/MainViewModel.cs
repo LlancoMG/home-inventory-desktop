@@ -36,6 +36,10 @@ public sealed class MainViewModel : ObservableObject
     private readonly Dictionary<Guid, SpaceTreeItemDto> _space_index = new();
     private readonly PlanLayoutHistory _plan_history = new();
     private Guid? _search_highlight_space_id;
+    private HashSet<Guid> _search_path_ids = [];
+    private bool _is_search_dim_active;
+    private int _search_dim_generation;
+    private IReadOnlyDictionary<Guid, PlanSpaceBadge> _plan_badges = new Dictionary<Guid, PlanSpaceBadge>();
     private Guid? _focused_plan_space_id;
 
     private IReadOnlyList<SpaceTreeItemDto> _space_tree_data = [];
@@ -177,6 +181,7 @@ public sealed class MainViewModel : ObservableObject
             .ToList();
 
         MovePicker.TargetChanged += OnMovePickerTargetChanged;
+        PlanLayers.BadgesEnabled += (_, _) => _ = RefreshPlanBadgesAsync();
         RefreshCommand = Register(new AsyncRelayCommand(RefreshAsync, on_error: HandleCommandError));
         SearchCommand = Register(new AsyncRelayCommand(() => SearchAsync(), on_error: HandleCommandError));
         ClearSearchCommand = Register(new RelayCommand(ClearSearch));
@@ -1576,6 +1581,7 @@ public sealed class MainViewModel : ObservableObject
 
         var primary_space_id = ResolvePrimarySpaceId(SelectedItem.Detail);
         var highlight_id = ResolveSearchHighlightId(primary_space_id);
+        _search_path_ids = BuildSearchPath(primary_space_id);
         var main_space_id = SpaceTree.FirstOrDefault()?.Id;
 
         // Todo ocurre en el plano principal de la casa. Si la vista estuviera
@@ -1592,6 +1598,8 @@ public sealed class MainViewModel : ObservableObject
         {
             ApplySearchHighlight(highlight_id);
         }
+
+        _ = DimOutsideSearchPathAsync();
 
         StatusMessage = $"Artículo «{search_result.Name}» en {search_result.LocationPath}.";
     }
@@ -1622,6 +1630,83 @@ public sealed class MainViewModel : ObservableObject
         return highlight.Id;
     }
 
+    /// <summary>Capas del plano 2D que el usuario muestra u oculta (T-12.12).</summary>
+    public PlanLayerOptions PlanLayers { get; } = new();
+
+    /// <summary>Tiempo que el resto del plano queda atenuado al abrir un resultado.</summary>
+    public static TimeSpan SearchDimDuration { get; set; } = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// Recalcula las insignias de los espacios del plano con una sola consulta.
+    /// Si la capa está apagada no consulta nada, así no cuesta rendimiento.
+    /// </summary>
+    public async Task RefreshPlanBadgesAsync(CancellationToken cancellation_token = default)
+    {
+        if (!PlanLayers.ShowBadges || PlanSpaces.Count == 0)
+        {
+            return;
+        }
+
+        var result = await _inventory_service.ListItemsAsync(cancellation_token);
+        if (result.IsFailure)
+        {
+            return;
+        }
+
+        _plan_badges = PlanSpaceBadges.Build(result.Value!, Today);
+        foreach (var plan_space in PlanSpaces)
+        {
+            plan_space.ApplyBadge(_plan_badges.GetValueOrDefault(plan_space.Id, PlanSpaceBadge.Empty));
+        }
+    }
+
+    /// <summary>
+    /// Marca el camino hasta el artículo buscado (habitación → mueble → caja)
+    /// y, mientras dura el atenuado, apaga el resto del plano.
+    /// </summary>
+    private void ApplySearchPathStyling()
+    {
+        var has_path = _search_path_ids.Count > 0 && _search_highlight_space_id is not null;
+        foreach (var plan_space in PlanSpaces)
+        {
+            var on_path = has_path
+                && plan_space.Id != _search_highlight_space_id
+                && _search_path_ids.Contains(plan_space.Id);
+            plan_space.IsOnSearchPath = on_path;
+            plan_space.IsSearchDimmed = has_path
+                && _is_search_dim_active
+                && !on_path
+                && plan_space.Id != _search_highlight_space_id;
+        }
+    }
+
+    private async Task DimOutsideSearchPathAsync()
+    {
+        var generation = ++_search_dim_generation;
+        _is_search_dim_active = true;
+        ApplySearchPathStyling();
+        await Task.Delay(SearchDimDuration);
+        if (generation != _search_dim_generation)
+        {
+            return;
+        }
+
+        _is_search_dim_active = false;
+        ApplySearchPathStyling();
+    }
+
+    private HashSet<Guid> BuildSearchPath(Guid? space_id)
+    {
+        var path = new HashSet<Guid>();
+        var current = space_id;
+        while (current is Guid id && path.Add(id) && _space_index.TryGetValue(id, out var node))
+        {
+            current = node.ParentId;
+        }
+
+        return path;
+    }
+
     private void ApplySearchHighlight(Guid? space_id)
     {
         _search_highlight_space_id = space_id;
@@ -1629,6 +1714,14 @@ public sealed class MainViewModel : ObservableObject
         {
             plan_space.IsSearchResult = plan_space.Id == space_id;
         }
+
+        if (space_id is null)
+        {
+            _search_path_ids = [];
+            _is_search_dim_active = false;
+        }
+
+        ApplySearchPathStyling();
 
         _scene_3d_highlight_space_id = space_id;
         OnPropertyChanged(nameof(Scene3DHighlightSpaceId));
@@ -2074,6 +2167,7 @@ public sealed class MainViewModel : ObservableObject
             nested_spaces,
             search_highlight_space_id,
             clear_history: !preserve_plan_history && !is_same_plan_level);
+        await RefreshPlanBadgesAsync(cancellation_token);
         await RefreshContentRowsAsync(null, cancellation_token);
 
         if (IsScene3DMode)
@@ -2188,6 +2282,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         UpdatePlanPickability();
+        ApplySearchPathStyling();
 
         // Se recalcula el origen y el lienzo con los espacios ya cargados para
         // que la rotación no quede recortada al abrir el nivel.
@@ -2289,6 +2384,7 @@ public sealed class MainViewModel : ObservableObject
         plan_space.ApplyScale(PlanScale, _plan_origin_x, _plan_origin_y);
         plan_space.PropertyChanged += OnPlanSpaceGeometryChanged;
         plan_space.IsSearchResult = plan_space.Id == search_highlight_space_id;
+        plan_space.ApplyBadge(_plan_badges.GetValueOrDefault(plan_space.Id, PlanSpaceBadge.Empty));
         plan_space.IsDoorPlacementInvalid = ActivePlanTool == PlanToolKind.Door && !plan_space.IsNested;
         PlanSpaces.Add(plan_space);
     }

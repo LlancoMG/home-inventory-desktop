@@ -52,6 +52,11 @@
   <SolidColorBrush x:Key="PlanContainerBrush" Color="#94A3B8" />
   <SolidColorBrush x:Key="PlanWallBrush" Color="#37474F" Opacity="0.9" />
   <SolidColorBrush x:Key="PlanDoorBrush" Color="#B45309" Opacity="0.9" />
+  <!-- Sombra plana bajo las habitaciones y fondo de las etiquetas (T-12.12). -->
+  <SolidColorBrush x:Key="PlanShadowBrush" Color="#0F1B24" Opacity="0.18" />
+  <SolidColorBrush x:Key="PlanLabelBrush" Color="#FFFFFF" Opacity="0.85" />
+  <SolidColorBrush x:Key="PlanLabelTextBrush" Color="#0F1B24" />
+  <SolidColorBrush x:Key="PlanDimmedBrush" Color="#F1F5F9" Opacity="0.6" />
 
   <!-- Marca. -->
   <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">

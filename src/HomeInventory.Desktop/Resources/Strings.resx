@@ -1642,4 +1642,40 @@ imagen aquí</value>
   <data name="ItemEditorWindow_ArticulosParecidos" xml:space="preserve">
     <value>Artículos parecidos</value>
   </data>
+  <data name="MainWindow_CapasDelPlano" xml:space="preserve">
+    <value>Capas del plano: elige qué se dibuja</value>
+  </data>
+  <data name="MainWindow_Capas" xml:space="preserve">
+    <value>Capas</value>
+  </data>
+  <data name="MainWindow_CapaNombres" xml:space="preserve">
+    <value>Nombres</value>
+  </data>
+  <data name="MainWindow_CapaSuperficie" xml:space="preserve">
+    <value>Superficie (m²)</value>
+  </data>
+  <data name="MainWindow_CapaMedidas" xml:space="preserve">
+    <value>Medidas</value>
+  </data>
+  <data name="MainWindow_CapaArticulos" xml:space="preserve">
+    <value>Artículos y avisos</value>
+  </data>
+  <data name="MainWindow_CapaCuadricula" xml:space="preserve">
+    <value>Cuadrícula</value>
+  </data>
+  <data name="Scene3DView_Paredes" xml:space="preserve">
+    <value>Paredes</value>
+  </data>
+  <data name="Scene3DView_AlturaDeLasParedes" xml:space="preserve">
+    <value>Altura de las paredes</value>
+  </data>
+  <data name="Scene3DView_ParedesCompletas" xml:space="preserve">
+    <value>Completas</value>
+  </data>
+  <data name="Scene3DView_ParedesMedias" xml:space="preserve">
+    <value>Medias</value>
+  </data>
+  <data name="Scene3DView_ParedesBajas" xml:space="preserve">
+    <value>Bajas</value>
+  </data>
 </root>

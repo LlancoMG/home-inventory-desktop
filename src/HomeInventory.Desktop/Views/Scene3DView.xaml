@@ -25,6 +25,21 @@
       <StackPanel HorizontalAlignment="Right"
                   VerticalAlignment="Top"
                   Orientation="Horizontal">
+        <!-- Altura de paredes (T-12.12): bajas para ver adentro sin que tapen. -->
+        <TextBlock Text="{res:Text Scene3DView_Paredes}"
+                   Style="{DynamicResource MutedText}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,6,0" />
+        <ComboBox x:Name="WallHeightCombo"
+                  Width="110"
+                  Margin="0,0,12,0"
+                  SelectedIndex="0"
+                  SelectionChanged="OnWallHeightChanged"
+                  AutomationProperties.Name="{res:Text Scene3DView_AlturaDeLasParedes}">
+          <ComboBoxItem Content="{res:Text Scene3DView_ParedesCompletas}" />
+          <ComboBoxItem Content="{res:Text Scene3DView_ParedesMedias}" />
+          <ComboBoxItem Content="{res:Text Scene3DView_ParedesBajas}" />
+        </ComboBox>
         <Button x:Name="FocusSelectionButton"
                 Content="{res:Text Scene3DView_CentrarSeleccion}"
                 Style="{DynamicResource GhostButton}"

@@ -52,6 +52,11 @@
   <SolidColorBrush x:Key="PlanContainerBrush" Color="#7C8CA3" />
   <SolidColorBrush x:Key="PlanWallBrush" Color="#E2E8F0" Opacity="0.85" />
   <SolidColorBrush x:Key="PlanDoorBrush" Color="#FBBF24" Opacity="0.9" />
+  <!-- Sombra plana bajo las habitaciones y fondo de las etiquetas (T-12.12). -->
+  <SolidColorBrush x:Key="PlanShadowBrush" Color="#000000" Opacity="0.35" />
+  <SolidColorBrush x:Key="PlanLabelBrush" Color="#0B1620" Opacity="0.72" />
+  <SolidColorBrush x:Key="PlanLabelTextBrush" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="PlanDimmedBrush" Color="#0B1620" Opacity="0.55" />
 
   <!-- Marca: degradado del logotipo y del encabezado del inicio de sesión. -->
   <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">

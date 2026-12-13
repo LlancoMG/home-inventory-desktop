@@ -865,6 +865,27 @@
                         Style="{StaticResource BaseButton}"
                         Command="{Binding ResetZoomCommand}"
                         ToolTip="{res:Text MainWindow_RestablecerZoomYOrientacion}" />
+                <!-- Capas del plano (T-12.12): mostrar u ocultar sin perder datos. -->
+                <Button x:Name="PlanLayersButton"
+                        Style="{StaticResource BaseButton}"
+                        Margin="4,0,0,0"
+                        Click="OnPlanLayersClick"
+                        ToolTip="{res:Text MainWindow_CapasDelPlano}"
+                        AutomationProperties.Name="{res:Text MainWindow_CapasDelPlano}">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Data="{StaticResource IconLayersGeometry}" Style="{StaticResource IconGlyph}" Width="14" Height="14" Margin="0,0,6,0" />
+                    <TextBlock Text="{res:Text MainWindow_Capas}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{res:Text MainWindow_CapaNombres}" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding PlanLayers.ShowNames, Mode=TwoWay}" />
+                      <MenuItem Header="{res:Text MainWindow_CapaSuperficie}" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding PlanLayers.ShowArea, Mode=TwoWay}" />
+                      <MenuItem Header="{res:Text MainWindow_CapaMedidas}" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding PlanLayers.ShowDimensions, Mode=TwoWay}" />
+                      <MenuItem Header="{res:Text MainWindow_CapaArticulos}" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding PlanLayers.ShowBadges, Mode=TwoWay}" />
+                      <MenuItem Header="{res:Text MainWindow_CapaCuadricula}" IsCheckable="True" StaysOpenOnClick="True" IsChecked="{Binding PlanLayers.ShowGrid, Mode=TwoWay}" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
               </StackPanel>
               <Button Content="2D"
                       Style="{StaticResource BaseButton}"
@@ -939,7 +960,8 @@
                     </ContextMenu>
                   </Grid.ContextMenu>
                   <ItemsControl ItemsSource="{Binding PlanMinorGridLines}"
-                                IsHitTestVisible="False">
+                                IsHitTestVisible="False"
+                                Visibility="{Binding PlanLayers.ShowGrid, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <Canvas />
@@ -958,7 +980,8 @@
                   </ItemsControl>
 
                   <ItemsControl ItemsSource="{Binding PlanMajorGridLines}"
-                                IsHitTestVisible="False">
+                                IsHitTestVisible="False"
+                                Visibility="{Binding PlanLayers.ShowGrid, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <Canvas />
@@ -1014,6 +1037,17 @@
                             <RotateTransform Angle="{Binding RotationAngle}" />
                           </Grid.RenderTransform>
 
+                          <!-- Sombra plana bajo las habitaciones (T-12.12): una figura
+                               desplazada, sin efectos de desenfoque que cuesten rendimiento. -->
+                          <Path Data="{Binding ShapeGeometry}"
+                                Fill="{DynamicResource PlanShadowBrush}"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding HasArea, Converter={StaticResource BoolToVisibility}}">
+                            <Path.RenderTransform>
+                              <TranslateTransform X="4" Y="4" />
+                            </Path.RenderTransform>
+                          </Path>
+
                           <!-- Figura del espacio: rectángulo, óvalo o polígono libre. -->
                           <Path Data="{Binding ShapeGeometry}"
                                 Fill="{Binding Color}"
@@ -1052,6 +1086,12 @@
                                 IsHitTestVisible="False"
                                 Visibility="{Binding IsSearchResult, Converter={StaticResource BoolToVisibility}}" />
 
+                          <!-- Fuera del camino hacia el artículo buscado: atenuado unos segundos. -->
+                          <Path Data="{Binding ShapeGeometry}"
+                                Fill="{DynamicResource PlanDimmedBrush}"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding IsSearchDimmed, Converter={StaticResource BoolToVisibility}}" />
+
                           <!-- Interior no válido mientras se colocan puertas. -->
                           <Path Data="{Binding ShapeGeometry}"
                                 Fill="{DynamicResource DangerBrush}"
@@ -1062,7 +1102,8 @@
                           <Canvas Width="{Binding Width}"
                                   Height="{Binding Height}"
                                   Clip="{Binding ShapeGeometry}"
-                                  IsHitTestVisible="False">
+                                  IsHitTestVisible="False"
+                                  Visibility="{Binding DataContext.PlanLayers.ShowGrid, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl ItemsSource="{Binding InteriorMinorGridLines}">
                               <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -1113,7 +1154,7 @@
                                       Y1="{Binding Y1}"
                                       X2="{Binding X2}"
                                       Y2="{Binding Y2}"
-                                      Stroke="{Binding Color}"
+                                      Stroke="{DynamicResource PlanWallBrush}"
                                       StrokeThickness="{Binding Thickness}"
                                       StrokeStartLineCap="Square"
                                       StrokeEndLineCap="Square" />
@@ -1133,6 +1174,11 @@
                                   <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                     <Setter Property="Stroke" Value="{DynamicResource PlanSelectionBrush}" />
                                     <Setter Property="StrokeThickness" Value="2" />
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding IsOnSearchPath}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource PlanSearchBrush}" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                    <Setter Property="StrokeDashArray" Value="5 3" />
                                   </DataTrigger>
                                   <DataTrigger Binding="{Binding IsSearchResult}" Value="True">
                                     <Setter Property="Stroke" Value="{DynamicResource PlanSearchBrush}" />
@@ -1178,16 +1224,147 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
-                                <Line X1="{Binding X1}"
-                                      Y1="{Binding Y1}"
-                                      X2="{Binding X2}"
-                                      Y2="{Binding Y2}"
-                                      Stroke="{DynamicResource PlanDoorBrush}"
-                                      StrokeThickness="1.5"
-                                      StrokeDashArray="3 2" />
+                                <!-- Puerta como en un plano real (T-12.12): hoja y arco de apertura. -->
+                                <Canvas>
+                                  <Path Data="{Binding Swing}"
+                                        Stroke="{DynamicResource PlanDoorBrush}"
+                                        StrokeThickness="1"
+                                        StrokeDashArray="4 3"
+                                        Opacity="0.75" />
+                                  <Line X1="{Binding X1}"
+                                        Y1="{Binding Y1}"
+                                        X2="{Binding X2}"
+                                        Y2="{Binding Y2}"
+                                        Stroke="{DynamicResource PlanDoorBrush}"
+                                        StrokeThickness="2"
+                                        StrokeStartLineCap="Round"
+                                        StrokeEndLineCap="Round" />
+                                </Canvas>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
+
+                          <!--
+                            Etiquetas e insignia (T-12.12): píldoras con fondo del
+                            tema para leerse sobre cualquier color. Cada capa se
+                            apaga desde «Capas»; el dato sigue en la ayuda emergente.
+                          -->
+                          <StackPanel HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      MaxWidth="{Binding LabelMaxWidth}"
+                                      IsHitTestVisible="False">
+                            <Border Background="{DynamicResource PlanLabelBrush}"
+                                    CornerRadius="8"
+                                    Padding="6,1"
+                                    HorizontalAlignment="Center">
+                              <Border.Style>
+                                <Style TargetType="Border">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                  <Style.Triggers>
+                                    <MultiDataTrigger>
+                                      <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding CanShowName}" Value="True" />
+                                        <Condition Binding="{Binding DataContext.PlanLayers.ShowNames, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                                      </MultiDataTrigger.Conditions>
+                                      <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Border.Style>
+                              <TextBlock Text="{Binding Name}"
+                                         FontSize="{Binding LabelFontSize}"
+                                         FontWeight="SemiBold"
+                                         Foreground="{DynamicResource PlanLabelTextBrush}"
+                                         TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <Border Background="{DynamicResource PlanLabelBrush}"
+                                    CornerRadius="6"
+                                    Padding="5,0"
+                                    Margin="0,2,0,0"
+                                    HorizontalAlignment="Center">
+                              <Border.Style>
+                                <Style TargetType="Border">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                  <Style.Triggers>
+                                    <MultiDataTrigger>
+                                      <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasArea}" Value="True" />
+                                        <Condition Binding="{Binding ShowDetails}" Value="True" />
+                                        <Condition Binding="{Binding DataContext.PlanLayers.ShowArea, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                                      </MultiDataTrigger.Conditions>
+                                      <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Border.Style>
+                              <TextBlock Text="{Binding AreaLabel}"
+                                         FontSize="10"
+                                         Foreground="{DynamicResource PlanLabelTextBrush}" />
+                            </Border>
+                            <Border Background="{DynamicResource PlanLabelBrush}"
+                                    CornerRadius="6"
+                                    Padding="5,0"
+                                    Margin="0,2,0,0"
+                                    HorizontalAlignment="Center">
+                              <Border.Style>
+                                <Style TargetType="Border">
+                                  <Setter Property="Visibility" Value="Collapsed" />
+                                  <Style.Triggers>
+                                    <MultiDataTrigger>
+                                      <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding ShowDetails}" Value="True" />
+                                        <Condition Binding="{Binding DataContext.PlanLayers.ShowDimensions, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                                      </MultiDataTrigger.Conditions>
+                                      <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Border.Style>
+                              <TextBlock Text="{Binding SizeLabel}"
+                                         FontSize="10"
+                                         Foreground="{DynamicResource PlanLabelTextBrush}" />
+                            </Border>
+                          </StackPanel>
+
+                          <!-- Insignia: cantidad de artículos y color según el peor estado. -->
+                          <Border HorizontalAlignment="Right"
+                                  VerticalAlignment="Top"
+                                  Margin="0,3,3,0"
+                                  MinWidth="18"
+                                  Height="16"
+                                  CornerRadius="8"
+                                  Padding="4,0"
+                                  BorderThickness="1"
+                                  BorderBrush="{DynamicResource PlanLabelBrush}"
+                                  ToolTip="{Binding BadgeToolTip}">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Style.Triggers>
+                                  <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                      <Condition Binding="{Binding HasBadge}" Value="True" />
+                                      <Condition Binding="{Binding DataContext.PlanLayers.ShowBadges, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                  </MultiDataTrigger>
+                                  <DataTrigger Binding="{Binding BadgeSeverity}" Value="Warning">
+                                    <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding BadgeSeverity}" Value="Danger">
+                                    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding BadgeLabel}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentTextBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                          </Border>
 
                           <Grid Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}"
                                 IsHitTestVisible="{Binding IsInteractive}">
@@ -1303,7 +1480,7 @@
                                 IsHitTestVisible="False">
                             <Line.Style>
                               <Style TargetType="Line">
-                                <Setter Property="Stroke" Value="{Binding Color}" />
+                                <Setter Property="Stroke" Value="{DynamicResource PlanWallBrush}" />
                                 <Setter Property="StrokeThickness" Value="{Binding Thickness}" />
                                 <Style.Triggers>
                                   <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -1328,13 +1505,22 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Line X1="{Binding X1}"
-                              Y1="{Binding Y1}"
-                              X2="{Binding X2}"
-                              Y2="{Binding Y2}"
-                              Stroke="{DynamicResource PlanDoorBrush}"
-                              StrokeThickness="1.5"
-                              StrokeDashArray="3 2" />
+                        <!-- Puerta como en un plano real (T-12.12): hoja y arco de apertura. -->
+                        <Canvas>
+                          <Path Data="{Binding Swing}"
+                                Stroke="{DynamicResource PlanDoorBrush}"
+                                StrokeThickness="1"
+                                StrokeDashArray="4 3"
+                                Opacity="0.75" />
+                          <Line X1="{Binding X1}"
+                                Y1="{Binding Y1}"
+                                X2="{Binding X2}"
+                                Y2="{Binding Y2}"
+                                Stroke="{DynamicResource PlanDoorBrush}"
+                                StrokeThickness="2"
+                                StrokeStartLineCap="Round"
+                                StrokeEndLineCap="Round" />
+                        </Canvas>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

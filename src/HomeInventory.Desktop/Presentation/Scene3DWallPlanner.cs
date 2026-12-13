@@ -20,6 +20,9 @@ public static class Scene3DWallPlanner
 {
     public const double minimum_wall_height_centimeters = 80;
 
+    /// <summary>Altura mínima de una pared baja, para que se siga viendo el contorno.</summary>
+    public const double minimum_low_wall_height_centimeters = 25;
+
     public const string wall_color = "#8A94A3";
 
     public const string door_color = "#C08A52";
@@ -59,7 +62,8 @@ public static class Scene3DWallPlanner
     public static IReadOnlyList<Scene3DWallBox> BuildDetailed(
         SpaceLayoutItemDto viewed,
         IReadOnlyList<SpaceWallDto> walls,
-        string? group_color = null)
+        string? group_color = null,
+        double height_factor = 1)
     {
         if (walls.Count == 0)
         {
@@ -85,7 +89,11 @@ public static class Scene3DWallPlanner
             var direction_x = (double)(wall.EndX - wall.StartX) / length;
             var direction_z = (double)(wall.EndZ - wall.StartZ) / length;
             var angle = Math.Atan2(direction_z, direction_x) * 180 / Math.PI;
-            var height = Math.Max(minimum_wall_height_centimeters, (double)wall.Height);
+            // Paredes bajas tipo «casa de muñecas» (T-12.12): se escalan sin
+            // tocar los datos guardados; las puertas se recortan a la nueva altura.
+            var height = height_factor >= 1
+                ? Math.Max(minimum_wall_height_centimeters, (double)wall.Height)
+                : Math.Max(minimum_low_wall_height_centimeters, (double)wall.Height * height_factor);
             var thickness = Math.Max(0.5, (double)wall.Thickness);
             var wall_rotation = Scene3DSceneBuilder.NormalizeRotation(
                 (decimal)(rotation - angle));
@@ -274,7 +282,8 @@ public static class Scene3DWallPlanner
     /// </summary>
     public static IReadOnlyList<Scene3DWallBox> BuildForSceneDetailed(
         IReadOnlyList<SpaceLayoutItemDto> layout,
-        Guid viewed_space_id)
+        Guid viewed_space_id,
+        double height_factor = 1)
     {
         if (layout.Count == 0)
         {
@@ -310,7 +319,7 @@ public static class Scene3DWallPlanner
                         ? wall with { Doors = wall.Doors.Concat(openings).ToList() }
                         : wall)
                 .ToList();
-            foreach (var wall in BuildDetailed(item, walls, item.Color))
+            foreach (var wall in BuildDetailed(item, walls, item.Color, height_factor))
             {
                 boxes.Add(wall with
                 {

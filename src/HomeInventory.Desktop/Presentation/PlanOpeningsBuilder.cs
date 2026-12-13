@@ -18,12 +18,17 @@ public sealed record PlanWallHandle(
     int WallIndex,
     bool IsStart);
 
-/// <summary>Hoja de una puerta dibujada como una línea perpendicular al muro.</summary>
+/// <summary>
+/// Hoja de una puerta dibujada como una línea perpendicular al muro, con el
+/// arco de apertura de un plano real (T-12.12): de la punta de la hoja al otro
+/// lado del vano. <c>Swing</c> es el arco en el formato de <c>Path.Data</c>.
+/// </summary>
 public sealed record PlanDoorLeaf(
     double X1,
     double Y1,
     double X2,
-    double Y2);
+    double Y2,
+    string Swing = "");
 
 public sealed record PlanOpeningsGeometry(
     IReadOnlyList<PlanWallLine> Walls,
@@ -35,7 +40,7 @@ public sealed record PlanOpeningsGeometry(
 /// </summary>
 public static class PlanOpeningsBuilder
 {
-    public const double minimum_thickness_pixels = 1;
+    public const double minimum_thickness_pixels = 2.5;
 
     public static PlanOpeningsGeometry Build(
         IReadOnlyList<SpaceWallDto> walls,
@@ -91,14 +96,48 @@ public static class PlanOpeningsBuilder
                 var (door_x, door_z) = SpaceOpeningGeometry.PointAt(
                     wall,
                     door.OffsetCentimeters);
+                var hinge_x = origin_x + ((double)door_x * scale);
+                var hinge_y = origin_y + ((double)door_z * scale);
+                var tip_x = origin_x + (((double)door_x + (-direction_z * (double)door.Width)) * scale);
+                var tip_y = origin_y + (((double)door_z + (direction_x * (double)door.Width)) * scale);
+                var closed_x = origin_x + (((double)door_x + (direction_x * (double)door.Width)) * scale);
+                var closed_y = origin_y + (((double)door_z + (direction_z * (double)door.Width)) * scale);
                 door_leaves.Add(new PlanDoorLeaf(
-                    origin_x + ((double)door_x * scale),
-                    origin_y + ((double)door_z * scale),
-                    origin_x + (((double)door_x + (-direction_z * (double)door.Width)) * scale),
-                    origin_y + (((double)door_z + (direction_x * (double)door.Width)) * scale)));
+                    hinge_x,
+                    hinge_y,
+                    tip_x,
+                    tip_y,
+                    BuildSwing(hinge_x, hinge_y, tip_x, tip_y, closed_x, closed_y)));
             }
         }
 
         return new PlanOpeningsGeometry(wall_lines, door_leaves);
+    }
+
+    /// <summary>
+    /// Cuarto de círculo con centro en la bisagra, desde la punta de la hoja
+    /// abierta hasta donde llega cerrada. El sentido sale del producto vectorial
+    /// para que el arco quede siempre del lado de la hoja.
+    /// </summary>
+    public static string BuildSwing(
+        double hinge_x,
+        double hinge_y,
+        double tip_x,
+        double tip_y,
+        double closed_x,
+        double closed_y)
+    {
+        var radius = Math.Sqrt(Math.Pow(tip_x - hinge_x, 2) + Math.Pow(tip_y - hinge_y, 2));
+        if (radius < 0.5)
+        {
+            return string.Empty;
+        }
+
+        var cross = ((tip_x - hinge_x) * (closed_y - hinge_y)) - ((tip_y - hinge_y) * (closed_x - hinge_x));
+        var sweep = cross > 0 ? 1 : 0;
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        return string.Create(
+            culture,
+            $"M {tip_x:0.##},{tip_y:0.##} A {radius:0.##},{radius:0.##} 0 0 {sweep} {closed_x:0.##},{closed_y:0.##}");
     }
 }

@@ -27,6 +27,11 @@ public sealed class PlanSpaceViewModel : ObservableObject
     private bool _is_drop_target;
     private bool _is_reparent_target;
     private bool _is_search_result;
+    private bool _is_on_search_path;
+    private bool _is_search_dimmed;
+    private int _item_count;
+    private PlanBadgeSeverity _badge_severity;
+    private string _badge_tool_tip = string.Empty;
     private bool _is_pickable = true;
     private bool _is_door_placement_target;
     private bool _is_door_placement_invalid;
@@ -213,6 +218,86 @@ public sealed class PlanSpaceViewModel : ObservableObject
 
     public string AccessibleName => $"{Name}, {TypeLabel}, {SizeLabel}";
 
+    /// <summary>Superficie real según la figura: rectángulo, óvalo o polígono.</summary>
+    public decimal AreaSquareMeters
+    {
+        get
+        {
+            var rectangle = WidthCentimeters * DepthCentimeters / 10000m;
+            return ShapeKind switch
+            {
+                SpaceShapeKind.Ellipse => rectangle * (decimal)(Math.PI / 4),
+                SpaceShapeKind.Polygon when _scale > 0 && !_shape_geometry.IsEmpty()
+                    => (decimal)(_shape_geometry.GetArea() / (_scale * _scale) / 10000),
+                _ => rectangle
+            };
+        }
+    }
+
+    public string AreaLabel => $"{AreaSquareMeters.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)} m²";
+
+    /// <summary>La superficie interesa en las habitaciones, no en cada caja.</summary>
+    public bool HasArea => Type == SpaceType.Room && !IsNested;
+
+    /// <summary>
+    /// El nombre se muestra si entra en la figura; los sub espacios de un mueble
+    /// solo lo muestran cuando se pueden elegir, para no saturar el plano.
+    /// </summary>
+    public bool CanShowName => Width >= 36 && Height >= 16 && (!IsNested || IsPickable);
+
+    /// <summary>Ancho máximo de la etiqueta: se recorta con «…» si no entra.</summary>
+    public double LabelMaxWidth => Math.Max(20, Width - 8);
+
+    /// <summary>Letra más chica en espacios pequeños, para que el nombre entre.</summary>
+    public double LabelFontSize => Height < 40 || Width < 70 ? 10 : 12;
+
+    public int ItemCount
+    {
+        get => _item_count;
+        private set => SetProperty(ref _item_count, value);
+    }
+
+    public PlanBadgeSeverity BadgeSeverity
+    {
+        get => _badge_severity;
+        private set => SetProperty(ref _badge_severity, value);
+    }
+
+    public string BadgeToolTip
+    {
+        get => _badge_tool_tip;
+        private set => SetProperty(ref _badge_tool_tip, value);
+    }
+
+    /// <summary>Insignia visible: hay artículos y entra en la figura.</summary>
+    public bool HasBadge => ItemCount > 0 && Width >= 22 && Height >= 14 && (!IsNested || IsPickable);
+
+    public string BadgeLabel => ItemCount > 99 ? "99+" : ItemCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>Aplica la cantidad de artículos y el peor estado que hay dentro.</summary>
+    public void ApplyBadge(PlanSpaceBadge badge)
+    {
+        ItemCount = badge.ItemCount;
+        BadgeSeverity = badge.Severity;
+        BadgeToolTip = badge.ToolTip;
+        OnPropertyChanged(nameof(HasBadge));
+        OnPropertyChanged(nameof(BadgeLabel));
+    }
+
+    /// <summary>Forma parte del camino hasta el artículo buscado (habitación, mueble, caja).</summary>
+    public bool IsOnSearchPath
+    {
+        get => _is_on_search_path;
+        set => SetProperty(ref _is_on_search_path, value);
+    }
+
+    /// <summary>Queda atenuado unos segundos para que resalte el camino buscado.</summary>
+    public bool IsSearchDimmed
+    {
+        get => _is_search_dimmed;
+        set => SetProperty(ref _is_search_dimmed, value);
+    }
+
     public ObservableCollection<PlanGridLine> InteriorMinorGridLines { get; } = [];
 
     public ObservableCollection<PlanGridLine> InteriorMajorGridLines { get; } = [];
@@ -262,7 +347,14 @@ public sealed class PlanSpaceViewModel : ObservableObject
     public bool IsPickable
     {
         get => _is_pickable;
-        set => SetProperty(ref _is_pickable, value);
+        set
+        {
+            if (SetProperty(ref _is_pickable, value))
+            {
+                OnPropertyChanged(nameof(CanShowName));
+                OnPropertyChanged(nameof(HasBadge));
+            }
+        }
     }
 
     /// <summary>Resalta el borde válido mientras se apunta con la puerta.</summary>
@@ -494,6 +586,11 @@ public sealed class PlanSpaceViewModel : ObservableObject
         }
         ShowDetails = rectangle.Width >= minimum_detailed_width
             && rectangle.Height >= minimum_detailed_height;
+        OnPropertyChanged(nameof(AreaLabel));
+        OnPropertyChanged(nameof(CanShowName));
+        OnPropertyChanged(nameof(LabelMaxWidth));
+        OnPropertyChanged(nameof(LabelFontSize));
+        OnPropertyChanged(nameof(HasBadge));
     }
 
     private void RebuildOpenings()

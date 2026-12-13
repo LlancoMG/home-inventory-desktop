@@ -912,6 +912,17 @@ public partial class MainWindow : Window
         // espacio justo debajo del cursor.
         _plan_context_position = e.GetPosition(PlanCanvas);
 
+    /// <summary>Abre el menú de capas debajo del botón con un clic normal.</summary>
+    private void OnPlanLayersClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
     private async void OnPlanEditSpaceClick(object sender, RoutedEventArgs e)
     {
         if (GetPlanSpaceFromContext(sender) is { } plan_space)

@@ -14,6 +14,8 @@ namespace HomeInventory.Desktop.ViewModels;
 public sealed class Scene3DViewModel : ObservableObject
 {
     private readonly Guid? _highlighted_id;
+    private readonly IReadOnlyList<SpaceLayoutItemDto> _layout;
+    private readonly Guid _viewed_space_id;
     private readonly IReadOnlyDictionary<Guid, int> _item_counts;
     private Scene3DCameraView _camera;
     private Guid? _selected_id;
@@ -26,14 +28,13 @@ public sealed class Scene3DViewModel : ObservableObject
         IReadOnlyList<SpaceLayoutItemDto> layout,
         Guid viewed_space_id,
         Guid? highlight_space_id = null,
-        IReadOnlyDictionary<Guid, int>? item_counts = null)
+        IReadOnlyDictionary<Guid, int>? item_counts = null,
+        double wall_height_factor = 1)
     {
+        _layout = layout;
+        _viewed_space_id = viewed_space_id;
         Boxes = Scene3DSceneBuilder.Build(layout, viewed_space_id);
-        WallDetails = Scene3DWallPlanner.BuildForSceneDetailed(layout, viewed_space_id);
-        Walls = WallDetails
-            .Where(wall => !wall.IsOpening)
-            .Select(wall => wall.Box)
-            .ToList();
+        ApplyWallHeight(wall_height_factor);
         _camera = PlanOverview();
         _highlighted_id = highlight_space_id is Guid candidate
             && Boxes.Any(box => box.Id == candidate && !box.IsFloor)
@@ -48,13 +49,30 @@ public sealed class Scene3DViewModel : ObservableObject
     /// Paredes y puertas guardadas de las habitaciones del nivel, incluidas
     /// las hijas. No son seleccionables.
     /// </summary>
-    public IReadOnlyList<Scene3DBox> Walls { get; }
+    public IReadOnlyList<Scene3DBox> Walls { get; private set; } = [];
 
     /// <summary>
     /// Paredes y puertas con la normal exterior que usa la vista para ocultar
     /// las que quedan delante de la cámara.
     /// </summary>
-    public IReadOnlyList<Scene3DWallBox> WallDetails { get; }
+    public IReadOnlyList<Scene3DWallBox> WallDetails { get; private set; } = [];
+
+    /// <summary>Fracción de la altura real con que se dibujan las paredes (1, media o baja).</summary>
+    public double WallHeightFactor { get; private set; } = 1;
+
+    /// <summary>
+    /// Recalcula las paredes con otra altura (vista «casa de muñecas», T-12.12)
+    /// sin tocar las cajas ni la cámara: solo se rehace el visual de paredes.
+    /// </summary>
+    public void ApplyWallHeight(double factor)
+    {
+        WallHeightFactor = Math.Clamp(factor, 0.1, 1);
+        WallDetails = Scene3DWallPlanner.BuildForSceneDetailed(_layout, _viewed_space_id, WallHeightFactor);
+        Walls = WallDetails
+            .Where(wall => !wall.IsOpening)
+            .Select(wall => wall.Box)
+            .ToList();
+    }
 
     public Scene3DCameraView Camera
     {
