@@ -862,6 +862,14 @@ public sealed class AssistantInventoryAdapter : IAssistantInventory
         return Result.Success();
     }
 
+    public async Task<Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>> ListNotificationsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        await using var db_context = _database.CreateContext(_current_user.UserId);
+        return await new HomeInventory.Application.Notifications.ListNotificationsHandler(db_context, _current_user, _clock)
+            .HandleAsync(new HomeInventory.Application.Notifications.ListNotificationsQuery(), cancellation_token);
+    }
+
     /// <summary>
     /// Préstamos sin devolver con nombre de artículo y contacto, y la ruta del
     /// espacio del que salieron. <paramref name="item_ids"/> nulo trae todos.

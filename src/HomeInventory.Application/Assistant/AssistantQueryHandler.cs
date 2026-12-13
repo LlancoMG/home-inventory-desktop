@@ -22,6 +22,7 @@ public sealed class AssistantQueryHandler
         "• «¿Dónde está el taladro?» o /buscar taladro\n" +
         "• «¿Cuánta leche queda?» o /stock leche\n" +
         "• 📅 «¿Qué está por vencer?» o /vencimientos\n" +
+        "• 🔔 «Mandame los avisos» o /avisos: los ves ahora, sin esperar el horario\n" +
         "\n" +
         "➕ <b>Cargar</b>\n" +
         "• 📸 Mandá una foto del artículo o de la compra\n" +
@@ -74,6 +75,24 @@ public sealed class AssistantQueryHandler
         }
 
         return command.HasArgument;
+    }
+
+    /// <summary>
+    /// Avisos pendientes a pedido («/avisos», «mandame los avisos»): el mismo
+    /// resumen que llega con el horario, sin esperarlo y sin cambiar ese envío.
+    /// </summary>
+    public async Task<Result<AssistantReply>> AnswerNotificationsAsync(
+        CancellationToken cancellation_token = default)
+    {
+        var result = await _inventory.ListNotificationsAsync(cancellation_token);
+        if (result.IsFailure)
+        {
+            return Result<AssistantReply>.Failure(result.Error!);
+        }
+
+        var message = AssistantNotificationDigest.BuildMessage(result.Value!, "Tus avisos pendientes")
+            ?? $"{AssistantText.Title("🔔", "No tenés avisos pendientes")}\nNo hay vencimientos, faltantes ni préstamos para revisar.";
+        return Result<AssistantReply>.Success(new AssistantReply(message));
     }
 
     public async Task<Result<AssistantReply>> AnswerAsync(

@@ -107,4 +107,11 @@ public interface IAssistantInventory
         Guid loan_id,
         Guid destination_space_id,
         CancellationToken cancellation_token = default);
+
+    /// <summary>
+    /// Avisos pendientes del centro de notificaciones, los mismos que el bot
+    /// manda según el horario, para pedirlos en cualquier momento.
+    /// </summary>
+    Task<Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>> ListNotificationsAsync(
+        CancellationToken cancellation_token = default);
 }

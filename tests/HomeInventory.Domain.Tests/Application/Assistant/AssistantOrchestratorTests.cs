@@ -227,6 +227,22 @@ public sealed class AssistantOrchestratorTests
     }
 
     [Fact]
+    public async Task HandleAsync_NotificationsCommand_AnswersRightAwayAndExplainsErrors()
+    {
+        var inventory = new StubAssistantInventory(
+            new AssistantDestination(Guid.NewGuid(), "Alacena", "Casa › Cocina › Alacena"));
+        var orchestrator = CreateOrchestrator(inventory);
+
+        var empty = await orchestrator.HandleAsync(new AssistantInboundMessage(1, 100, 1, "/avisos"));
+        Assert.Contains("No tenés avisos pendientes", empty.Value![0].Text);
+
+        inventory.NotificationsFailure = Result.Failure(AssistantModelErrors.Unavailable);
+        var offline = await orchestrator.HandleAsync(new AssistantInboundMessage(2, 100, 1, "mandame los avisos"));
+        Assert.True(offline.IsSuccess);
+        Assert.Contains("Sin conexión con el asistente", offline.Value![0].Text);
+    }
+
+    [Fact]
     public async Task HandleAsync_WrittenList_StartsMultiItemLoadWithEachPlaceButton()
     {
         var inventory = new StubAssistantInventory(
@@ -543,6 +559,16 @@ public sealed class AssistantOrchestratorTests
         public Task<Result<IReadOnlyList<AssistantLoanInfo>>> ListOpenLoansAsync(
             CancellationToken cancellation_token = default) =>
             Task.FromResult(Result<IReadOnlyList<AssistantLoanInfo>>.Success([]));
+
+        public List<HomeInventory.Application.Notifications.NotificationDto> PendingNotifications { get; } = [];
+
+        public Result? NotificationsFailure { get; set; }
+
+        public Task<Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>> ListNotificationsAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(NotificationsFailure is { } failure
+                ? Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>.Failure(failure.Error!)
+                : Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>.Success(PendingNotifications));
 
         public Task<Result> ReturnLoanAsync(
             Guid loan_id,

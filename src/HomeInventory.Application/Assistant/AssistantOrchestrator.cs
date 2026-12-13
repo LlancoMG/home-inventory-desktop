@@ -194,6 +194,9 @@ public sealed class AssistantOrchestrator
                 case AssistantIntent.SuggestMeals:
                     return ConvertExpectedErrors(
                         await _meal_handler.SuggestAsync(text, cancellation_token));
+                case AssistantIntent.Notifications:
+                    return ConvertSingleReply(
+                        await _query_handler.AnswerNotificationsAsync(cancellation_token));
                 case AssistantIntent.ExpiringSoon:
                     return await AnswerExpiryAsync(
                         message.ChatId,
@@ -315,6 +318,12 @@ public sealed class AssistantOrchestrator
         {
             return ConvertExpectedErrors(
                 await _meal_handler.SuggestAsync(text, cancellation_token));
+        }
+
+        if (command.Intent == AssistantIntent.Notifications)
+        {
+            return ConvertSingleReply(
+                await _query_handler.AnswerNotificationsAsync(cancellation_token));
         }
 
         if (command.Intent == AssistantIntent.ExpiringSoon)
@@ -545,6 +554,6 @@ public sealed class AssistantOrchestrator
 
     private static Result<IReadOnlyList<AssistantReply>> ConvertError(Error error) =>
         error.Type is ErrorType.Validation or ErrorType.Conflict or ErrorType.NotFound or ErrorType.Unavailable
-            ? Result<IReadOnlyList<AssistantReply>>.Success([new AssistantReply(AssistantText.Warning(error.Message))])
+            ? Result<IReadOnlyList<AssistantReply>>.Success([new AssistantReply(AssistantErrorMessages.Describe(error))])
             : Result<IReadOnlyList<AssistantReply>>.Failure(error);
 }

@@ -1059,6 +1059,16 @@ public sealed class AssistantPhotoLoadHandlerTests
             CancellationToken cancellation_token = default) =>
             Task.FromResult(Result<IReadOnlyList<AssistantLoanInfo>>.Success([]));
 
+        public List<HomeInventory.Application.Notifications.NotificationDto> PendingNotifications { get; } = [];
+
+        public Result? NotificationsFailure { get; set; }
+
+        public Task<Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>> ListNotificationsAsync(
+            CancellationToken cancellation_token = default) =>
+            Task.FromResult(NotificationsFailure is { } failure
+                ? Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>.Failure(failure.Error!)
+                : Result<IReadOnlyList<HomeInventory.Application.Notifications.NotificationDto>>.Success(PendingNotifications));
+
         public Task<Result> ReturnLoanAsync(
             Guid loan_id,
             Guid destination_space_id,
