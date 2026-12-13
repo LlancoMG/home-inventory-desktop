@@ -384,6 +384,21 @@ public sealed class AssistantInventoryAdapterTests
         Assert.Empty((await adapter.ListOpenLoansAsync()).Value!);
     }
 
+    [Fact]
+    public async Task ListNotificationsAsync_ReadsNotificationCenterOnRealDatabase()
+    {
+        await using var context = await DesktopTestContext.CreateAsync();
+        var adapter = new AssistantInventoryAdapter(context.Database, clock: context.Clock);
+        var handler = new AssistantQueryHandler(adapter, new FakePhotoModel(new AssistantPhotoAnalysis([])), context.Clock);
+
+        var notifications = await adapter.ListNotificationsAsync();
+        var reply = await handler.AnswerNotificationsAsync();
+
+        Assert.True(notifications.IsSuccess, notifications.Error?.Message);
+        Assert.True(reply.IsSuccess);
+        Assert.Contains(notifications.Value!.Count == 0 ? "No tenés avisos pendientes" : "Tus avisos pendientes", reply.Value!.Text);
+    }
+
     private static AssistantPhoto CreatePhoto() =>
         new("photo-1", "unique-1", 4096, "image/jpeg", 1800, 1200);
 

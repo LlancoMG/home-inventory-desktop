@@ -745,7 +745,7 @@ public sealed class AssistantHostService : IAsyncDisposable
         {
             await SendSafeAsync(
                 message.ChatId,
-                "⚠️ No pude completar la operación. Revisá la configuración en Ajustes.",
+                AssistantErrorMessages.Describe(replies.Error!),
                 cancellation_token);
             await AuditAsync(message, guard.Access, action, "error", started, cancellation_token);
             return;
@@ -793,11 +793,11 @@ public sealed class AssistantHostService : IAsyncDisposable
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             await SendSafeAsync(
                 message.ChatId,
-                "⚠️ No pude completar la operación. Revisá la configuración en Ajustes.",
+                AssistantErrorMessages.Describe(exception),
                 cancellation_token);
             return null;
         }

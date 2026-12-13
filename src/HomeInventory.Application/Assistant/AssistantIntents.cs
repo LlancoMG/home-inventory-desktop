@@ -20,6 +20,7 @@ public enum AssistantIntent
     ListLoans,
     SuggestMeals,
     ExpiringSoon,
+    Notifications,
     Help,
     Cancel,
     Unknown
@@ -85,6 +86,11 @@ public static class AssistantIntentParser
                 return new AssistantCommand(AssistantIntent.ExpiringSoon, trimmed, false);
             }
 
+            if (IsNotificationRequest(trimmed))
+            {
+                return new AssistantCommand(AssistantIntent.Notifications, trimmed, false);
+            }
+
             return new AssistantCommand(AssistantIntent.Unknown, trimmed, false);
         }
 
@@ -113,11 +119,34 @@ public static class AssistantIntentParser
             "/devolver" or "/devuelto" or "/devolucion" => AssistantIntent.ReturnLoan,
             "/comidas" or "/sugerencias" or "/cocinar" => AssistantIntent.SuggestMeals,
             "/vencimientos" or "/vence" or "/vencidos" => AssistantIntent.ExpiringSoon,
+            "/avisos" or "/notificaciones" or "/alertas" or "/resumen" => AssistantIntent.Notifications,
             "/cancelar" => AssistantIntent.Cancel,
             _ => AssistantIntent.Unknown
         };
 
         return new AssistantCommand(intent, argument, true);
+    }
+
+    private static readonly HashSet<string> notification_words = new(StringComparer.Ordinal)
+    {
+        "aviso",
+        "avisos",
+        "notificacion",
+        "notificaciones",
+        "alerta",
+        "alertas",
+        "resumen"
+    };
+
+    /// <summary>
+    /// «Mandame los avisos», «¿tengo notificaciones?» o «el resumen» piden los
+    /// avisos pendientes ahora, sin esperar el horario de envío.
+    /// </summary>
+    public static bool IsNotificationRequest(string? text)
+    {
+        var words = Normalize(text ?? string.Empty)
+            .Split([' ', ',', '.', '?', '¿', '!', '¡', ';', ':'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Length is > 0 and <= 8 && words.Any(notification_words.Contains);
     }
 
     private static string Normalize(string value)
