@@ -13,7 +13,8 @@ namespace HomeInventory.Desktop.Views;
 public partial class ItemEditorWindow : Window
 {
     private readonly ItemEditorContext _context;
-    private readonly IReadOnlyDictionary<string, string> _existing_extra_data;
+    private IReadOnlyDictionary<string, string> _existing_extra_data;
+    private CategoryDto? _shown_category;
     private readonly Dictionary<string, Func<string?>> _dynamic_field_readers = new(StringComparer.OrdinalIgnoreCase);
 
     public ItemEditorWindow(ItemEditorContext context)
@@ -32,7 +33,7 @@ public partial class ItemEditorWindow : Window
     {
         HeaderText.Text = _context.IsEdit ? "Editar artículo" : "Nuevo artículo";
         SubtitleText.Text = _context.IsEdit
-            ? "Actualiza los datos del artículo. La categoría no se puede cambiar."
+            ? "Actualiza los datos del artículo. Si cambias la categoría se conservan los campos en común y los demás se quitan."
             : "Completa los datos y el primer lote de stock.";
 
         CategoryCombo.ItemsSource = _context.Categories;
@@ -46,7 +47,6 @@ public partial class ItemEditorWindow : Window
             var item = _context.ExistingItem.Item;
             HeaderText.Text = "Editar artículo";
             CategoryCombo.SelectedItem = _context.Categories.FirstOrDefault(category => category.Id == item.CategoryId);
-            CategoryCombo.IsEnabled = false;
             NameBox.Text = item.Name;
             DescriptionBox.Text = item.Description;
             UnitCombo.SelectedValue = item.Unit;
@@ -72,6 +72,18 @@ public partial class ItemEditorWindow : Window
 
     private void OnCategoryChanged(object sender, SelectionChangedEventArgs e)
     {
+        var next_category = CategoryCombo.SelectedItem as CategoryDto;
+        if (_shown_category is not null && next_category is not null && _shown_category.Id != next_category.Id)
+        {
+            // Lo escrito en los campos en común pasa a la nueva categoría (T-12.11).
+            var typed_values = _dynamic_field_readers
+                .Select(pair => (pair.Key, Value: pair.Value()))
+                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+                .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase);
+            _existing_extra_data = ItemExtraDataBuilder.CarryOver(_shown_category.Fields, typed_values, next_category.Fields);
+        }
+
+        _shown_category = next_category;
         _dynamic_field_readers.Clear();
         DynamicFieldsPanel.Children.Clear();
 

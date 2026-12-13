@@ -14,12 +14,13 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
     <!-- Texto y categoría -->
-    <Grid Grid.Row="0" Margin="0,0,0,10">
+    <Grid Grid.Row="0" Margin="0,0,0,6">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="8" />
@@ -58,8 +59,32 @@
                 DisplayMemberPath="Label" />
     </Grid>
 
+    <!-- Espacio por niveles, como en «Mover a otro espacio» (T-12.11). -->
+    <ItemsControl x:Name="SpaceFilterSteps"
+                  Grid.Row="1"
+                  Margin="0,0,0,10"
+                  ItemsSource="{Binding SpaceFilter.Steps}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Width="170" Margin="0,0,8,4">
+            <TextBlock Text="{Binding Label}" Style="{StaticResource MutedText}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+            <ComboBox Height="32"
+                      ItemsSource="{Binding Options}"
+                      SelectedItem="{Binding Selected}"
+                      DisplayMemberPath="Label"
+                      AutomationProperties.Name="{res:Text ItemsPanel_Espacio}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
     <!-- Estado con cantidades -->
-    <DockPanel Grid.Row="1">
+    <DockPanel Grid.Row="2">
       <Button DockPanel.Dock="Right"
               Style="{StaticResource IconButton}"
               Width="30"
@@ -108,7 +133,7 @@
       </WrapPanel>
     </DockPanel>
 
-    <DockPanel Grid.Row="2" Margin="0,2,0,8">
+    <DockPanel Grid.Row="3" Margin="0,2,0,8">
       <Button DockPanel.Dock="Right"
               Content="{res:Text ItemsPanel_LimpiarFiltros}"
               Style="{StaticResource GhostButton}"
@@ -120,7 +145,7 @@
                  VerticalAlignment="Center" />
     </DockPanel>
 
-    <Grid Grid.Row="3">
+    <Grid Grid.Row="4">
       <ListBox x:Name="ItemList"
                Background="Transparent"
                BorderThickness="0"
@@ -248,7 +273,7 @@
                  Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 
-    <TextBlock Grid.Row="4"
+    <TextBlock Grid.Row="5"
                Text="{Binding ErrorMessage}"
                Style="{StaticResource ErrorText}"
                TextWrapping="Wrap"

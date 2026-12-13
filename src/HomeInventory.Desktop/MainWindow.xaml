@@ -1970,22 +1970,29 @@
                 <Border Style="{StaticResource DetailSection}">
                   <StackPanel>
                     <TextBlock Text="{res:Text MainWindow_MoverAOtroEspacio}" Style="{StaticResource DetailSectionTitle}" />
-                    <Grid>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-                      <ComboBox ItemsSource="{Binding StorableSpaces}"
-                                SelectedItem="{Binding MoveTargetSpace}"
-                                DisplayMemberPath="DisplayName"
-                                Margin="0,0,8,0"
-                                AutomationProperties.Name="{res:Text MainWindow_EspacioDeDestino}" />
-                      <Button Grid.Column="1"
-                              Content="{res:Text MainWindow_Mover}"
-                              Style="{StaticResource BaseButton}"
-                              Margin="0"
-                              Command="{Binding MoveItemCommand}" />
-                    </Grid>
+                    <!--
+                      Un desplegable por nivel, de lo más grande a lo más chico
+                      (habitación, mueble, estante, caja). «Dejar en …» guarda el
+                      artículo en ese espacio aunque tenga subespacios (T-12.11).
+                    -->
+                    <ItemsControl x:Name="MoveStepsList" ItemsSource="{Binding MovePicker.Steps}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Label}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,3" />
+                            <ComboBox ItemsSource="{Binding Options}"
+                                      SelectedItem="{Binding Selected}"
+                                      DisplayMemberPath="Label"
+                                      AutomationProperties.Name="{res:Text MainWindow_EspacioDeDestino}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="{res:Text MainWindow_Mover}"
+                            Style="{StaticResource BaseButton}"
+                            HorizontalAlignment="Right"
+                            Margin="0"
+                            Command="{Binding MoveItemCommand}" />
                   </StackPanel>
                 </Border>
 
@@ -2242,24 +2249,23 @@
 
     <!-- Barra de estado -->
     <Border Grid.Row="3" Margin="0,10,0,0">
-      <DockPanel>
+      <DockPanel LastChildFill="False">
         <TextBlock Text="{Binding StatusMessage}"
                    Style="{StaticResource MutedText}"
                    FontSize="11"
+                   VerticalAlignment="Center" />
+        <!-- Versión instalada abajo a la derecha; la ruta de los datos ya no se muestra acá (T-12.11). -->
+        <TextBlock x:Name="AppVersionText"
+                   DockPanel.Dock="Right"
+                   Text="{Binding AppVersionLabel}"
+                   Style="{StaticResource MutedText}"
+                   FontSize="10"
                    VerticalAlignment="Center" />
         <TextBlock DockPanel.Dock="Right"
                    Text="{Binding AssistantStatusLabel}"
                    Style="{StaticResource MutedText}"
                    FontSize="10"
                    Margin="0,0,16,0"
-                   VerticalAlignment="Center" />
-        <TextBlock DockPanel.Dock="Right"
-                   Text="{Binding DatabasePathLabel}"
-                   Style="{StaticResource MutedText}"
-                   FontSize="10"
-                   MaxWidth="560"
-                   TextTrimming="CharacterEllipsis"
-                   HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
       </DockPanel>
     </Border>
@@ -2307,6 +2313,31 @@
                      Margin="0,10,0,0" />
         </StackPanel>
       </Grid>
+    </Border>
+
+    <!--
+      Aviso breve (T-12.11): confirma una acción sin abrir ventanas ni cambiar
+      la selección, para poder seguir cargando artículos. Se oculta solo.
+    -->
+    <Border x:Name="ToastNotice"
+            Grid.Row="2"
+            Panel.ZIndex="40"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Margin="0,0,0,18"
+            Padding="14,9"
+            CornerRadius="10"
+            Background="{DynamicResource SuccessSoftBrush}"
+            BorderBrush="{DynamicResource SuccessBrush}"
+            BorderThickness="1"
+            Effect="{StaticResource SoftShadow}"
+            IsHitTestVisible="False"
+            AutomationProperties.LiveSetting="Polite"
+            Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel Orientation="Horizontal">
+        <Path Data="{StaticResource IconCheckGeometry}" Style="{StaticResource IconGlyph}" Stroke="{DynamicResource SuccessBrush}" Width="14" Height="14" Margin="0,0,8,0" />
+        <TextBlock Text="{Binding ToastMessage}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </StackPanel>
     </Border>
 
     <!--

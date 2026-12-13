@@ -481,7 +481,7 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task AddItemCommand_CreatesItemAndSelectsDetail()
+    public async Task AddItemCommand_CreatesItem_KeepsTheSpaceForTheNextOne_AndShowsANotice()
     {
         await using var context = await DesktopTestContext.CreateAsync();
         var home_id = await context.CreateHomeAsync();
@@ -506,16 +506,17 @@ public sealed class MainViewModelTests
         await view_model.AddItemCommand.ExecuteAsync();
 
         Assert.Empty(context.Dialogs.Errors);
-        Assert.NotNull(view_model.SelectedItem);
-        Assert.Equal("Café", view_model.SelectedItem!.Name);
-        Assert.Equal(2.5m, view_model.SelectedItem.TotalQuantity);
-        Assert.Equal("Marca", view_model.SelectedItem.BrandLabel);
-        Assert.Equal("123", view_model.SelectedItem.BarcodeLabel);
-        Assert.Single(view_model.DetailSpaceLots);
-        Assert.Equal("kg", view_model.DetailSpaceLots[0].UnitLabel);
+        // T-12.11: no abre el artículo creado; avisa y deja el espacio listo para otro.
+        Assert.Null(view_model.SelectedItem);
         Assert.Contains("creado", view_model.StatusMessage);
+        Assert.True(view_model.IsToastVisible);
+        Assert.StartsWith("«Café» creado", view_model.ToastMessage, StringComparison.Ordinal);
 
-        var detail = await context.GetItemDetailAsync(view_model.SelectedItem.Detail.Item.Id);
+        var created = Assert.Single((await context.Service.ListItemsAsync()).Value!);
+        Assert.Equal(2.5m, created.TotalQuantity);
+        Assert.Equal(UnitOfMeasure.Kilogram, created.Unit);
+        var detail = await context.GetItemDetailAsync(created.ItemId);
+        Assert.Equal("123", detail.Item.Barcode);
         Assert.Equal("Café", detail.Item.Name);
         Assert.Equal("Marca", detail.Item.Brand);
     }
@@ -550,7 +551,7 @@ public sealed class MainViewModelTests
         await view_model.AddItemCommand.ExecuteAsync();
 
         Assert.Empty(context.Dialogs.Errors);
-        var detail = await context.GetItemDetailAsync(view_model.SelectedItem!.Detail.Item.Id);
+        var detail = await context.GetItemDetailAsync(Assert.Single((await context.Service.ListItemsAsync()).Value!).ItemId);
         Assert.Equal("M", detail.Item.ExtraData["size"]);
         Assert.Equal("Invierno", detail.Item.ExtraData["season"]);
     }
@@ -748,10 +749,13 @@ public sealed class MainViewModelTests
         Assert.True(view_model.AddDetailItemCommand.CanExecute(null));
         await view_model.AddDetailItemCommand.ExecuteAsync();
 
-        Assert.Equal("Café", view_model.SelectedItem?.Name);
-        Assert.Equal(furniture.Id, Assert.Single(view_model.SelectedItem!.Detail.StockLots).SpaceId);
-        Assert.Contains("Alacena", view_model.SelectedItem.LocationPath);
-        Assert.Null(view_model.Scene3DSelectedSpaceId);
+        // T-12.11: el mueble sigue elegido para seguir cargando; el artículo no se abre.
+        Assert.Null(view_model.SelectedItem);
+        var created = Assert.Single((await context.Service.ListItemsAsync()).Value!);
+        Assert.Equal("Café", created.Name);
+        Assert.Contains("Alacena", created.LocationPath);
+        Assert.Equal(furniture.Id, Assert.Single((await context.GetItemDetailAsync(created.ItemId)).StockLots).SpaceId);
+        Assert.Equal(furniture.Id, view_model.Scene3DSelectedSpaceId);
         Assert.Empty(context.Dialogs.Errors);
     }
 
@@ -1685,7 +1689,8 @@ public sealed class MainViewModelTests
         Assert.All(active_lots, lot => Assert.Equal(pantry_id, lot.SpaceId));
         Assert.Equal(2m, active_lots.Sum(lot => lot.Quantity));
         Assert.Contains("movido", view_model.StatusMessage);
-        Assert.Equal(pantry_id, view_model.SelectedSpace?.Id);
+        // T-12.11: no salta al destino; sigue en el espacio que se estaba viendo.
+        Assert.Equal(kitchen_id, view_model.SelectedSpace?.Id);
         Assert.Equal(pantry_id, view_model.MoveTargetSpace?.Id);
         Assert.False(view_model.MoveItemCommand.CanExecute(null));
     }

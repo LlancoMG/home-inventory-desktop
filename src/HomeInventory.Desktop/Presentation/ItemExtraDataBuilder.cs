@@ -10,6 +10,43 @@ namespace HomeInventory.Desktop.Presentation;
 /// </summary>
 public static class ItemExtraDataBuilder
 {
+    /// <summary>
+    /// Al cambiar la categoría de un artículo pasa los valores de los campos que
+    /// las dos categorías tienen en común (misma clave o, si no, mismo nombre
+    /// visible) a las claves de la nueva. Los campos que la nueva categoría no
+    /// tiene quedan afuera y se pierden al guardar.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> CarryOver(
+        IReadOnlyList<CategoryFieldDto> previous_fields,
+        IReadOnlyDictionary<string, string> previous_values,
+        IReadOnlyList<CategoryFieldDto> next_fields)
+    {
+        var values_by_key = new Dictionary<string, string>(previous_values, StringComparer.OrdinalIgnoreCase);
+        var values_by_label = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in previous_fields)
+        {
+            if (values_by_key.TryGetValue(field.Key, out var value) && !string.IsNullOrWhiteSpace(value))
+            {
+                values_by_label.TryAdd(field.Label.Trim(), value);
+            }
+        }
+
+        var carried = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in next_fields)
+        {
+            if (values_by_key.TryGetValue(field.Key, out var by_key) && !string.IsNullOrWhiteSpace(by_key))
+            {
+                carried[field.Key] = by_key;
+            }
+            else if (values_by_label.TryGetValue(field.Label.Trim(), out var by_label))
+            {
+                carried[field.Key] = by_label;
+            }
+        }
+
+        return carried;
+    }
+
     public static bool TryBuild(
         IReadOnlyList<CategoryFieldDto> fields,
         IReadOnlyDictionary<string, string?> raw_values,

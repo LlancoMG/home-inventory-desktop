@@ -125,6 +125,37 @@ public sealed class Scene3DWallOpeningTests
     }
 
     [Fact]
+    public void BuildForSceneDetailed_DoorOnASharedWall_OpensTheNeighborWallSoItShowsFromBothSides()
+    {
+        var home_id = Guid.NewGuid();
+        var first_room_id = Guid.NewGuid();
+        var adjacent_room_id = Guid.NewGuid();
+        var home = new SpaceLayoutItemDto(home_id, null, SpaceType.Home, "Casa", "#FFFFFF", 0, 0, 0, 2000, 300, 1500, 0);
+        var first_room = new SpaceLayoutItemDto(first_room_id, home_id, SpaceType.Room, "Sala", "#4466AA", 0, 0, 0, 400, 250, 300, 0)
+        {
+            Walls = [new SpaceWallDto(Guid.NewGuid(), 400, 0, 400, 300, 8, 250, [new SpaceDoorDto(Guid.NewGuid(), 100, 80, 210)])]
+        };
+        var adjacent_room = new SpaceLayoutItemDto(adjacent_room_id, home_id, SpaceType.Room, "Cocina", "#AA6644", 400, 0, 0, 400, 250, 300, 0)
+        {
+            Walls = [new SpaceWallDto(Guid.NewGuid(), 0, 0, 0, 300, 8, 250, [])]
+        };
+
+        var walls = Scene3DWallPlanner.BuildForSceneDetailed([home, first_room, adjacent_room], home_id);
+
+        // La hoja sigue siendo una sola, la de la habitación que tiene la puerta.
+        var leaf = Assert.Single(walls, wall => wall.IsDoor);
+        Assert.Equal(first_room_id, leaf.SpaceId);
+
+        // La pared vecina deja el hueco de la puerta: tramos a los lados, dintel y marca de abertura.
+        var neighbor_hole = Assert.Single(walls, wall => wall.SpaceId == adjacent_room_id && wall.IsOpening);
+        Assert.Equal(leaf.Box.CenterZ, neighbor_hole.Box.CenterZ, precision: 0);
+        Assert.Equal(80, neighbor_hole.Box.Width, precision: 6);
+        var neighbor_solid = walls.Where(wall => wall.SpaceId == adjacent_room_id && !wall.IsOpening && wall.Box.Height > 100).ToList();
+        Assert.Equal(2, neighbor_solid.Count);
+        Assert.Equal(220, neighbor_solid.Sum(wall => wall.Box.Width), precision: 6);
+    }
+
+    [Fact]
     public void BuildForSceneDetailed_UsesEachRoomsFillColorForItsWalls()
     {
         var home_id = Guid.NewGuid();

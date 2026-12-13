@@ -347,7 +347,10 @@ public static class Scene3DWallPlanner
             for (var source_index = 0; source_index < source_room.Walls.Count; source_index++)
             {
                 var source_wall = source_room.Walls[source_index];
-                foreach (var opening in source_wall.Doors.Where(door => door.IsOpening))
+                // Puertas y aberturas abren el mismo hueco en la pared vecina que
+                // comparte el tramo; sin esto la puerta solo se veía desde la
+                // habitación que la tiene (T-12.11). La hoja la dibuja su habitación.
+                foreach (var opening in source_wall.Doors)
                 {
                     var source_start = SpaceOpeningGeometry.PointAt(
                         source_wall,
@@ -381,8 +384,7 @@ public static class Scene3DWallPlanner
                             }
 
                             if (target_room.Walls[target_index].Doors.Concat(openings).Any(existing =>
-                                existing.IsOpening
-                                && Math.Abs(existing.OffsetCentimeters - target_offset)
+                                Math.Abs(existing.OffsetCentimeters - target_offset)
                                     <= (decimal)shared_wall_tolerance_centimeters
                                 && Math.Abs(existing.Width - target_width)
                                     <= (decimal)shared_wall_tolerance_centimeters))

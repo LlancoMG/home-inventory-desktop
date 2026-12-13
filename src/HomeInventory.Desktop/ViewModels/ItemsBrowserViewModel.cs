@@ -47,7 +47,14 @@ public sealed class ItemsBrowserViewModel : ObservableObject
         RefreshCommand = new AsyncRelayCommand(LoadAsync, on_error: ShowException);
         OpenItemCommand = new RelayCommand<ItemBrowserRowViewModel>(OpenItem);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
+        SpaceFilter.TargetChanged += _ => ApplyFilters();
     }
+
+    /// <summary>
+    /// Filtro por espacio por niveles, igual que «Mover a otro espacio»: elegir
+    /// una habitación muestra también lo que hay en sus muebles y cajas.
+    /// </summary>
+    public MoveDestinationPicker SpaceFilter { get; } = new("Todos los espacios", "Todo «{0}»");
 
     /// <summary>Se eligió un artículo: el panel debe cerrarse.</summary>
     public event EventHandler? ItemPicked;
@@ -197,6 +204,13 @@ public sealed class ItemsBrowserViewModel : ObservableObject
             }
         }
 
+        var tree = await _inventory_service.GetSpaceTreeAsync(cancellation_token);
+        if (tree.IsSuccess)
+        {
+            SpaceFilter.SetTree(tree.Value!);
+        }
+
+        SpaceFilter.Show(null);
         await LoadAsync();
     }
 
@@ -228,6 +242,7 @@ public sealed class ItemsBrowserViewModel : ObservableObject
         var search_text = _search_text.Trim();
         var base_rows = _all_rows
             .Where(row => _selected_category.Id is not Guid category_id || row.CategoryId == category_id)
+            .Where(row => SpaceFilter.TargetSpaceId is not Guid space_id || row.IsIn(space_id))
             .Where(row => search_text.Length == 0 || row.Matches(search_text))
             .ToList();
 
@@ -276,6 +291,7 @@ public sealed class ItemsBrowserViewModel : ObservableObject
     {
         _search_text = string.Empty;
         _selected_category = Categories[0];
+        SpaceFilter.Show(null);
         OnPropertyChanged(nameof(SearchText));
         OnPropertyChanged(nameof(IsSearchTextEmpty));
         OnPropertyChanged(nameof(SelectedCategory));
@@ -328,6 +344,9 @@ public sealed class ItemBrowserRowViewModel
     public string CategoryName => _row.CategoryName;
 
     public string LocationPath => _row.LocationPath;
+
+    /// <summary>Tiene stock guardado en ese espacio o en algo que está dentro.</summary>
+    public bool IsIn(Guid space_id) => _row.ContainingSpaceIds?.Contains(space_id) == true;
 
     public string LocationLabel => _row.LocationPath.Length > 0 ? _row.LocationPath : "Sin ubicación";
 

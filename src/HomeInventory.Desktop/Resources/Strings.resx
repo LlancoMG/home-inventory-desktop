@@ -1621,4 +1621,7 @@ imagen aquí</value>
   <data name="PreferencesPanel_HoraDeInicio" xml:space="preserve">
     <value>Desde las</value>
   </data>
+  <data name="ItemsPanel_Espacio" xml:space="preserve">
+    <value>Espacio</value>
+  </data>
 </root>
