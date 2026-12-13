@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using HomeInventory.Domain.Items;
 using HomeInventory.Domain.Spaces;
 using HomeInventory.Domain.Users;

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using HomeInventory.Application.Users;
 using HomeInventory.Infrastructure.Security;
 

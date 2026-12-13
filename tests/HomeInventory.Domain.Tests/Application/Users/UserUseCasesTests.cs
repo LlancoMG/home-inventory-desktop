@@ -1,4 +1,4 @@
-using HomeInventory.Application.Common;
+﻿using HomeInventory.Application.Common;
 using HomeInventory.Application.Users;
 using HomeInventory.Domain.Households;
 using HomeInventory.Infrastructure.Persistence;

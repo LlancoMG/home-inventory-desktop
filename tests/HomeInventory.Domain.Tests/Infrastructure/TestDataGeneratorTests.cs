@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Spaces;
+﻿using HomeInventory.Domain.Spaces;
 using HomeInventory.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

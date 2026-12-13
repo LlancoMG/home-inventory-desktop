@@ -1,4 +1,4 @@
-using HomeInventory.Domain.Users;
+﻿using HomeInventory.Domain.Users;
 
 namespace HomeInventory.Domain.Tests.Users;
 

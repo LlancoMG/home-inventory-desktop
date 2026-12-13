@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using HomeInventory.Application.Attachments;
 using HomeInventory.Application.Common;
 using HomeInventory.Domain.Attachments;
