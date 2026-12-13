@@ -48,7 +48,7 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 - F10: terminada (T-10.05, historial unificado). F12: T-12.01 a T-12.04 hechas; T-12.05 espera capturas y GIF del usuario (README listo). T-10.03, T-10.04, T-11.06 y T-15.01 se quitaron del plan (2026-12-10, decisión del usuario).
 - F14 terminada. Pendiente del usuario: calibrar con Gemini y Telegram reales (doc 07 §11.12). Sin paquetes nuevos.
 - F11 terminada (T-11.06 TOTP retirada). F5, F6 y F13 se retiraron (ADR-024).
-- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha; T-15.04 hecha (multihogar). Prueba real de la nube en curso (VM Azure for Students, 1 GiB + swap 4 GB): el `server` no leía los secretos (600, corre como `app`); `new-secrets.sh` los deja en 644. Queda T-12.05 (capturas).
+- F15: T-15.02 quitada (2026-12-11, usuario); T-15.03 hecha; T-15.04 hecha (multihogar). Prueba real en curso (VM Azure for Students, 1 GiB + swap): la app ya migró a la nube. Queda T-12.05 (capturas).
 
 ## 6. Historial de cambios
 
@@ -61,4 +61,4 @@ Tras corregir la prueba del resumen (2026-12-11, Release): 1.923 correctas (Doma
 | 2026-12-11 | T-15.03 (ADR-026, doc 16): modo nube con PostgreSQL y `HomeInventory.Server` en Docker; cambio local↔nube con `InventoryDataMigrator`; bot 24 h en el servidor. T-15.02 (PDF) quitada por el usuario. |
 | 2026-12-11 | T-15.04: multihogar (`HouseholdSwitchService`, selector en login, «Hogares», eliminar lógico), `HouseholdIsolationTests`, legales en `docs/legal/`. Ajustes: bot por hogar (un bot por hogar en el servidor), cerrar sesión, pestañas, cierre ordenado. |
 | 2026-12-11 | T-14.16: horario de avisos del bot (`AssistantNotificationSchedule`). T-12.10: cierre sin congelar (`ServiceShutdown`). |
-| 2026-12-12 | Fix T-15.03: permisos de `secrets/` para el contenedor `server` (doc 16). |
+| 2026-12-12 | Fix T-15.03: permisos de `secrets/` para el `server`; copia propia del certificado CA y aviso claro si falta. |

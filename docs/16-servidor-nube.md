@@ -49,7 +49,7 @@ docker compose logs -f server           # «Esperando a que la app de escritorio
    - la contraseña de `secrets/postgres_password`;
    - la clave de `secrets/data_key`;
    - el certificado `ca.crt`.
-3. Pulsa **Probar conexión** y luego **Pasar a la nube**. Si la nube ya tiene datos (por ejemplo, de un cambio anterior), la app pregunta si usarlos o reemplazarlos.
+3. Pulsa **Probar conexión** y luego **Pasar a la nube**. La app guarda su propia copia del certificado (`cloud-ca.crt` en la carpeta de datos), así que después se puede mover o borrar el `ca.crt` original. Si falta el certificado al iniciar, la app dice qué archivo no encuentra en lugar de informar que la nube no responde. Si la nube ya tiene datos (por ejemplo, de un cambio anterior), la app pregunta si usarlos o reemplazarlos.
 4. La app se reinicia trabajando contra la nube. La barra muestra «Asistente: en el servidor».
 
 En modo nube:

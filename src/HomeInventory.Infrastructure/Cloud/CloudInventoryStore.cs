@@ -65,6 +65,13 @@ public sealed class CloudInventoryStore : IInventoryStore
     /// </summary>
     public async Task<Result> PrepareAsync(CancellationToken cancellation_token = default)
     {
+        // Sin este control, Npgsql informa el archivo faltante como un fallo de
+        // conexión y el usuario busca el problema en el servidor.
+        if (Settings.RootCertificatePath is { Length: > 0 } certificate_path && !File.Exists(certificate_path))
+        {
+            return Result.Failure(CloudErrors.CertificateMissingAt(certificate_path));
+        }
+
         try
         {
             await using (var db_context = CreateContext())

@@ -120,6 +120,10 @@ public static class CloudErrors
     public static readonly Error MissingPassword = new("Cloud.missing_password", "Falta la contraseña de PostgreSQL.", ErrorType.Validation);
     public static readonly Error InvalidDataKey = new("Cloud.invalid_data_key", "La clave de datos debe ser la del archivo de secretos del servidor (32 bytes en Base64).", ErrorType.Validation);
     public static readonly Error CertificateNotFound = new("Cloud.certificate_not_found", "No se encontró el archivo del certificado de la autoridad (CA).", ErrorType.Validation);
+    public static Error CertificateMissingAt(string certificate_path) => new(
+        CertificateNotFound.Code,
+        $"No se encontró el certificado de la autoridad (CA) en «{certificate_path}». Vuelve a copiar ahí el archivo ca.crt del servidor (carpeta deploy/server/certs) y reintenta.",
+        ErrorType.Validation);
     public static readonly Error ConnectionFailed = new("Cloud.connection_failed", "No se pudo conectar con PostgreSQL. Revisa la dirección, el puerto, el usuario, la contraseña y el certificado.", ErrorType.Unavailable);
     public static readonly Error WrongDataKey = new("Cloud.wrong_data_key", "La clave de datos no coincide con la que ya usa esta base en la nube.", ErrorType.Conflict);
     public static readonly Error TargetNotEmpty = new("Cloud.target_not_empty", "La base de destino ya tiene datos.", ErrorType.Conflict);
