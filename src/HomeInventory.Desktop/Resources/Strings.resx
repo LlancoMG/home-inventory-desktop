@@ -1624,4 +1624,22 @@ imagen aquí</value>
   <data name="ItemsPanel_Espacio" xml:space="preserve">
     <value>Espacio</value>
   </data>
+  <data name="MainWindow_NombreDelArticuloNuevo" xml:space="preserve">
+    <value>Nombre del artículo nuevo</value>
+  </data>
+  <data name="MainWindow_VencimientoOpcional" xml:space="preserve">
+    <value>Vencimiento (opcional)</value>
+  </data>
+  <data name="MainWindow_CategoriaDelArticuloNuevo" xml:space="preserve">
+    <value>Categoría del artículo nuevo</value>
+  </data>
+  <data name="MainWindow_Agregar" xml:space="preserve">
+    <value>Agregar</value>
+  </data>
+  <data name="ItemEditorWindow_GuardarYAgregarOtro" xml:space="preserve">
+    <value>Guardar y agregar otro</value>
+  </data>
+  <data name="ItemEditorWindow_ArticulosParecidos" xml:space="preserve">
+    <value>Artículos parecidos</value>
+  </data>
 </root>

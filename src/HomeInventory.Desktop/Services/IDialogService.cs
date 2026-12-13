@@ -13,7 +13,9 @@ public sealed record ItemEditorContext(
     Guid? DefaultSpaceId,
     bool IsEdit,
     ItemDetailDto? ExistingItem,
-    UnitOfMeasure DefaultUnit = UnitOfMeasure.Unit);
+    UnitOfMeasure DefaultUnit = UnitOfMeasure.Unit,
+    Guid? DefaultCategoryId = null,
+    IReadOnlyList<ItemListRowDto>? KnownItems = null);
 
 public sealed record ItemEditorResult(
     Guid CategoryId,
@@ -26,7 +28,8 @@ public sealed record ItemEditorResult(
     DateOnly? ExpiryDate,
     string? Brand,
     string? Barcode,
-    IReadOnlyDictionary<string, string>? ExtraData = null);
+    IReadOnlyDictionary<string, string>? ExtraData = null,
+    bool AddAnother = false);
 
 public sealed record SpaceEditorContext(
     IReadOnlyList<SpaceType> AllowedTypes,

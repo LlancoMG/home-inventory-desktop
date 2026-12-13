@@ -1626,6 +1626,7 @@
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="170" />
+              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <DockPanel Grid.Row="0">
@@ -1734,6 +1735,73 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        Visibility="{Binding HasContentRows, Converter={StaticResource InverseBoolToVisibility}}" />
+
+            <!--
+              Carga rápida (T-12.11): nombre, cantidad, vencimiento y categoría;
+              Enter guarda en el espacio de la tabla y deja el cursor en el nombre.
+            -->
+            <Grid x:Name="QuickAddBar"
+                  Grid.Row="2"
+                  Margin="0,6,0,0"
+                  Visibility="{Binding CanQuickAdd, Converter={StaticResource BoolToVisibility}}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <Grid.InputBindings>
+                <KeyBinding Key="Enter" Command="{Binding QuickAddCommand}" />
+              </Grid.InputBindings>
+              <Grid Grid.Column="0">
+                <TextBox x:Name="QuickAddNameBox"
+                         Height="32"
+                         Padding="30,0,8,0"
+                         Text="{Binding QuickAddName, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{res:Text MainWindow_NombreDelArticuloNuevo}" />
+                <Path Data="{StaticResource IconPlusGeometry}"
+                      Style="{StaticResource IconGlyph}"
+                      Stroke="{DynamicResource MutedBrush}"
+                      Width="13"
+                      Height="13"
+                      Margin="10,0,0,0"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      IsHitTestVisible="False" />
+                <TextBlock Text="{Binding QuickAddHint}"
+                           Margin="32,0,0,0"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}"
+                           IsHitTestVisible="False"
+                           Visibility="{Binding Text.IsEmpty, ElementName=QuickAddNameBox, Converter={StaticResource BoolToVisibility}}" />
+              </Grid>
+              <TextBox Grid.Column="1"
+                       Height="32"
+                       Margin="6,0,0,0"
+                       HorizontalContentAlignment="Center"
+                       Text="{Binding QuickAddQuantityText, UpdateSourceTrigger=PropertyChanged}"
+                       ToolTip="{res:Text MainWindow_Cantidad}"
+                       AutomationProperties.Name="{res:Text MainWindow_Cantidad}" />
+              <DatePicker Grid.Column="2"
+                          Margin="6,0,0,0"
+                          SelectedDate="{Binding QuickAddExpiryDate}"
+                          ToolTip="{res:Text MainWindow_VencimientoOpcional}"
+                          AutomationProperties.Name="{res:Text MainWindow_VencimientoOpcional}" />
+              <ComboBox Grid.Column="3"
+                        Height="32"
+                        Margin="6,0,0,0"
+                        ItemsSource="{Binding Categories}"
+                        SelectedItem="{Binding QuickAddCategory}"
+                        DisplayMemberPath="Name"
+                        AutomationProperties.Name="{res:Text MainWindow_CategoriaDelArticuloNuevo}" />
+              <Button Grid.Column="4"
+                      Content="{res:Text MainWindow_Agregar}"
+                      Style="{StaticResource PrimaryButton}"
+                      Margin="6,0,0,0"
+                      Command="{Binding QuickAddCommand}" />
+            </Grid>
           </Grid>
         </Grid>
       </Border>
