@@ -4,7 +4,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
     <PackageVersion Include="HelixToolkit.Wpf" Version="3.1.2" />
     <PackageVersion Include="Serilog" Version="4.4.0" />
@@ -12,7 +12,7 @@
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="SkiaSharp" Version="2.88.9" />
     <!-- T-15.03 (aprobado por el usuario): PostgreSQL en la nube y servidor Linux. -->
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
