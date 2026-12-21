@@ -7,8 +7,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
     <PackageVersion Include="HelixToolkit.Wpf" Version="3.1.2" />
-    <PackageVersion Include="Serilog" Version="4.4.0" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog" Version="4.4.2" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="SkiaSharp" Version="2.88.9" />
     <!-- T-15.03 (aprobado por el usuario): PostgreSQL en la nube y servidor Linux. -->
