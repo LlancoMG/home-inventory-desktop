@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Obtener el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar .NET
         uses: actions/setup-dotnet@v4
